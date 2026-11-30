@@ -4,6 +4,7 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import { ArrowRight, BarChart3, BriefcaseBusiness, CircleDollarSign, FileCheck2, LineChart, Loader2, LockKeyhole, ShieldCheck } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { motion, useReducedMotion } from "framer-motion";
+import { estimateFleetAcquisitionCash } from "@shared/fleetPilot";
 import { FundingPlanner } from "@/pages/dashboard/FleetPilot";
 import { confirmedInventory, pilotAcquisitionCosts, pilotVehicleMsrp } from "@/lib/confirmedFleet";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -21,22 +22,26 @@ function FleetPilotLink() {
 }
 
 function InvestorFleetPilot() {
-  const [selectedId, setSelectedId] = useState<string>(confirmedInventory[0].id);
+  const [selectedId, setSelectedId] = useState<string | null>(confirmedInventory[0].id);
   const [showAll, setShowAll] = useState(false);
   const spotlight = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
 
-  function selectVehicle(id: string) {
+  function selectVehicle(id: string | null) {
     setSelectedId(id);
     spotlight.current?.scrollIntoView({ block: "start", behavior: reducedMotion ? "instant" : "smooth" });
   }
   const [scenarioPrices, setScenarioPrices] = useState<Record<string, string>>({});
-  const selected = confirmedInventory.find(vehicle => vehicle.id === selectedId) ?? confirmedInventory[0];
+  const selected = confirmedInventory.find(vehicle => vehicle.id === selectedId);
   const featured = confirmedInventory.slice(0, 4);
-  const vehicles = showAll ? confirmedInventory : featured.includes(selected) ? featured : [...featured.slice(0, 3), selected];
-  const confirmedCost = pilotAcquisitionCosts[selected.id];
-  const scenarioPrice = scenarioPrices[selected.id] ?? (confirmedCost === undefined ? "" : String(confirmedCost / 100));
-  const selectedName = `${selected.year} ${selected.make} ${selected.model}`;
+  const vehicles = showAll ? confirmedInventory : selected && !featured.includes(selected) ? [...featured.slice(0, 3), selected] : featured;
+  const scenarioId = selected?.id ?? "custom";
+  const confirmedCost = selected ? pilotAcquisitionCosts[selected.id] : undefined;
+  const estimatedCashValue = selected?.estimatedCashValueCents ?? null;
+  const estimatedAcquisitionCash = estimatedCashValue === null ? undefined : estimateFleetAcquisitionCash(estimatedCashValue);
+  const initialPurchase = confirmedCost ?? estimatedAcquisitionCash;
+  const scenarioPrice = scenarioPrices[scenarioId] ?? (initialPurchase === undefined ? "" : String(initialPurchase / 100));
+  const selectedName = selected ? `${selected.year} ${selected.make} ${selected.model}` : "Custom funding scenario";
 
   return <main className="min-h-screen bg-[#0b0b0a] px-5 py-10 text-white sm:px-8">
     <div className="mx-auto max-w-7xl">
@@ -48,8 +53,14 @@ function InvestorFleetPilot() {
       <section aria-labelledby="pilot-vehicles" className="mb-8">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 id="pilot-vehicles" className="text-2xl font-bold">Choose a vehicle to model</h2>
-          <button type="button" aria-expanded={showAll} className="border border-[#d7ad4c]/50 px-4 py-2 text-sm font-semibold text-[#d7ad4c]"
-            onClick={() => setShowAll(value => !value)}>{showAll ? "Show fewer vehicles" : `Show all ${confirmedInventory.length} vehicles`}</button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" aria-pressed={selectedId === null} onClick={() => selectVehicle(null)}
+              className={`border border-[#d7ad4c]/50 px-4 py-2 text-sm font-semibold ${selectedId === null ? "bg-[#d7ad4c] text-black" : "text-[#d7ad4c]"}`}>
+              No vehicle · Custom scenario
+            </button>
+            <button type="button" aria-expanded={showAll} className="border border-[#d7ad4c]/50 px-4 py-2 text-sm font-semibold text-[#d7ad4c]"
+              onClick={() => setShowAll(value => !value)}>{showAll ? "Show fewer vehicles" : `Show all ${confirmedInventory.length} vehicles`}</button>
+          </div>
         </div>
         <p className="mb-4 text-sm text-white/65">DreamCarz fleet photos for scenario planning. Vehicle-specific funding terms and commitments are pending.</p>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -57,9 +68,10 @@ function InvestorFleetPilot() {
             const active = selectedId === vehicle.id;
             const cost = pilotAcquisitionCosts[vehicle.id];
             const scenario = Number(scenarioPrices[vehicle.id]);
+            const estimated = vehicle.estimatedCashValueCents === null ? null : estimateFleetAcquisitionCash(vehicle.estimatedCashValueCents);
             const priceLabel = cost !== undefined
               ? `Acquisition price ${acquisitionMoney.format(cost / 100)}`
-              : scenario > 0 ? `Scenario price ${acquisitionMoney.format(scenario)}` : "Acquisition price pending";
+              : scenario > 0 ? `Scenario price ${acquisitionMoney.format(scenario)}` : estimated === null ? "Acquisition price pending" : `Est. acquisition cash ${acquisitionMoney.format(estimated / 100)}`;
             return <button key={vehicle.id} type="button" aria-pressed={active} onClick={() => selectVehicle(vehicle.id)}
               className={`group overflow-hidden border bg-[#151512] text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#d7ad4c] ${active ? "border-[#d7ad4c]" : "border-white/15 hover:border-white/50"}`}>
               <div className="aspect-[16/10] overflow-hidden bg-[#f5f1e9]">
@@ -81,7 +93,7 @@ function InvestorFleetPilot() {
       </section>
       <section aria-labelledby="selected-pilot-vehicle">
         <div ref={spotlight} className="relative mb-6 scroll-mt-6 overflow-hidden border border-[#d7ad4c]/40 bg-[#16140f]">
-          <motion.div key={selected.id} initial={reducedMotion ? false : { opacity: 0 }}
+          {selected ? <motion.div key={selected.id} initial={reducedMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }} transition={{ duration: 0.28 }} className="relative text-center">
             <div className="relative isolate grid h-48 place-items-center overflow-hidden bg-[#f5f1e9] sm:h-72 lg:h-80">
               <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_center,#fff_0%,#e9dfc8_75%)]" />
@@ -101,11 +113,17 @@ function InvestorFleetPilot() {
               </dl>
               <p className="mx-auto mt-2 max-w-xl text-xs text-white/65">Based on Kelley Blue Book private-party benchmarks by model year. Actual value varies by trim, mileage, condition, and location.</p>
             </div>
-          </motion.div>
+          </motion.div> : <div className="px-5 py-6">
+            <h2 id="selected-pilot-vehicle" className="font-display text-2xl font-bold">Custom funding scenario</h2>
+            <p className="mt-2 text-sm text-white/70">Set your own acquisition costs, funding target, and monthly assumptions.</p>
+          </div>}
         </div>
-        <div className="text-black"><FundingPlanner key={selected.id} investorPlanning msrpCents={pilotVehicleMsrp[selected.id]} vehiclePrice={{
-          value: scenarioPrice,
-          onChange: value => setScenarioPrices(current => ({ ...current, [selected.id]: value })),
+        <div className="text-black"><FundingPlanner key={scenarioId} investorPlanning msrpCents={selected ? pilotVehicleMsrp[selected.id] : undefined}
+          vehicleInventoryCents={estimatedCashValue ?? undefined}
+          estimatedPurchase={confirmedCost === undefined && estimatedAcquisitionCash !== undefined}
+          vehiclePrice={{
+            value: scenarioPrice,
+            onChange: value => setScenarioPrices(current => ({ ...current, [scenarioId]: value })),
         }} /></div>
       </section>
     </div>
