@@ -4,12 +4,13 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import { ArrowRight, BarChart3, BriefcaseBusiness, CircleDollarSign, FileCheck2, LineChart, Loader2, LockKeyhole, ShieldCheck } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { FundingPlanner } from "@/pages/dashboard/FleetPilot";
-import { confirmedInventory } from "@/lib/confirmedFleet";
+import { confirmedInventory, pilotAcquisitionCosts } from "@/lib/confirmedFleet";
 import { useEffect, useMemo, useState } from "react";
 
 const money = (cents: number | null | undefined) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format((cents ?? 0) / 100);
 const percentage = (basisPoints: number) => `${(basisPoints / 100).toFixed(basisPoints % 100 ? 2 : 0)}%`;
 
+const acquisitionMoney = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 const pilotPath = "/investor/fleet-pilot";
 
 function FleetPilotLink() {
@@ -21,9 +22,12 @@ function FleetPilotLink() {
 function InvestorFleetPilot() {
   const [selectedId, setSelectedId] = useState<string>(confirmedInventory[0].id);
   const [showAll, setShowAll] = useState(false);
+  const [scenarioPrices, setScenarioPrices] = useState<Record<string, string>>({});
   const selected = confirmedInventory.find(vehicle => vehicle.id === selectedId) ?? confirmedInventory[0];
   const featured = confirmedInventory.slice(0, 4);
   const vehicles = showAll ? confirmedInventory : featured.includes(selected) ? featured : [...featured.slice(0, 3), selected];
+  const confirmedCost = pilotAcquisitionCosts[selected.id];
+  const scenarioPrice = scenarioPrices[selected.id] ?? (confirmedCost === undefined ? "" : String(confirmedCost / 100));
   const selectedName = `${selected.year} ${selected.make} ${selected.model}`;
 
   return <main className="min-h-screen bg-[#0b0b0a] px-5 py-10 text-white sm:px-8">
@@ -43,6 +47,11 @@ function InvestorFleetPilot() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {vehicles.map(vehicle => {
             const active = selectedId === vehicle.id;
+            const cost = pilotAcquisitionCosts[vehicle.id];
+            const scenario = Number(scenarioPrices[vehicle.id]);
+            const priceLabel = cost !== undefined
+              ? `Acquisition price ${acquisitionMoney.format(cost / 100)}`
+              : scenario > 0 ? `Scenario price ${acquisitionMoney.format(scenario)}` : "Acquisition price pending";
             return <button key={vehicle.id} type="button" aria-pressed={active} onClick={() => setSelectedId(vehicle.id)}
               className={`group overflow-hidden border bg-[#151512] text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#d7ad4c] ${active ? "border-[#d7ad4c]" : "border-white/15 hover:border-white/50"}`}>
               <div className="aspect-[16/10] overflow-hidden bg-[#f5f1e9]">
@@ -52,6 +61,7 @@ function InvestorFleetPilot() {
               <div className="space-y-1 p-4">
                 <p className="text-xs text-white/65">{vehicle.type} · {vehicle.color}</p>
                 <p className="font-semibold">{vehicle.year} {vehicle.make} {vehicle.model}</p>
+                <p className="text-sm text-white/75">{priceLabel}</p>
                 <p className="pt-2 text-sm font-semibold text-[#d7ad4c]">{active ? "Selected for planning" : "Select vehicle"}</p>
               </div>
             </button>;
@@ -60,7 +70,10 @@ function InvestorFleetPilot() {
       </section>
       <section aria-labelledby="selected-pilot-vehicle">
         <h2 id="selected-pilot-vehicle" className="mb-4 text-xl font-bold" aria-live="polite">Funding scenario for {selectedName}</h2>
-        <div className="text-black"><FundingPlanner key={selected.id} investorPlanning /></div>
+        <div className="text-black"><FundingPlanner key={selected.id} investorPlanning vehiclePrice={{
+          value: scenarioPrice,
+          onChange: value => setScenarioPrices(current => ({ ...current, [selected.id]: value })),
+        }} /></div>
       </section>
     </div>
   </main>;

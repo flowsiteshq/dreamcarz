@@ -35,10 +35,14 @@ const sample = {
   rentCents: "1200", operatingCents: "650", debtCents: "0", operatorFeeCents: "0", reserveCents: "200",
 };
 
-export function FundingPlanner({ investorPlanning = false }: { investorPlanning?: boolean }) {
-  const [capital, setCapital] = useState("16000");
+export function FundingPlanner({ investorPlanning = false, vehiclePrice }: {
+  investorPlanning?: boolean;
+  vehiclePrice?: { value: string; onChange: (value: string) => void };
+}) {
+  const [capitalOverride, setCapital] = useState<string | null>(null);
   const [inventoryOverride, setInventoryOverride] = useState<string | null>(null);
-  const [purchase, setPurchase] = useState("");
+  const [manualPurchase, setPurchase] = useState("");
+  const purchase = vehiclePrice?.value ?? manualPurchase;
   const [financing, setFinancing] = useState("0");
   const [setup, setSetup] = useState("1000");
   const [reserve, setReserve] = useState("1500");
@@ -48,15 +52,17 @@ export function FundingPlanner({ investorPlanning = false }: { investorPlanning?
   const [otherContributions, setOtherContributions] = useState("0");
   const [participantShare, setParticipantShare] = useState("100");
 
-  const goal = toCents(capital);
   const purchaseCents = toCents(purchase);
   const financingCents = toCents(financing);
   const startupCash = toCents(setup) + toCents(reserve);
-  const cashBeforePurchase = goal - startupCash;
   const cashNeeded = purchaseCents + startupCash - financingCents;
-  const capitalRemaining = goal - cashNeeded;
   const purchaseValid = purchaseCents > 0;
   const financingValid = financingCents >= 0 && financingCents <= purchaseCents;
+  const useVehicleBudget = investorPlanning && purchaseValid && financingValid;
+  const capital = capitalOverride ?? (useVehicleBudget ? String(cashNeeded / 100) : "16000");
+  const goal = toCents(capital);
+  const cashBeforePurchase = goal - startupCash;
+  const capitalRemaining = goal - cashNeeded;
   const proposalInventoryCents = Math.round(Math.max(0, goal) * 60_000 / 16_000);
   const inventory = inventoryOverride ?? String(proposalInventoryCents / 100);
   const inventoryCents = toCents(inventory);
@@ -98,7 +104,8 @@ export function FundingPlanner({ investorPlanning = false }: { investorPlanning?
       <div className="grid gap-4 sm:grid-cols-2">
         <AmountField label="Cash funding target" value={capital} onChange={setCapital} />
         <AmountField label="Estimated inventory value" value={inventory} onChange={setInventoryOverride} />
-        <AmountField label="Acquisition price" value={purchase} onChange={setPurchase} />
+        <AmountField label={investorPlanning ? "Scenario acquisition price" : "Acquisition price"}
+          value={purchase} onChange={vehiclePrice?.onChange ?? setPurchase} />
         <AmountField label="Acquisition financing proceeds" value={financing} onChange={setFinancing} />
         <AmountField label="Startup and servicing costs" value={setup} onChange={setSetup} />
         <AmountField label="Opening cash reserve" value={reserve} onChange={setReserve} />
@@ -106,14 +113,16 @@ export function FundingPlanner({ investorPlanning = false }: { investorPlanning?
       <div className="flex flex-wrap gap-2">
         {inventoryOverride !== null && <button type="button" className={buttonStyle}
           onClick={() => setInventoryOverride(null)}>Use proposal ratio</button>}
-        <button type="button" className={buttonStyle} onClick={() => {
+        {useVehicleBudget && capitalOverride !== null && <button type="button" className={buttonStyle}
+          onClick={() => setCapital(null)}>Use vehicle cash requirement</button>}
+        {!investorPlanning && <button type="button" className={buttonStyle} onClick={() => {
           setCapital("16000");
           setInventoryOverride("");
           setPurchase("13500");
           setFinancing("0");
           setSetup("1000");
           setReserve("1500");
-        }}>Load original one-car budget</button>
+        }}>Load original one-car budget</button>}
       </div>
       {inventoryOverride !== null && <p className="text-xs text-gray-600">The inventory estimate is set manually. Select Use proposal ratio to link it to the cash target.</p>}
       <dl aria-live="polite" className="space-y-2 bg-[#f7f6f3] p-3 text-sm">

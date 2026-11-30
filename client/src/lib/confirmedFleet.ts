@@ -17,3 +17,6 @@ export const confirmedInventory = [
   { id: "2017-chevrolet-tahoe-gray", year: 2017, make: "Chevrolet", model: "Tahoe", color: "Gray", type: "SUV", access: "elite", availability: "confirmed" as const, image: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663031545745/CTgaDpgPRgxUhEIe.png" },
   { id: "2019-chevrolet-impala-silver", year: 2019, make: "Chevrolet", model: "Impala", color: "Silver", type: "Sedan", access: "entry", availability: "confirmed" as const, image: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663031545745/gzRvLaQjOrkVkUDO.png" },
 ] as const;
+
+// Confirmed pilot acquisition costs keyed by the exact catalog vehicle ID.
+export const pilotAcquisitionCosts: Partial<Record<(typeof confirmedInventory)[number]["id"], number>> = {};
