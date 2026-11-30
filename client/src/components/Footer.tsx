@@ -57,6 +57,11 @@ export default function Footer() {
                   </Link>
                 </li>
               ))}
+              <li>
+                <a href="/dealer-marketing" className="text-sm text-[#aaa59b] transition-colors hover:text-white">
+                  Dealer Marketing
+                </a>
+              </li>
             </ul>
           </div>
 
