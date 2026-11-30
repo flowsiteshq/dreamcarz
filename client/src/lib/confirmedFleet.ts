@@ -20,3 +20,6 @@ export const confirmedInventory = [
 
 // Confirmed pilot acquisition costs keyed by the exact catalog vehicle ID.
 export const pilotAcquisitionCosts: Partial<Record<(typeof confirmedInventory)[number]["id"], number>> = {};
+
+// Original manufacturer sticker prices in cents, verified for the specific vehicle and trim.
+export const pilotVehicleMsrp: Partial<Record<(typeof confirmedInventory)[number]["id"], number>> = {};

@@ -4,7 +4,7 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import { ArrowRight, BarChart3, BriefcaseBusiness, CircleDollarSign, FileCheck2, LineChart, Loader2, LockKeyhole, ShieldCheck } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { FundingPlanner } from "@/pages/dashboard/FleetPilot";
-import { confirmedInventory, pilotAcquisitionCosts } from "@/lib/confirmedFleet";
+import { confirmedInventory, pilotAcquisitionCosts, pilotVehicleMsrp } from "@/lib/confirmedFleet";
 import { useEffect, useMemo, useState } from "react";
 
 const money = (cents: number | null | undefined) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format((cents ?? 0) / 100);
@@ -70,7 +70,7 @@ function InvestorFleetPilot() {
       </section>
       <section aria-labelledby="selected-pilot-vehicle">
         <h2 id="selected-pilot-vehicle" className="mb-4 text-xl font-bold" aria-live="polite">Funding scenario for {selectedName}</h2>
-        <div className="text-black"><FundingPlanner key={selected.id} investorPlanning vehiclePrice={{
+        <div className="text-black"><FundingPlanner key={selected.id} investorPlanning msrpCents={pilotVehicleMsrp[selected.id]} vehiclePrice={{
           value: scenarioPrice,
           onChange: value => setScenarioPrices(current => ({ ...current, [selected.id]: value })),
         }} /></div>
