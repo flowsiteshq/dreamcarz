@@ -2,13 +2,38 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ArrowRight, BarChart3, BriefcaseBusiness, CircleDollarSign, FileCheck2, LineChart, Loader2, LockKeyhole, ShieldCheck } from "lucide-react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
+import { FundingPlanner } from "@/pages/dashboard/FleetPilot";
 import { useEffect, useMemo, useState } from "react";
 
 const money = (cents: number | null | undefined) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format((cents ?? 0) / 100);
 const percentage = (basisPoints: number) => `${(basisPoints / 100).toFixed(basisPoints % 100 ? 2 : 0)}%`;
 
+const pilotPath = "/investor/fleet-pilot";
+
+function FleetPilotLink() {
+  return <Link href={pilotPath} className="mt-6 inline-flex items-center gap-2 border border-[#d7ad4c]/60 px-4 py-3 text-sm font-semibold text-[#d7ad4c] hover:bg-white/5">
+    Sparta Nation Fleet Pilot <ArrowRight size={15} />
+  </Link>;
+}
+
+function InvestorFleetPilot() {
+  return <main className="min-h-screen bg-[#0b0b0a] px-5 py-10 text-white sm:px-8">
+    <div className="mx-auto max-w-7xl">
+      <Link href="/investor" className="text-sm font-semibold text-[#d7ad4c]">← Investor workspace</Link>
+      <h1 className="mt-6 font-display text-4xl font-bold sm:text-5xl">Sparta Nation Fleet Pilot</h1>
+      <p className="mb-8 mt-4 max-w-3xl text-sm leading-6 text-white/75">
+        Explore the proposed $16,000 vehicle funding plan and see how rental collections, costs, and reserves affect the illustrative participant share.
+        Figures are for planning only. This workspace accepts no funds or commitments.
+      </p>
+      <div className="text-black"><FundingPlanner /></div>
+    </div>
+  </main>;
+}
+
 export default function InvestorPortal() {
+  const [pathname] = useLocation();
+  const isFleetPilot = pathname === pilotPath;
   const { isAuthenticated, loading } = useAuth();
   const utils = trpc.useUtils();
   const overview = trpc.investorPortal.overview.useQuery(undefined, { enabled: isAuthenticated, retry: false, refetchOnWindowFocus: false });
@@ -17,8 +42,10 @@ export default function InvestorPortal() {
   const [note, setNote] = useState("");
 
   useEffect(() => {
-    if (!loading && !isAuthenticated) window.location.assign("/investor-access");
-  }, [isAuthenticated, loading]);
+    if (!loading && !isAuthenticated) {
+      window.location.assign(isFleetPilot ? `/login?next=${encodeURIComponent(pilotPath)}` : "/investor-access");
+    }
+  }, [isAuthenticated, loading, isFleetPilot]);
 
   useEffect(() => {
     const saved = overview.data?.interest?.indicatedAmountCents;
@@ -55,12 +82,16 @@ export default function InvestorPortal() {
 
   if (overview.error) return <main className="min-h-screen bg-[#0b0b0a] px-5 py-12 text-white"><section className="mx-auto max-w-2xl border border-[#b58a2a]/40 bg-[#131311] p-8"><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#d7ad4c]">DreamCarz Investor Access</p><h1 className="mt-3 font-display text-4xl font-bold">Investor access is pending.</h1><p className="mt-4 max-w-xl text-sm leading-6 text-white/70">This workspace is available only to verified DreamCarz accounts with an active Investor role. Create an account or sign in, then have a DreamCarz administrator grant Investor access.</p><div className="mt-7 flex flex-wrap gap-3"><Link href="/investor-access" className="inline-flex items-center gap-2 bg-[#d7ad4c] px-4 py-3 text-xs font-bold text-black">Investor access <ArrowRight size={15} /></Link><Link href="/" className="inline-flex items-center gap-2 border border-white/20 px-4 py-3 text-xs font-bold text-white">Return to DreamCarz</Link></div></section></main>;
 
-  const { opportunity } = overview.data ?? {};
-  if (!opportunity) return <main className="min-h-screen bg-[#0b0b0a] px-5 py-12 text-white"><section className="mx-auto max-w-3xl border border-[#b58a2a]/40 bg-[#131311] p-8"><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#d7ad4c]">Investor workspace</p><h1 className="mt-3 font-display text-4xl font-bold">Opportunity information is being prepared.</h1><p className="mt-4 text-sm leading-6 text-white/70">There is no investor opportunity available for this account to review at this time.</p></section></main>;
+  if (!isAuthenticated || !overview.isSuccess) return null;
+  if (isFleetPilot) return <InvestorFleetPilot />;
+
+  const { opportunity } = overview.data;
+  if (!opportunity) return <main className="min-h-screen bg-[#0b0b0a] px-5 py-12 text-white"><section className="mx-auto max-w-3xl border border-[#b58a2a]/40 bg-[#131311] p-8"><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#d7ad4c]">Investor workspace</p><h1 className="mt-3 font-display text-4xl font-bold">Opportunity information is being prepared.</h1><p className="mt-4 text-sm leading-6 text-white/70">There is no investor opportunity available for this account to review at this time.</p><FleetPilotLink /></section></main>;
 
   return <main className="min-h-screen bg-[#0b0b0a] text-white">
     <header className="border-b border-white/10 bg-[#11110f]"><div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-5"><Link href="/" className="font-display text-lg font-bold tracking-[0.18em]">DREAMCARZ</Link><div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.13em] text-[#d7ad4c]"><LockKeyhole size={14} /> Investor workspace</div></div></header>
     <div className="mx-auto max-w-7xl px-5 py-10 lg:py-14">
+      <div className="mb-6"><FleetPilotLink /></div>
       <section className="grid gap-8 border-b border-white/10 pb-10 lg:grid-cols-[1.4fr_0.6fr] lg:items-end"><div><p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#d7ad4c]">Preliminary opportunity review</p><h1 className="mt-3 font-display text-4xl font-bold tracking-[-0.04em] sm:text-6xl">{opportunity.title}</h1><p className="mt-5 max-w-2xl text-sm leading-6 text-white/65">Review your personal planning allocation and published reporting in one controlled workspace. No investment, purchase, equity issuance, or payment is available on this page.</p></div><div className="border-l-2 border-[#d7ad4c] pl-5"><p className="text-[10px] font-bold uppercase tracking-[0.15em] text-white/45">Target raise</p><p className="mt-1 font-display text-4xl font-bold">{money(opportunity.targetRaiseCents)}</p><p className="mt-2 text-xs leading-5 text-white/55">Status: <span className="font-semibold text-[#d7ad4c]">{opportunity.status.replaceAll("_", " ")}</span></p></div></section>
 
       <section className="mt-8 grid gap-5 md:grid-cols-3"><article className="border border-white/10 bg-[#151512] p-5"><BriefcaseBusiness className="h-5 w-5 text-[#d7ad4c]" /><p className="mt-5 text-[10px] font-bold uppercase tracking-[0.15em] text-white/45">Your planning amount</p><p className="mt-1 text-3xl font-bold">{money(proposedCents)}</p><p className="mt-2 text-xs leading-5 text-white/55">Saved only to your private planning profile.</p></article><article className="border border-white/10 bg-[#151512] p-5"><CircleDollarSign className="h-5 w-5 text-[#d7ad4c]" /><p className="mt-5 text-[10px] font-bold uppercase tracking-[0.15em] text-white/45">Illustrative allocation</p><p className="mt-1 text-3xl font-bold">{percentage(currentAllocationBps)}</p><p className="mt-2 text-xs leading-5 text-white/55">Planning amount ÷ stated target raise. Not equity or a binding allocation.</p></article><article className="border border-white/10 bg-[#151512] p-5"><LineChart className="h-5 w-5 text-[#d7ad4c]" /><p className="mt-5 text-[10px] font-bold uppercase tracking-[0.15em] text-white/45">Illustrative monthly share</p><p className="mt-1 text-3xl font-bold">{projectedMonthlyCents === null ? "—" : money(projectedMonthlyCents)}</p><p className="mt-2 text-xs leading-5 text-white/55">Available only after DreamCarz publishes a reported distributable-profit figure.</p></article></section>

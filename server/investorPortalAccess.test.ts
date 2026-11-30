@@ -18,4 +18,15 @@ describe("investor portal access boundaries", () => {
     expect(accessPage).toContain("HoustonInvestorMap");
     expect(marketMap).toContain("Houston, Texas");
   });
+  it("opens the fleet pilot through investor access with planning controls only", () => {
+    const app = read("client/src/App.tsx");
+    const page = read("client/src/pages/InvestorPortal.tsx");
+    expect(app).toContain('<Route path="/investor/fleet-pilot" component={InvestorPortal} />');
+    expect(page).toContain('if (!isAuthenticated || !overview.isSuccess) return null;');
+    expect(page.indexOf('if (!isAuthenticated || !overview.isSuccess)')).toBeLessThan(
+      page.indexOf('if (isFleetPilot) return <InvestorFleetPilot />'),
+    );
+    expect(page).toContain('<FundingPlanner />');
+    expect(page).not.toContain('trpc.fleetPilot.record');
+  });
 });
