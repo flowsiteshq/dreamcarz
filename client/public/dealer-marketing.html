@@ -26,7 +26,24 @@
     .request-content{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);align-items:start}
     .request-content .market-map{grid-template-columns:1fr;margin-top:0;gap:12px}
   }
-  </style></head><body>
+  .reviews{padding:65px 0;border-bottom:1px solid var(--line)}
+.reviews h2{font-size:clamp(2rem,4vw,3.5rem);letter-spacing:-.06em;line-height:1.1}
+.reviews-note{margin:10px 0 26px;color:var(--muted);max-width:670px}
+.review-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px}
+.review-card{background:#20211e;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.review-card img{display:block;width:60px;height:60px;margin:15px 14px 0;object-fit:cover;border-radius:50%}
+.review-card div{padding:14px}
+.review-card h3{margin-bottom:6px;color:var(--yellow);font-size:14px}
+.review-card p{color:var(--paper)}
+.review-card .review-name{margin-bottom:5px;font-weight:750}
+.review-name span{color:var(--muted);font-size:13px;font-weight:400}
+.activity-toast{position:fixed;z-index:10;bottom:16px;left:16px;width:min(310px,calc(100% - 32px));padding:12px 42px 12px 15px;background:#22231e;border:1px solid #ffe23f80;border-radius:12px;box-shadow:0 6px 26px #0009;color:var(--paper)}
+.activity-toast small{display:block;margin-bottom:2px;color:var(--yellow);font-size:13px;font-weight:700}
+.activity-toast p{font-size:14px;line-height:1.35;min-height:38px}
+.activity-toast button{position:absolute;right:4px;top:4px;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:6px;background:transparent;color:var(--paper);font-size:22px;cursor:pointer}
+.activity-toast button:hover{background:#ffffff19}
+@media(prefers-reduced-motion:no-preference){.activity-toast p{animation:toast-in 220ms ease-out}@keyframes toast-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}}
+</style></head><body>
 <header><nav class="wrap"><div class="brand"><img class="brand-mark" src="/manus-storage/logo-light-mark-crop_649262e4.png" alt="" width="543" height="409"><div><img class="brand-wordmark" src="/manus-storage/logo-light-wordmark-crop_9e0a8d00.png" alt="DreamCarz" width="954" height="96"><small>MARKETING</small></div></div><a class="button" href="#consultation">Request a call</a></nav></header>
 <main><section class="hero"><div class="wrap layout">
 <div><div class="eyebrow">Lead generation for auto dealerships</div><h1>Put your inventory in front of <em>local buyers.</em></h1>
@@ -57,8 +74,54 @@
 <article><h3>Campaign setup &amp; management</h3><p>We build campaigns around the vehicles and offers you want to promote, then manage them against your ad budget.</p></article>
 <article><h3>Lead capture &amp; routing</h3><p>We set up forms to capture buyer inquiries and route the details to your dealership’s sales team.</p></article>
 <article><h3>Follow-up &amp; reporting</h3><p>We help set up a follow-up process and review where inquiries come from and how much they cost.</p></article>
-</div></div></section></main><footer class="wrap">DreamCarz Marketing</footer>
+</div></div></section><section class="reviews" aria-labelledby="reviews-title"><div class="wrap"><h2 id="reviews-title">Sample testimonials</h2><p class="reviews-note">Illustrative quotes with fictional names and stock portraits.</p><div class="review-grid"><article class="review-card"><img src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=120&amp;h=120&amp;fit=crop&amp;crop=faces" alt="" width="240" height="240" loading="lazy"><div><p class="review-name">Evan <span>· Juniper Mile Motors</span></p><h3>Campaign setup</h3><p>“DreamCarz Marketing helped us set up the campaign and gave interested buyers a clear way to reach our team.”</p></div></article>
+<article class="review-card"><img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=120&amp;h=120&amp;fit=crop&amp;crop=faces" alt="" width="240" height="240" loading="lazy"><div><p class="review-name">Adrian <span>· Copper Grove Auto</span></p><h3>Inventory promotion</h3><p>“We wanted to promote specific vehicles on our lot. DreamCarz Marketing helped us build the campaign around those vehicles.”</p></div></article>
+<article class="review-card"><img src="https://images.unsplash.com/photo-1521119989659-a83eee488004?w=120&amp;h=120&amp;fit=crop&amp;crop=faces" alt="" width="240" height="240" loading="lazy"><div><p class="review-name">Marcus <span>· Northline Car Co.</span></p><h3>Budget clarity</h3><p>“We liked knowing exactly what we paid for management and how much went toward advertising.”</p></div></article>
+<article class="review-card"><img src="https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=120&amp;h=120&amp;fit=crop&amp;crop=faces" alt="" width="240" height="240" loading="lazy"><div><p class="review-name">Imani <span>· Silvercrest Auto Group</span></p><h3>Lead capture</h3><p>“The lead form gave our sales team the contact details they needed to follow up.”</p></div></article>
+<article class="review-card"><img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&amp;h=120&amp;fit=crop&amp;crop=faces" alt="" width="240" height="240" loading="lazy"><div><p class="review-name">Avery <span>· Elm &amp; Summit Motors</span></p><h3>Lead routing</h3><p>“Having inquiries come into one place made it easier for our team to see who still needed a call.”</p></div></article>
+<article class="review-card"><img src="https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=120&amp;h=120&amp;fit=crop&amp;crop=faces" alt="" width="240" height="240" loading="lazy"><div><p class="review-name">Sofia <span>· Clearwater Lane Auto</span></p><h3>Local offers</h3><p>“The team helped us figure out what to promote first and how to present the offer to local buyers.”</p></div></article>
+<article class="review-card"><img src="https://images.unsplash.com/photo-1560250097-0b93528c311a?w=120&amp;h=120&amp;fit=crop&amp;crop=faces" alt="" width="240" height="240" loading="lazy"><div><p class="review-name">Daniel <span>· Oak Harbor Motor Co.</span></p><h3>Inventory updates</h3><p>“When our inventory changed, we had a process for updating what we advertised.”</p></div></article>
+<article class="review-card"><img src="https://images.unsplash.com/photo-1580489944761-15a19d654956?w=120&amp;h=120&amp;fit=crop&amp;crop=faces" alt="" width="240" height="240" loading="lazy"><div><p class="review-name">Maya <span>· Westline Auto Group</span></p><h3>Campaign reporting</h3><p>“We could see where inquiries were coming from and use that information to decide what to keep running.”</p></div></article>
+<article class="review-card"><img src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=120&amp;h=120&amp;fit=crop&amp;crop=faces" alt="" width="240" height="240" loading="lazy"><div><p class="review-name">Lauren <span>· Blue Mesa Motors</span></p><h3>Sales handoff</h3><p>“Setting up the campaign and the intake process together gave us a clear plan for what happens after someone clicks.”</p></div></article>
+<article class="review-card"><img src="https://images.unsplash.com/photo-1531427186611-ecfd6d936c79?w=120&amp;h=120&amp;fit=crop&amp;crop=faces" alt="" width="240" height="240" loading="lazy"><div><p class="review-name">Chris <span>· Pine Ridge Car Co.</span></p><h3>Ongoing management</h3><p>“Our sales team could focus on talking with buyers while DreamCarz Marketing handled the campaign.”</p></div></article></div></div></section></main><footer class="wrap">DreamCarz Marketing</footer>
+<aside id="activity-toast" class="activity-toast" aria-label="Sample demo request" hidden>
+<small>Sample request</small><p id="activity-message"></p><button type="button" id="dismiss-activity" aria-label="Dismiss demo notifications">×</button>
+</aside>
 <script>
+const activityToast = document.getElementById('activity-toast');
+const activityExamples = [
+  'Jasmine from New York requested a demo.',
+  'Marcus from Houston requested a demo.',
+  'Avery from Atlanta requested a demo.',
+  'Daniel from Phoenix requested a demo.',
+  'Sofia from Chicago requested a demo.'
+];
+
+let activityIndex = 0;
+
+function showActivity() {
+  if (document.hidden || activityToast.matches(':hover, :focus-within') || document.getElementById('lead').matches(':focus-within')) return;
+  activityToast.hidden = false;
+  const previous = document.getElementById('activity-message');
+  const message = previous.cloneNode(false);
+  message.textContent = activityExamples[activityIndex];
+  previous.replaceWith(message);
+  activityIndex = (activityIndex + 1) % activityExamples.length;
+}
+
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  let activityTimer;
+  const firstActivity = setTimeout(() => {
+    showActivity();
+    activityTimer = setInterval(showActivity, 8000);
+  }, 2000);
+  document.getElementById('dismiss-activity').addEventListener('click', () => {
+    clearTimeout(firstActivity);
+    clearInterval(activityTimer);
+    activityToast.hidden = true;
+  });
+}
+
 const form = document.getElementById('lead');
 const result = document.getElementById('result');
 const button = form.querySelector('button');
