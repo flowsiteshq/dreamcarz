@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { trpc } from "@/lib/trpc";
-import { calculateFleetCash } from "@shared/fleetPilot";
+import { calculateFleetCash, estimateFleetInventoryValue } from "@shared/fleetPilot";
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 const dollars = (cents: number) => money.format(cents / 100);
@@ -35,9 +35,11 @@ const sample = {
   rentCents: "1200", operatingCents: "650", debtCents: "0", operatorFeeCents: "0", reserveCents: "200",
 };
 
-export function FundingPlanner({ investorPlanning = false, vehiclePrice, msrpCents }: {
+export function FundingPlanner({ investorPlanning = false, vehiclePrice, msrpCents, vehicleInventoryCents, estimatedPurchase = false }: {
   investorPlanning?: boolean;
   msrpCents?: number;
+  vehicleInventoryCents?: number;
+  estimatedPurchase?: boolean;
   vehiclePrice?: { value: string; onChange: (value: string) => void };
 }) {
   const [capitalOverride, setCapital] = useState<string | null>(null);
@@ -64,8 +66,8 @@ export function FundingPlanner({ investorPlanning = false, vehiclePrice, msrpCen
   const goal = toCents(capital);
   const cashBeforePurchase = goal - startupCash;
   const capitalRemaining = goal - cashNeeded;
-  const proposalInventoryCents = Math.round(Math.max(0, goal) * 60_000 / 16_000);
-  const inventory = inventoryOverride ?? String(proposalInventoryCents / 100);
+  const proposalInventoryCents = estimateFleetInventoryValue(goal);
+  const inventory = inventoryOverride ?? String((vehicleInventoryCents ?? proposalInventoryCents) / 100);
   const inventoryCents = toCents(inventory);
   const budgetMessage = !purchaseValid
     ? "Enter the acquisition price to calculate the full cash requirement."
@@ -116,7 +118,8 @@ export function FundingPlanner({ investorPlanning = false, vehiclePrice, msrpCen
     </dl>}
     <section className={panel}>
       <h3 className="text-xl font-bold">Vehicle funding model</h3>
-      <p className="text-sm text-gray-600">The proposal estimates $60,000 of inventory per $16,000 of cash funding. The estimate scales with your cash target and can be overridden. Enter the actual acquisition price and financing to calculate the cash needed.</p>
+      <p className="text-sm text-gray-600">The proposal estimates $60,000 of inventory per $16,000 of cash funding. Enter acquisition and financing assumptions to calculate the cash needed.</p>
+      {estimatedPurchase && <p className="text-sm text-gray-600">The starting acquisition amount uses the selected car’s estimated cash value × $16,000 ÷ $60,000. Startup costs and opening reserves are added separately. All figures are editable planning assumptions.</p>}
       <div className="grid gap-4 sm:grid-cols-2">
         <AmountField label="Cash funding target" value={capital} onChange={setCapital} />
         <AmountField label="Estimated inventory value" value={inventory} onChange={setInventoryOverride} />
@@ -128,7 +131,7 @@ export function FundingPlanner({ investorPlanning = false, vehiclePrice, msrpCen
       </div>
       <div className="flex flex-wrap gap-2">
         {inventoryOverride !== null && <button type="button" className={buttonStyle}
-          onClick={() => setInventoryOverride(null)}>Use proposal ratio</button>}
+          onClick={() => setInventoryOverride(null)}>{vehicleInventoryCents === undefined ? "Use proposal ratio" : "Use vehicle estimate"}</button>}
         {useVehicleBudget && capitalOverride !== null && <button type="button" className={buttonStyle}
           onClick={() => setCapital(null)}>Use vehicle cash requirement</button>}
         {!investorPlanning && <button type="button" className={buttonStyle} onClick={() => {
@@ -140,7 +143,7 @@ export function FundingPlanner({ investorPlanning = false, vehiclePrice, msrpCen
           setReserve("1500");
         }}>Load original one-car budget</button>}
       </div>
-      {inventoryOverride !== null && <p className="text-xs text-gray-600">The inventory estimate is set manually. Select Use proposal ratio to link it to the cash target.</p>}
+      {inventoryOverride !== null && <p className="text-xs text-gray-600">The inventory estimate has been overridden for this scenario.</p>}
       <dl aria-live="polite" className="space-y-2 bg-[#f7f6f3] p-3 text-sm">
         <div className="flex justify-between gap-3"><dt>Startup costs and opening reserve</dt><dd>{dollars(startupCash)}</dd></div>
         <div className="flex justify-between gap-3">

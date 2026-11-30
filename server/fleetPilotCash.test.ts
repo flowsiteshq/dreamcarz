@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateFleetCash } from "../shared/fleetPilot";
+import { calculateFleetCash, estimateFleetAcquisitionCash, estimateFleetInventoryValue } from "../shared/fleetPilot";
 
 const sample = {
   rentCents: 120_000,
@@ -28,4 +28,10 @@ describe("fleet pilot cash", () => {
     expect(calculateFleetCash({ ...sample, debtCents: 20_000, operatorFeeCents: 10_000 })
       .distributableCents).toBe(5_000);
   });
+});
+
+it("scales the proposal in both directions and rounds to cents", () => {
+  expect(estimateFleetAcquisitionCash(1_600_000)).toBe(426_667);
+  expect(estimateFleetAcquisitionCash(6_000_000)).toBe(1_600_000);
+  expect(estimateFleetInventoryValue(100_000)).toBe(375_000);
 });
