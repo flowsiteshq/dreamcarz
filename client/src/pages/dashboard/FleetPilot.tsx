@@ -35,7 +35,7 @@ const sample = {
   rentCents: "1200", operatingCents: "650", debtCents: "0", operatorFeeCents: "0", reserveCents: "200",
 };
 
-export function FundingPlanner() {
+export function FundingPlanner({ investorPlanning = false }: { investorPlanning?: boolean }) {
   const [capital, setCapital] = useState("16000");
   const [inventoryOverride, setInventoryOverride] = useState<string | null>(null);
   const [purchase, setPurchase] = useState("");
@@ -44,6 +44,8 @@ export function FundingPlanner() {
   const [reserve, setReserve] = useState("1500");
   const [cash, setCash] = useState(sample);
   const [contribution, setContribution] = useState("4000");
+  const [fundingMode, setFundingMode] = useState<"group" | "full">("group");
+  const [otherContributions, setOtherContributions] = useState("0");
   const [participantShare, setParticipantShare] = useState("100");
 
   const goal = toCents(capital);
@@ -72,16 +74,21 @@ export function FundingPlanner() {
     operatorFeeCents: toCents(cash.operatorFeeCents),
     reserveCents: toCents(cash.reserveCents),
   });
-  const memberAmount = toCents(contribution);
+  const fullFunding = investorPlanning && fundingMode === "full";
+  const othersCents = investorPlanning && !fullFunding ? toCents(otherContributions) : 0;
+  const memberLimit = Math.max(0, goal - othersCents);
+  const memberAmount = fullFunding ? goal : toCents(contribution);
   const split = Number(participantShare);
   const splitValid = participantShare !== "" && split >= 0 && split <= 100;
-  const allocation = contribution !== "" && goal > 0 && memberAmount >= 0 && memberAmount <= goal
+  const allocation = (fullFunding || contribution !== "") && goal > 0 && othersCents >= 0 && othersCents <= goal && memberAmount >= 0 && memberAmount <= memberLimit
     ? memberAmount / goal : null;
   const poolCents = splitValid ? Math.floor(result.distributableCents * split / 100) : null;
   const memberMessage = goal <= 0
     ? "Enter a positive cash funding target to calculate the member share."
-    : allocation === null
-      ? `Enter a member contribution between $0 and ${dollars(goal)}.`
+    : othersCents > goal || othersCents < 0
+      ? `Enter other planned contributions between $0 and ${dollars(goal)}.`
+      : allocation === null
+        ? `Enter a member contribution between $0 and ${dollars(memberLimit)}.`
       : !splitValid ? "Enter a participant pool share between 0% and 100%." : null;
 
   return <div className="grid gap-5 xl:grid-cols-2">
@@ -126,6 +133,14 @@ export function FundingPlanner() {
     </section>
     <section className={panel}>
       <h3 className="text-xl font-bold">Monthly compensation illustration</h3>
+      {investorPlanning && <fieldset className="grid gap-2 sm:grid-cols-2">
+        <legend className="mb-2 text-sm font-semibold">Funding option</legend>
+        {(["group", "full"] as const).map(mode => <label key={mode}
+          className={`flex cursor-pointer items-center gap-2 border px-3 py-3 text-sm font-semibold ${mode === fundingMode ? "border-[#a47c2b] bg-[#faf4e5]" : "border-gray-300"}`}>
+          <input type="radio" name="funding-mode" checked={mode === fundingMode} onChange={() => setFundingMode(mode)} />
+          {mode === "group" ? "Join group funding" : "Fund 100% yourself"}
+        </label>)}
+      </fieldset>}
       <p className="text-sm text-gray-600">The model pays DreamCarz an operating fee before reserves. Participants divide their share of the remaining cash in proportion to their contributions. The example starts with the full balance allocated to participants. Any separate Sparta Nation compensation is pending agreement.</p>
       <div className="grid gap-4 sm:grid-cols-2">
         {cashFields.map(([key, label]) => <AmountField key={key} label={label} value={cash[key]}
@@ -134,13 +149,18 @@ export function FundingPlanner() {
           <input className={inputStyle} type="number" min="0" max="100" step="0.01"
             value={participantShare} onChange={event => setParticipantShare(event.target.value)} />
         </label>
-        <AmountField label="Example member contribution" value={contribution} onChange={setContribution} />
+        {investorPlanning && !fullFunding && <AmountField label="Other participants’ planned contributions" value={otherContributions} onChange={setOtherContributions} />}
+        {!fullFunding && <AmountField label="Example member contribution" value={contribution} onChange={setContribution} />}
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="button" className={buttonStyle} onClick={() => setCash(sample)}>Proposal sample month</button>
         <button type="button" className={buttonStyle} onClick={() => setCash({ ...sample, rentCents: "750" })}>Proposal slow month</button>
       </div>
       <dl aria-live="polite" className="space-y-2 bg-[#f7f6f3] p-3 text-sm">
+        {investorPlanning && <div className="flex justify-between gap-3"><dt>{fullFunding ? "Your full funding amount" : "Funding target left after other planned contributions"}</dt><dd>{dollars(memberLimit)}</dd></div>}
+        {investorPlanning && !fullFunding && allocation !== null && <div className="flex justify-between gap-3">
+          <dt>Funding gap after your planned contribution</dt><dd>{dollars(memberLimit - memberAmount)}</dd>
+        </div>}
         <div className="flex justify-between gap-3"><dt>Cash available to distribute</dt><dd className="font-bold">{dollars(result.distributableCents)}</dd></div>
         <div className="flex justify-between gap-3"><dt>Gap against costs and planned reserve</dt><dd>{dollars(result.reserveFundingGapCents)}</dd></div>
         <div className="flex justify-between gap-3"><dt>Cash allocated to participants</dt><dd>{poolCents === null ? "—" : dollars(poolCents)}</dd></div>
