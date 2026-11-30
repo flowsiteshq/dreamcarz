@@ -37,7 +37,7 @@ const sample = {
 
 export function FundingPlanner() {
   const [capital, setCapital] = useState("16000");
-  const [inventory, setInventory] = useState("60000");
+  const [inventoryOverride, setInventoryOverride] = useState<string | null>(null);
   const [purchase, setPurchase] = useState("");
   const [financing, setFinancing] = useState("0");
   const [setup, setSetup] = useState("1000");
@@ -55,6 +55,8 @@ export function FundingPlanner() {
   const capitalRemaining = goal - cashNeeded;
   const purchaseValid = purchaseCents > 0;
   const financingValid = financingCents >= 0 && financingCents <= purchaseCents;
+  const proposalInventoryCents = Math.round(Math.max(0, goal) * 60_000 / 16_000);
+  const inventory = inventoryOverride ?? String(proposalInventoryCents / 100);
   const inventoryCents = toCents(inventory);
   const budgetMessage = !purchaseValid
     ? "Enter the acquisition price to calculate the full cash requirement."
@@ -85,23 +87,28 @@ export function FundingPlanner() {
   return <div className="grid gap-5 xl:grid-cols-2">
     <section className={panel}>
       <h3 className="text-xl font-bold">Vehicle funding model</h3>
-      <p className="text-sm text-gray-600">The estimated inventory value is pending verification. Enter the actual acquisition price and financing to see how much cash the deal needs.</p>
+      <p className="text-sm text-gray-600">The proposal estimates $60,000 of inventory per $16,000 of cash funding. The estimate scales with your cash target and can be overridden. Enter the actual acquisition price and financing to calculate the cash needed.</p>
       <div className="grid gap-4 sm:grid-cols-2">
         <AmountField label="Cash funding target" value={capital} onChange={setCapital} />
-        <AmountField label="Estimated inventory value" value={inventory} onChange={setInventory} />
+        <AmountField label="Estimated inventory value" value={inventory} onChange={setInventoryOverride} />
         <AmountField label="Acquisition price" value={purchase} onChange={setPurchase} />
         <AmountField label="Acquisition financing proceeds" value={financing} onChange={setFinancing} />
         <AmountField label="Startup and servicing costs" value={setup} onChange={setSetup} />
         <AmountField label="Opening cash reserve" value={reserve} onChange={setReserve} />
       </div>
-      <button type="button" className={buttonStyle} onClick={() => {
-        setCapital("16000");
-        setInventory("");
-        setPurchase("13500");
-        setFinancing("0");
-        setSetup("1000");
-        setReserve("1500");
-      }}>Load original one-car budget</button>
+      <div className="flex flex-wrap gap-2">
+        {inventoryOverride !== null && <button type="button" className={buttonStyle}
+          onClick={() => setInventoryOverride(null)}>Use proposal ratio</button>}
+        <button type="button" className={buttonStyle} onClick={() => {
+          setCapital("16000");
+          setInventoryOverride("");
+          setPurchase("13500");
+          setFinancing("0");
+          setSetup("1000");
+          setReserve("1500");
+        }}>Load original one-car budget</button>
+      </div>
+      {inventoryOverride !== null && <p className="text-xs text-gray-600">The inventory estimate is set manually. Select Use proposal ratio to link it to the cash target.</p>}
       <dl aria-live="polite" className="space-y-2 bg-[#f7f6f3] p-3 text-sm">
         <div className="flex justify-between gap-3"><dt>Startup costs and opening reserve</dt><dd>{dollars(startupCash)}</dd></div>
         <div className="flex justify-between gap-3">
