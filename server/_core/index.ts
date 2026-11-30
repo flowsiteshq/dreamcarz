@@ -1,6 +1,7 @@
 import { startFleetTicketWorker } from "../fleetTickets";
 import "dotenv/config";
 import express from "express";
+import { registerDealerMarketing } from "../dealerMarketing";
 import { createServer } from "http";
 import net from "net";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
@@ -40,6 +41,7 @@ async function findAvailablePort(startPort: number = 3000): Promise<number> {
 async function startServer() {
   const app = express();
   const server = createServer(app);
+  registerDealerMarketing(app);
   registerStripeWebhook(app);
   registerCoCardWebhook(app);
   registerMetaLeadAdsWebhook(app);
