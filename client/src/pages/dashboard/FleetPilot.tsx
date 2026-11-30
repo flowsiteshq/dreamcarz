@@ -35,8 +35,9 @@ const sample = {
   rentCents: "1200", operatingCents: "650", debtCents: "0", operatorFeeCents: "0", reserveCents: "200",
 };
 
-export function FundingPlanner({ investorPlanning = false, vehiclePrice }: {
+export function FundingPlanner({ investorPlanning = false, vehiclePrice, msrpCents }: {
   investorPlanning?: boolean;
+  msrpCents?: number;
   vehiclePrice?: { value: string; onChange: (value: string) => void };
 }) {
   const [capitalOverride, setCapital] = useState<string | null>(null);
@@ -98,6 +99,21 @@ export function FundingPlanner({ investorPlanning = false, vehiclePrice }: {
       : !splitValid ? "Enter a participant pool share between 0% and 100%." : null;
 
   return <div className="grid gap-5 xl:grid-cols-2">
+    {investorPlanning && <dl aria-live="polite" className="grid gap-px border border-[#e4dfd5] bg-[#e4dfd5] sm:grid-cols-3 xl:col-span-2">
+      <div className="bg-white p-5">
+        <dt className="text-sm text-gray-600">Original MSRP</dt>
+        <dd className="mt-1 text-xl font-bold">{msrpCents === undefined ? "Pending verification" : dollars(msrpCents)}</dd>
+      </div>
+      <div className="bg-white p-5">
+        <dt className="text-sm text-gray-600">Confirmed contributions</dt>
+        <dd className="mt-1 text-xl font-bold">Unavailable</dd>
+      </div>
+      <div className="bg-white p-5">
+        <dt className="text-sm text-gray-600">Total planned contributions</dt>
+        <dd className="mt-1 text-xl font-bold">{allocation === null ? "—" : dollars(othersCents + memberAmount)}</dd>
+        <dd className="mt-1 text-sm text-gray-600">{fullFunding ? "Your full funding scenario" : "Your planned amount plus other planned amounts"}</dd>
+      </div>
+    </dl>}
     <section className={panel}>
       <h3 className="text-xl font-bold">Vehicle funding model</h3>
       <p className="text-sm text-gray-600">The proposal estimates $60,000 of inventory per $16,000 of cash funding. The estimate scales with your cash target and can be overridden. Enter the actual acquisition price and financing to calculate the cash needed.</p>
