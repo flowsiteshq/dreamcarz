@@ -26,7 +26,7 @@ describe("investor portal access boundaries", () => {
     expect(page.indexOf('if (!isAuthenticated || !overview.isSuccess)')).toBeLessThan(
       page.indexOf('if (isFleetPilot) return <InvestorFleetPilot />'),
     );
-    expect(page).toContain('<FundingPlanner key={selected.id} investorPlanning />');
+    expect(page).toContain('<FundingPlanner key={selected.id} investorPlanning vehiclePrice={');
     expect(page).not.toContain('trpc.fleetPilot.record');
   });
 });
