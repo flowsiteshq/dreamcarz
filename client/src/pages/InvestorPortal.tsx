@@ -70,6 +70,9 @@ function InvestorFleetPilot() {
                 <p className="text-xs text-white/65">{vehicle.type} · {vehicle.color}</p>
                 <p className="font-semibold">{vehicle.year} {vehicle.make} {vehicle.model}</p>
                 <p className="text-sm text-white/75">{priceLabel}</p>
+                <p className="text-sm font-semibold text-[#d7ad4c]">
+                  {vehicle.estimatedCashValueCents === null ? "Cash estimate pending model-year verification" : `Est. cash value ${money(vehicle.estimatedCashValueCents)}`}
+                </p>
                 <p className="pt-2 text-sm font-semibold text-[#d7ad4c]">{active ? "Selected for planning" : "Select vehicle"}</p>
               </div>
             </button>;
@@ -91,6 +94,12 @@ function InvestorFleetPilot() {
             <div className="px-4 py-5">
               <p className="text-sm text-[#d7ad4c]">{selected.type} · {selected.color}</p>
               <h2 id="selected-pilot-vehicle" className="mt-1 font-display text-2xl font-bold sm:text-3xl" aria-live="polite">{selectedName}</h2>
+              <dl className="mt-3">
+                <dt className="text-sm text-white/70">Estimated cash value</dt>
+                <dd className="mt-1 text-xl font-semibold text-[#d7ad4c]">{selected.estimatedCashValueCents === null
+                  ? "Pending model-year verification" : money(selected.estimatedCashValueCents)}</dd>
+              </dl>
+              <p className="mx-auto mt-2 max-w-xl text-xs text-white/65">Based on Kelley Blue Book private-party benchmarks by model year. Actual value varies by trim, mileage, condition, and location.</p>
             </div>
           </motion.div>
         </div>
