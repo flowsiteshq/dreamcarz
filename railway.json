@@ -1,5 +1,8 @@
 {
   "deploy": {
-    "preDeployCommand": ["node scripts/applyFleetTicketMigration.mjs"]
+    "preDeployCommand": [
+      "node scripts/applyFleetTicketMigration.mjs",
+      "node scripts/applyFleetPilotMigration.mjs"
+    ]
   }
 }
