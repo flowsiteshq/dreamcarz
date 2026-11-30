@@ -1529,3 +1529,20 @@ export const fleetTickets = mysqlTable("fleet_tickets", {
   outcome: varchar("outcome", { length: 240 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, table => [index("fleet_ticket_due_idx").on(table.status, table.dueAt)]);
+
+export const fleetPilotReports = mysqlTable("fleet_pilot_reports", {
+  id: int("id").autoincrement().primaryKey(),
+  vehiclePassportId: int("vehiclePassportId").notNull().references(() => vehiclePassports.id),
+  recordedBy: int("recordedBy").notNull().references(() => users.id),
+  periodStart: varchar("periodStart", { length: 10 }).notNull(),
+  periodDays: int("periodDays").notNull(),
+  rentedDays: int("rentedDays").notNull(),
+  rentCents: int("rentCents").notNull(),
+  operatingCents: int("operatingCents").notNull(),
+  debtCents: int("debtCents").notNull(),
+  operatorFeeCents: int("operatorFeeCents").notNull(),
+  reserveCents: int("reserveCents").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, table => [
+  uniqueIndex("fleet_pilot_vehicle_period").on(table.vehiclePassportId, table.periodStart),
+]);
