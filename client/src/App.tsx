@@ -110,6 +110,7 @@ function Router() {
       <Route path="/opportunity-zoom" component={OpportunityZoomFlyer} />
       <Route path="/get-started" component={GetStarted} />
       <Route path="/investor-access" component={InvestorAccess} />
+      <Route path="/investor/fleet-pilot" component={InvestorPortal} />
       <Route path="/investor" component={InvestorPortal} />
       <Route path="/dashboard/drive-network" component={DriveNetwork} />
       <Route path="/dashboard/rental-setup" component={RentalOnboarding} />

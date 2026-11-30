@@ -35,7 +35,7 @@ const sample = {
   rentCents: "1200", operatingCents: "650", debtCents: "0", operatorFeeCents: "0", reserveCents: "200",
 };
 
-function FundingPlanner() {
+export function FundingPlanner() {
   const [capital, setCapital] = useState("16000");
   const [inventory, setInventory] = useState("60000");
   const [purchase, setPurchase] = useState("");
@@ -66,7 +66,7 @@ function FundingPlanner() {
   return <div className="grid gap-5 xl:grid-cols-2">
     <section className={panel}>
       <h3 className="text-xl font-bold">Vehicle funding model</h3>
-      <p className="text-sm text-gray-600">Charles’s inventory estimate is pending verification. Enter the actual acquisition price and financing to see how much cash the deal needs.</p>
+      <p className="text-sm text-gray-600">The estimated inventory value is pending verification. Enter the actual acquisition price and financing to see how much cash the deal needs.</p>
       <div className="grid gap-4 sm:grid-cols-2">
         <AmountField label="Cash funding target" value={capital} onChange={setCapital} />
         <AmountField label="Estimated inventory value" value={inventory} onChange={setInventory} />
@@ -112,7 +112,7 @@ function FundingPlanner() {
         <div className="flex justify-between gap-3"><dt>Gap against costs and planned reserve</dt><dd>{dollars(result.reserveFundingGapCents)}</dd></div>
         <div className="flex justify-between gap-3"><dt>Example member share</dt><dd>{allocation === null || !splitValid ? "—" : dollars(Math.floor(result.distributableCents * (split / 100) * allocation))}</dd></div>
       </dl>
-      <p className="text-xs text-gray-600">The deck combines costs and fees in $650. Move any fee already included there into the fee field before comparing scenarios.</p>
+      <p className="text-xs text-gray-600">The proposal combines costs and fees in $650. Move any fee already included there into the fee field before comparing scenarios.</p>
     </section>
   </div>;
 }
