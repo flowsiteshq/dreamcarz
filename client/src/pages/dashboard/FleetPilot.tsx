@@ -49,8 +49,20 @@ export function FundingPlanner() {
   const goal = toCents(capital);
   const purchaseCents = toCents(purchase);
   const financingCents = toCents(financing);
-  const capitalRemaining = goal + financingCents - purchaseCents - toCents(setup) - toCents(reserve);
-  const validBudget = purchase !== "" && purchaseCents > 0 && financingCents <= purchaseCents;
+  const startupCash = toCents(setup) + toCents(reserve);
+  const cashBeforePurchase = goal - startupCash;
+  const cashNeeded = purchaseCents + startupCash - financingCents;
+  const capitalRemaining = goal - cashNeeded;
+  const purchaseValid = purchaseCents > 0;
+  const financingValid = financingCents >= 0 && financingCents <= purchaseCents;
+  const inventoryCents = toCents(inventory);
+  const budgetMessage = !purchaseValid
+    ? "Enter the acquisition price to calculate the full cash requirement."
+    : !financingValid
+      ? "Enter financing proceeds between $0 and the acquisition price."
+      : capitalRemaining >= 0
+        ? `Cash remaining after acquisition and startup: ${dollars(capitalRemaining)}`
+        : `Additional cash required: ${dollars(-capitalRemaining)}`;
   const result = calculateFleetCash({
     rentCents: toCents(cash.rentCents),
     operatingCents: toCents(cash.operatingCents),
@@ -61,7 +73,14 @@ export function FundingPlanner() {
   const memberAmount = toCents(contribution);
   const split = Number(participantShare);
   const splitValid = participantShare !== "" && split >= 0 && split <= 100;
-  const allocation = goal > 0 && memberAmount >= 0 && memberAmount <= goal ? memberAmount / goal : null;
+  const allocation = contribution !== "" && goal > 0 && memberAmount >= 0 && memberAmount <= goal
+    ? memberAmount / goal : null;
+  const poolCents = splitValid ? Math.floor(result.distributableCents * split / 100) : null;
+  const memberMessage = goal <= 0
+    ? "Enter a positive cash funding target to calculate the member share."
+    : allocation === null
+      ? `Enter a member contribution between $0 and ${dollars(goal)}.`
+      : !splitValid ? "Enter a participant pool share between 0% and 100%." : null;
 
   return <div className="grid gap-5 xl:grid-cols-2">
     <section className={panel}>
@@ -83,13 +102,20 @@ export function FundingPlanner() {
         setSetup("1000");
         setReserve("1500");
       }}>Load original one-car budget</button>
-      <p aria-live="polite" className="bg-[#f7f6f3] p-3 text-sm font-semibold">
-        {validBudget
-          ? capitalRemaining >= 0
-            ? `Cash remaining after startup: ${dollars(capitalRemaining)}`
-            : `Additional cash required: ${dollars(-capitalRemaining)}`
-          : "Enter a positive acquisition price. Financing cannot exceed that price."}
-      </p>
+      <dl aria-live="polite" className="space-y-2 bg-[#f7f6f3] p-3 text-sm">
+        <div className="flex justify-between gap-3"><dt>Startup costs and opening reserve</dt><dd>{dollars(startupCash)}</dd></div>
+        <div className="flex justify-between gap-3">
+          <dt>{cashBeforePurchase >= 0 ? "Cash left before acquisition" : "Startup shortfall before acquisition"}</dt>
+          <dd>{dollars(Math.abs(cashBeforePurchase))}</dd>
+        </div>
+        {inventoryCents > 0 && purchaseValid && <div className="flex justify-between gap-3">
+          <dt>Estimated inventory value less acquisition price</dt><dd>{dollars(inventoryCents - purchaseCents)}</dd>
+        </div>}
+        {purchaseValid && financingValid && <div className="flex justify-between gap-3">
+          <dt>Total cash required after financing</dt><dd>{dollars(cashNeeded)}</dd>
+        </div>}
+      </dl>
+      <p aria-live="polite" className="text-sm font-semibold">{budgetMessage}</p>
     </section>
     <section className={panel}>
       <h3 className="text-xl font-bold">Monthly compensation illustration</h3>
@@ -110,8 +136,12 @@ export function FundingPlanner() {
       <dl aria-live="polite" className="space-y-2 bg-[#f7f6f3] p-3 text-sm">
         <div className="flex justify-between gap-3"><dt>Cash available to distribute</dt><dd className="font-bold">{dollars(result.distributableCents)}</dd></div>
         <div className="flex justify-between gap-3"><dt>Gap against costs and planned reserve</dt><dd>{dollars(result.reserveFundingGapCents)}</dd></div>
-        <div className="flex justify-between gap-3"><dt>Example member share</dt><dd>{allocation === null || !splitValid ? "—" : dollars(Math.floor(result.distributableCents * (split / 100) * allocation))}</dd></div>
+        <div className="flex justify-between gap-3"><dt>Cash allocated to participants</dt><dd>{poolCents === null ? "—" : dollars(poolCents)}</dd></div>
+        <div className="flex justify-between gap-3"><dt>Example member’s share of funding target</dt><dd>{allocation === null ? "—" : `${(allocation * 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`}</dd></div>
+        <div className="flex justify-between gap-3"><dt>Example member payout</dt><dd>{allocation === null || poolCents === null ? "—" : dollars(Math.floor(poolCents * allocation))}</dd></div>
       </dl>
+      <p aria-live="polite" className="text-sm font-semibold">{memberMessage}</p>
+      <p className="text-xs text-gray-600">The funding target determines the member’s share. Monthly rental cash, costs, debt payments, fees, and reserves determine the cash available to distribute.</p>
       <p className="text-xs text-gray-600">The proposal combines costs and fees in $650. Move any fee already included there into the fee field before comparing scenarios.</p>
     </section>
   </div>;
