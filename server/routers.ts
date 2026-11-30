@@ -3,6 +3,7 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, publicProcedure, protectedProcedure, router } from "./_core/trpc";
 import { getDb } from "./db";
+import { fleetPilotRouter } from "./fleetPilot";
 import { createDirectSession, createPasswordResetToken, hasDirectAccountForEmail, loginDirectAccount, registerDirectAccount, resetPasswordWithToken, revokeDirectSession, setDirectPasswordForUser } from "./directAuth";
 import {
   referralProfiles,
@@ -326,6 +327,7 @@ async function hasReviewedRentalAdditionalDrivers(
 }
 
 export const appRouter = router({
+  fleetPilot: fleetPilotRouter,
   system: systemRouter,
   auth: router({
     me: publicProcedure.query(opts => opts.ctx.user),
