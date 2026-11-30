@@ -3,9 +3,10 @@ import { trpc } from "@/lib/trpc";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ArrowRight, BarChart3, BriefcaseBusiness, CircleDollarSign, FileCheck2, LineChart, Loader2, LockKeyhole, ShieldCheck } from "lucide-react";
 import { Link, useLocation } from "wouter";
+import { motion, useReducedMotion } from "framer-motion";
 import { FundingPlanner } from "@/pages/dashboard/FleetPilot";
 import { confirmedInventory, pilotAcquisitionCosts, pilotVehicleMsrp } from "@/lib/confirmedFleet";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 const money = (cents: number | null | undefined) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format((cents ?? 0) / 100);
 const percentage = (basisPoints: number) => `${(basisPoints / 100).toFixed(basisPoints % 100 ? 2 : 0)}%`;
@@ -22,6 +23,13 @@ function FleetPilotLink() {
 function InvestorFleetPilot() {
   const [selectedId, setSelectedId] = useState<string>(confirmedInventory[0].id);
   const [showAll, setShowAll] = useState(false);
+  const spotlight = useRef<HTMLDivElement>(null);
+  const reducedMotion = useReducedMotion();
+
+  function selectVehicle(id: string) {
+    setSelectedId(id);
+    spotlight.current?.scrollIntoView({ block: "start", behavior: reducedMotion ? "instant" : "smooth" });
+  }
   const [scenarioPrices, setScenarioPrices] = useState<Record<string, string>>({});
   const selected = confirmedInventory.find(vehicle => vehicle.id === selectedId) ?? confirmedInventory[0];
   const featured = confirmedInventory.slice(0, 4);
@@ -52,7 +60,7 @@ function InvestorFleetPilot() {
             const priceLabel = cost !== undefined
               ? `Acquisition price ${acquisitionMoney.format(cost / 100)}`
               : scenario > 0 ? `Scenario price ${acquisitionMoney.format(scenario)}` : "Acquisition price pending";
-            return <button key={vehicle.id} type="button" aria-pressed={active} onClick={() => setSelectedId(vehicle.id)}
+            return <button key={vehicle.id} type="button" aria-pressed={active} onClick={() => selectVehicle(vehicle.id)}
               className={`group overflow-hidden border bg-[#151512] text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#d7ad4c] ${active ? "border-[#d7ad4c]" : "border-white/15 hover:border-white/50"}`}>
               <div className="aspect-[16/10] overflow-hidden bg-[#f5f1e9]">
                 <img className="h-full w-full object-contain transition-transform group-hover:scale-105" src={vehicle.image}
@@ -69,7 +77,23 @@ function InvestorFleetPilot() {
         </div>
       </section>
       <section aria-labelledby="selected-pilot-vehicle">
-        <h2 id="selected-pilot-vehicle" className="mb-4 text-xl font-bold" aria-live="polite">Funding scenario for {selectedName}</h2>
+        <div ref={spotlight} className="relative mb-6 scroll-mt-6 overflow-hidden border border-[#d7ad4c]/40 bg-[#16140f]">
+          <motion.div key={selected.id} initial={reducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }} transition={{ duration: 0.28 }} className="relative text-center">
+            <div className="relative isolate grid h-48 place-items-center overflow-hidden bg-[#f5f1e9] sm:h-72 lg:h-80">
+              <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_center,#fff_0%,#e9dfc8_75%)]" />
+              <motion.img initial={reducedMotion ? false : { scale: 0.86, y: 18 }}
+                animate={{ scale: 1, y: 0 }}
+                transition={reducedMotion ? { duration: 0 } : { type: "spring", stiffness: 220, damping: 20 }}
+                src={selected.image} alt={`${selected.color} ${selectedName}`}
+                className="h-full min-h-0 w-full max-w-4xl object-contain px-4" />
+            </div>
+            <div className="px-4 py-5">
+              <p className="text-sm text-[#d7ad4c]">{selected.type} · {selected.color}</p>
+              <h2 id="selected-pilot-vehicle" className="mt-1 font-display text-2xl font-bold sm:text-3xl" aria-live="polite">{selectedName}</h2>
+            </div>
+          </motion.div>
+        </div>
         <div className="text-black"><FundingPlanner key={selected.id} investorPlanning msrpCents={pilotVehicleMsrp[selected.id]} vehiclePrice={{
           value: scenarioPrice,
           onChange: value => setScenarioPrices(current => ({ ...current, [selected.id]: value })),
