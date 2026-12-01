@@ -516,7 +516,7 @@ export const appRouter = router({
         const vehicleIds = inventory.map(vehicle => vehicle.vehicleId);
         if (/\brent[ -]+to[ -]+own\b|\bride[ -]?share\b/i.test(input.question)) {
           return {
-            answer: "DreamCarz offers rent-to-own vehicles for rideshare, commuting, and everyday driving. Ask about availability, insurance, payment terms, and the conditions for title transfer before signing.",
+            answer: "DreamCarz offers rent-to-own vehicles for rideshare, commuting, and everyday driving. Rent-to-own requires 25% of the vehicle’s value down and no credit check. Ask about availability, insurance, payment terms, and the conditions for title transfer before signing.",
             intent: "explore" as const,
             vehicleClass: null,
             nextPrompt: "Review the Rent to Own page to learn how to apply.",
@@ -543,7 +543,7 @@ export const appRouter = router({
         // when the external LLM is unavailable. Do not claim that checks are waived.
         if (/\b(?:credit\s*(?:check|checks|score|history)|run\s+(?:my\s+|a\s+)?credit|check\s+(?:my\s+|a\s+)?credit|pull\s+(?:my\s+)?credit)\b/i.test(input.question)) {
           return {
-            answer: "Credit requirements can depend on the vehicle and program. I don't want to give you incorrect information. Our team can confirm whether a credit check applies to your chosen option.",
+            answer: "DreamCarz rent-to-own does not require a credit check. For other programs, our team can confirm what applies to your chosen option.",
             intent: input.context?.customerIntent === "purchase" ? "purchase" as const : "explore" as const,
             vehicleClass: input.context?.vehicleType ?? null,
             nextPrompt: "Are you interested in rent-to-own, renting, or buying?",
@@ -563,7 +563,7 @@ export const appRouter = router({
           const names = matches.slice(0, 2).map(vehicle => vehicle.vehicleName).join(" and ");
           return {
             answer: creditDiscussed
-              ? `Absolutely. We have ${kind.toUpperCase()} options including ${names}. Credit requirements depend on the program, so our team can confirm eligibility. Are you looking to rent or buy?`
+              ? `Absolutely. We have ${kind.toUpperCase()} options including ${names}. Rent-to-own has no credit check. Our team can confirm eligibility for other programs. Are you looking to rent, buy, or rent to own?`
               : `Great choice! We have ${kind.toUpperCase()} options including ${names}. Are you looking to rent or buy?`,
             intent: input.context?.customerIntent === "purchase" ? "purchase" as const : input.context?.customerIntent === "rental" ? "rental" as const : "explore" as const,
             vehicleClass: kind,
