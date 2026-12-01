@@ -1,62 +1,173 @@
 import Footer from "@/components/Footer";
 import Navigation from "@/components/Navigation";
-import { ArrowRight, CalendarDays, CarFront, MapPin } from "lucide-react";
-import { FormEvent, useState } from "react";
+import { confirmedInventory } from "@/lib/confirmedFleet";
+import { CalendarDays, CarFront, ClipboardCheck, KeyRound, MapPin } from "lucide-react";
+import { type FormEvent, useState } from "react";
 import { Link, useLocation } from "wouter";
 
-export const marketplaceInventory = [
-  { id: "2024-chevrolet-malibu-gray", year: 2024, make: "Chevrolet", model: "Malibu", color: "Gray", type: "Sedan", image: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663031545745/ogLykrxMFWpmsTbU.png" },
-  { id: "2022-chevrolet-traverse-white", year: 2022, make: "Chevrolet", model: "Traverse", color: "White", type: "SUV", image: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663031545745/uLwJSHBxRyWslZQQ.png" },
-  { id: "2020-chevrolet-traverse-gray", year: 2020, make: "Chevrolet", model: "Traverse", color: "Gray", type: "SUV", image: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663031545745/mFFrLJBzyJWqricP.png" },
-  { id: "2024-ford-fusion-gray", year: 2024, make: "Ford", model: "Fusion", color: "Gray", type: "Sedan", image: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663031545745/qRKjtXjkrFUfxMqh.png" },
-  { id: "2020-chevrolet-equinox-black", year: 2020, make: "Chevrolet", model: "Equinox", color: "Black", type: "SUV", image: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663031545745/TAiKEadRDaSWeYcf.png" },
-  { id: "2017-ford-fusion-silver", year: 2017, make: "Ford", model: "Fusion", color: "Silver", type: "Sedan", image: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663031545745/MJscoVpsHBOwqjYM.png" },
+const searchModes = [
+  { value: "rent-to-own", label: "Rent to Own" },
+  { value: "rent", label: "Rent" },
+  { value: "buy", label: "Buy" },
 ] as const;
 
-type SearchMode = "rent" | "buy" | "rent-to-own";
+const featuredIds = new Set([
+  "2024-chevrolet-malibu-gray",
+  "2022-chevrolet-traverse-white",
+  "2020-chevrolet-equinox-black",
+]);
+const featuredVehicles = confirmedInventory.filter(vehicle => featuredIds.has(vehicle.id));
+const applicationPath = "/get-started?program=rent-to-own";
 
-type SearchPanelProps = { location: string; setLocation: (value: string) => void };
-
-function SearchPanel({ location, setLocation }: SearchPanelProps) {
+function SearchPanel() {
   const [, navigate] = useLocation();
-  const [mode, setMode] = useState<SearchMode>("rent-to-own");
-  const [start, setStart] = useState("");
+  const [mode, setMode] = useState<(typeof searchModes)[number]["value"]>("rent-to-own");
+  const [location, setLocation] = useState("");
+  const [pickupDate, setPickupDate] = useState("");
+  const [purchaseTiming, setPurchaseTiming] = useState("");
   const [returnDate, setReturnDate] = useState("");
   const [vehicleType, setVehicleType] = useState("");
+  const isPurchase = mode === "buy";
+  const start = isPurchase ? purchaseTiming : pickupDate;
 
-  const submit = (event: FormEvent) => {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const params = new URLSearchParams({ mode, location });
     if (start) params.set("start", start);
     if (mode === "rent" && returnDate) params.set("end", returnDate);
-    if (mode === "buy" && vehicleType) params.set("end", vehicleType);
+    if (isPurchase && vehicleType) params.set("end", vehicleType);
     navigate(`/fleet?${params.toString()}`);
-  };
+  }
 
-  return <form id="vehicle-search" onSubmit={submit} className="relative z-20 mx-auto -mt-16 w-[calc(100%-2rem)] max-w-7xl rounded-[1.35rem] bg-white p-4 shadow-[0_20px_55px_rgba(0,0,0,0.2)] sm:-mt-20 sm:w-[calc(100%-5rem)] sm:p-6 lg:w-[calc(100%-6rem)]">
-    <div className="flex gap-1 border-b border-[#e7e1d7] px-1 sm:gap-3 sm:px-2">
-      {(["rent-to-own", "rent", "buy"] as SearchMode[]).map((item) => <button key={item} type="button" onClick={() => setMode(item)} className={`-mb-px border-b-[3px] px-3 py-4 text-sm font-extrabold capitalize transition-colors sm:px-6 sm:text-base ${mode === item ? "border-[#c9a64e] text-[#161513]" : "border-transparent text-[#77736b] hover:text-black"}`}>{item.replaceAll("-", " ")}</button>)}
-    </div>
-    <div className={`grid gap-3 pt-5 md:items-end ${mode === "rent-to-own" ? "md:grid-cols-[1.05fr_1fr_auto]" : "md:grid-cols-[1.05fr_1fr_1fr_auto]"}`}>
-      <label className="block rounded-xl border border-[#cfc6b9] px-4 py-3.5"><span className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.12em] text-[#625d55]"><MapPin size={16} className="text-[#a77d25]" /> Pickup location</span><select aria-label="Pickup location" value={location} onChange={(event) => setLocation(event.target.value)} className={`mt-2 w-full bg-transparent text-base font-bold outline-none ${location ? "text-[#171614]" : "text-[#817a70]"}`}><option value="">Select pickup location</option><option value="Houston, TX">Houston, TX</option></select></label>
-      <label className="block rounded-xl border border-[#cfc6b9] px-4 py-3.5"><span className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.12em] text-[#625d55]"><CalendarDays size={16} className="text-[#a77d25]" /> {mode === "buy" ? "When are you looking?" : "Pickup date"}</span><input aria-label={mode === "buy" ? "When are you looking" : "Pickup date"} type={mode === "buy" ? "text" : "date"} value={start} onChange={(event) => setStart(event.target.value)} placeholder={mode === "buy" ? "As soon as possible" : "Select date"} className="mt-2 w-full bg-transparent text-base font-bold outline-none placeholder:text-[#817a70]" /></label>
-      {mode !== "rent-to-own" && <label className="block rounded-xl border border-[#cfc6b9] px-4 py-3.5"><span className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.12em] text-[#625d55]"><CalendarDays size={16} className="text-[#a77d25]" /> {mode === "buy" ? "Vehicle type" : "Return date"}</span>{mode === "buy" ? <select aria-label="Vehicle type" value={vehicleType} onChange={(event) => setVehicleType(event.target.value)} className="mt-2 w-full bg-transparent text-base font-bold outline-none"><option value="">Any vehicle</option><option>SUV</option><option>Sedan</option></select> : <input aria-label="Return date" type="date" value={returnDate} onChange={(event) => setReturnDate(event.target.value)} className="mt-2 w-full bg-transparent text-base font-bold outline-none" />}</label>}
-      <button type="submit" className="h-[66px] rounded-xl bg-[#d7ad52] px-8 text-base font-extrabold text-[#171512] transition hover:bg-[#e6c36d] active:scale-[0.98]">Search</button>
-    </div>
-  </form>;
+  const field = "grid gap-1.5 rounded-lg border border-[#dbd8d2] bg-white px-3 py-2.5 text-sm font-semibold focus-within:border-[#9d741d]";
+  const control = "min-w-0 w-full bg-white text-base text-[#181716] outline-none";
+
+  return (
+    <form id="vehicle-search" aria-label="Find a vehicle" onSubmit={submit} className="rounded-2xl bg-[#fdfcf9] p-3.5 text-[#181716] shadow-[0_20px_70px_#0006] sm:p-5">
+      <div role="group" aria-label="Vehicle program" className="mb-3.5 flex flex-wrap gap-1 rounded-xl bg-[#edebe6] p-1 sm:w-fit">
+        {searchModes.map(option => (
+          <button key={option.value} type="button" aria-pressed={mode === option.value} onClick={() => setMode(option.value)} className={`rounded-lg px-3 py-2 text-sm font-bold transition-colors sm:px-5 ${mode === option.value ? "bg-[#1c1b19] text-white shadow-sm" : "text-[#59554c] hover:bg-white"}`}>
+            {option.label}
+          </button>
+        ))}
+      </div>
+      <div className={`grid gap-2.5 sm:grid-cols-2 ${mode === "rent-to-own" ? "lg:grid-cols-[1.2fr_1fr_auto]" : "lg:grid-cols-[1.2fr_1fr_1fr_auto]"}`}>
+        <label className={field}>
+          <span className="flex items-center gap-2"><MapPin size={15} className="text-[#88631f]" /> Pickup location</span>
+          <select value={location} onChange={event => setLocation(event.target.value)} className={control}>
+            <option value="">Select pickup location</option>
+            <option value="Houston, TX">Houston, TX</option>
+          </select>
+        </label>
+        <label className={field}>
+          <span className="flex items-center gap-2"><CalendarDays size={15} className="text-[#88631f]" /> {isPurchase ? "When are you looking?" : "Pickup date"}</span>
+          <input type={isPurchase ? "text" : "date"} value={start} onChange={event => isPurchase ? setPurchaseTiming(event.target.value) : setPickupDate(event.target.value)} placeholder={isPurchase ? "As soon as possible" : undefined} className={control} />
+        </label>
+        {mode === "rent" && (
+          <label className={field}>
+            <span className="flex items-center gap-2"><CalendarDays size={15} className="text-[#88631f]" /> Return date</span>
+            <input type="date" value={returnDate} onChange={event => setReturnDate(event.target.value)} className={control} />
+          </label>
+        )}
+        {isPurchase && (
+          <label className={field}>
+            <span className="flex items-center gap-2"><CarFront size={15} className="text-[#88631f]" /> Vehicle type</span>
+            <select value={vehicleType} onChange={event => setVehicleType(event.target.value)} className={control}>
+              <option value="">Any vehicle</option>
+              <option>SUV</option>
+              <option>Sedan</option>
+            </select>
+          </label>
+        )}
+        <button type="submit" className="min-h-14 rounded-lg bg-[#d7ad52] px-7 font-bold text-[#1b1812] transition-colors hover:bg-[#edc873] lg:min-w-40">Search vehicles</button>
+      </div>
+    </form>
+  );
 }
 
 export default function Home() {
-  const [pickupLocation, setPickupLocation] = useState("");
-  return <div className="min-h-screen bg-[#f8f4ed] text-[#171614]"><Navigation /><main>
-    <section className="relative min-h-[610px] overflow-hidden bg-[#101419] text-white sm:min-h-[735px] lg:min-h-[760px]">
-      <img src="/chevrolet-traverse-dusk-garage.jpg" alt="Dark SUV with headlights on in a city parking structure at dusk" className="absolute inset-0 h-full w-full object-cover object-[76%_center] sm:object-center" />
-      <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(7,10,14,0.92)_0%,rgba(7,10,14,0.73)_34%,rgba(7,10,14,0.12)_72%,rgba(7,10,14,0.06)_100%)]" /><div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.18),transparent_45%,rgba(0,0,0,0.42))]" />
-      <div className="relative mx-auto flex min-h-[610px] max-w-7xl items-start px-6 pb-20 pt-36 sm:min-h-[735px] sm:items-center sm:px-10 sm:pt-28 lg:min-h-[760px] lg:px-12"><div className="max-w-[600px]"><p className="text-xs font-extrabold uppercase tracking-[0.34em] text-[#e0bb65]">Rent-to-own vehicles</p><h1 className="mt-6 font-display text-5xl font-bold leading-[0.9] tracking-[-0.065em] sm:text-8xl">Rent to own your next car.</h1><p className="mt-7 max-w-md text-base leading-relaxed text-white/80 sm:text-lg">For rideshare, your daily commute, and everyday driving. Explore vehicles and review a payment plan with a path to ownership.</p><p className="mt-3 text-sm font-semibold text-[#e0bb65]">25% of the vehicle’s value down. No credit check.</p><div className="mt-8 flex flex-wrap items-center gap-5"><Link href="/get-started?program=rent-to-own" className="inline-flex h-12 items-center gap-2 rounded-lg bg-[#d7ad52] px-6 text-sm font-extrabold text-[#171512] transition hover:bg-[#e6c36d]">Apply for a vehicle</Link><Link href="/rent-to-own" className="text-sm font-bold text-white underline underline-offset-4">How rent-to-own works</Link></div></div></div>
-    </section>
-    <SearchPanel location={pickupLocation} setLocation={setPickupLocation} />
-    <section className="mx-auto w-[calc(100%-2rem)] max-w-7xl px-0 py-20 sm:w-[calc(100%-5rem)] sm:py-24 lg:w-[calc(100%-6rem)]"><div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><p className="text-xs font-extrabold uppercase tracking-[0.25em] text-[#aa8129]">Available now</p><h2 className="mt-3 font-display text-4xl font-bold tracking-[-0.06em] sm:text-6xl">Available vehicles</h2></div><Link href="/fleet" className="inline-flex items-center gap-2 text-sm font-extrabold underline underline-offset-4">View all vehicles <ArrowRight size={16} /></Link></div><div className="mt-10 grid gap-5 md:grid-cols-3">{marketplaceInventory.slice(0, 3).map((vehicle) => <Link key={vehicle.id} href={`/vehicle?id=${vehicle.id}`} className="group overflow-hidden rounded-xl border border-[#ded6ca] bg-white transition hover:-translate-y-1 hover:shadow-[0_18px_38px_rgba(45,33,18,0.12)]"><div className="aspect-[4/3] overflow-hidden bg-[#f0ece5]"><img src={vehicle.image} alt={`${vehicle.year} ${vehicle.make} ${vehicle.model}`} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" /></div><div className="p-5"><div className="flex items-center justify-between gap-3"><p className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#aa8129]">{vehicle.type}</p><span className={`text-xs font-bold ${pickupLocation ? "text-[#77736b]" : "text-[#9b6f1f]"}`}>{pickupLocation || "Select pickup location"}</span></div><h3 className="mt-3 font-display text-2xl font-bold tracking-[-0.04em]">{vehicle.year} {vehicle.make} {vehicle.model}</h3><p className="mt-4 inline-flex items-center gap-2 text-sm font-extrabold underline underline-offset-4">View vehicle <ArrowRight size={15} /></p></div></Link>)}</div></section>
-    <section className="border-y border-[#e3dbcf] bg-white px-6 py-20 sm:px-10 lg:px-12"><div className="mx-auto max-w-7xl"><div className="max-w-xl"><p className="text-xs font-extrabold uppercase tracking-[0.25em] text-[#aa8129]">Simple from the start</p><h2 className="mt-3 font-display text-4xl font-bold tracking-[-0.06em] sm:text-5xl">How it works</h2></div><div className="mt-12 grid gap-8 md:grid-cols-3">{[["01", "Choose a vehicle", "Tell us where you drive and what you need from your next car."], ["02", "Review your terms", "Review the payment schedule, insurance and ownership terms before you decide."], ["03", "Work toward ownership", "Complete the steps in your agreement to qualify for title transfer."]].map(([number, title, copy]) => <div key={number} className="border-t-2 border-[#d7ad52] pt-5"><p className="text-xs font-extrabold tracking-[0.2em] text-[#aa8129]">{number}</p><h3 className="mt-6 text-xl font-bold">{title}</h3><p className="mt-3 max-w-xs text-sm leading-relaxed text-[#6d675f]">{copy}</p></div>)}</div></div></section>
-    <section className="mx-auto max-w-7xl px-6 py-14 text-center sm:px-10"><CarFront className="mx-auto text-[#b18732]" size={22} /><h2 className="mt-4 font-display text-3xl font-bold tracking-[-0.05em]">Need help choosing?</h2><p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-[#6d675f]">Ask a question in plain English and DreamCarz Concierge will help you narrow it down.</p><Link href="/concierge" className="mt-6 inline-flex items-center gap-2 text-sm font-extrabold underline underline-offset-4">Ask DreamCarz <ArrowRight size={15} /></Link></section>
-  </main><Footer /></div>;
+  return (
+    <div className="min-h-screen bg-[#f8f7f3] text-[#171614]">
+      <Navigation />
+      <main>
+        <section className="relative isolate overflow-hidden bg-[#171715] pt-[92px] text-white sm:pt-[104px]">
+          <img src="/chevrolet-traverse-dusk-garage.jpg" alt="" fetchPriority="high" className="absolute inset-0 -z-20 h-full w-full object-cover object-[65%_center] sm:object-[65%_55%] lg:object-center" />
+          <div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,#10100fee_0%,#10100fba_38%,#10100f35_72%),linear-gradient(180deg,#151514f2_0%,transparent_47%,#1515147a_100%)]" />
+          <div className="mx-auto max-w-7xl px-4 sm:px-8 lg:px-12">
+            <SearchPanel />
+            <div className="max-w-2xl pb-12 pt-16 sm:pb-24 sm:pt-24 lg:pb-24 lg:pt-28">
+              <h1 className="font-display text-[clamp(3rem,7vw,6.4rem)] font-extrabold leading-[.91] tracking-[-.065em]">Rent to own<br />your next car.</h1>
+              <p className="mt-5 max-w-sm text-lg font-medium text-white/90">For rideshare, your daily commute, and everyday driving.</p>
+              <div className="mt-7 flex flex-wrap items-center gap-4 sm:gap-6">
+                <Link href={applicationPath} className="rounded-lg bg-[#d7ad52] px-5 py-3 font-bold text-[#171512] hover:bg-[#edc873]">Apply for a vehicle</Link>
+                <Link href="/rent-to-own" className="py-2 font-semibold text-white underline decoration-[#d7ad52] underline-offset-4">How rent-to-own works</Link>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section aria-label="Rent-to-own terms" className="bg-[#d7ad52] text-[#171512]">
+          <div className="mx-auto flex max-w-7xl flex-col gap-2 px-5 py-6 sm:px-8 md:flex-row md:items-center md:justify-between lg:px-12">
+            <h2 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl">25% of the vehicle’s value down</h2>
+            <p className="text-lg font-bold">No credit check</p>
+          </div>
+        </section>
+
+        <section className="mx-auto max-w-7xl px-5 py-11 sm:px-8 sm:py-14 lg:px-12">
+          <h2 className="sr-only">From vehicle search to ownership</h2>
+          <div className="grid gap-6 md:grid-cols-3">
+            {[
+              { icon: CarFront, title: "Find a vehicle", copy: "Browse sedans and SUVs for work and everyday driving." },
+              { icon: ClipboardCheck, title: "Review your agreement", copy: "Check the payment schedule, total cost, and insurance terms." },
+              { icon: KeyRound, title: "Work toward ownership", copy: "Follow your agreement’s terms to qualify for title transfer." },
+            ].map(({ icon: Icon, title, copy }) => (
+              <div key={title} className="flex gap-3 border-b border-[#dfdacd] pb-5 md:border-b-0 md:pb-0">
+                <Icon aria-hidden="true" className="mt-0.5 shrink-0 text-[#896322]" size={23} />
+                <div><h3 className="font-bold">{title}</h3><p className="mt-1 text-sm leading-relaxed text-[#59564e]">{copy}</p></div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="bg-[#1c1d1e] text-white">
+          <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8 sm:py-16 lg:px-12">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <h2 className="font-display text-4xl font-extrabold tracking-[-.055em] sm:text-5xl">Explore the fleet</h2>
+              <Link href="/fleet" className="py-2 font-semibold text-[#f0d18c] underline underline-offset-4">View all vehicles</Link>
+            </div>
+            <div className="mt-7 grid gap-4 md:grid-cols-3">
+              {featuredVehicles.map(vehicle => (
+                <Link key={vehicle.id} href={`/vehicle?id=${vehicle.id}`} className="group overflow-hidden rounded-xl border border-white/15 bg-[#262728] transition-colors hover:border-[#d7ad52]">
+                  <div className="aspect-[16/10] overflow-hidden bg-[#eeeae1]">
+                    <img src={vehicle.image} alt={`${vehicle.year} ${vehicle.make} ${vehicle.model}`} loading="lazy" className="h-full w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105" />
+                  </div>
+                  <div className="p-5">
+                    <p className="text-sm text-[#d7ad52]">{vehicle.type}</p>
+                    <h3 className="mt-1 font-display text-2xl font-bold tracking-tight">{vehicle.year} {vehicle.make} {vehicle.model}</h3>
+                    <p className="mt-3 text-sm font-semibold underline underline-offset-4">View vehicle</p>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="mx-auto grid max-w-7xl gap-4 px-5 py-12 sm:px-8 sm:py-16 md:grid-cols-[1.25fr_1fr] lg:px-12">
+          <article className="relative isolate flex min-h-72 flex-col justify-end overflow-hidden rounded-2xl bg-[#211e19] p-6 text-white sm:p-8">
+            <img src="https://files.manuscdn.com/user_upload_by_module/session_file/310419663031545745/GcmlolOGiXZGYYDf.png" alt="" loading="lazy" className="absolute inset-0 -z-20 h-full w-full object-cover object-center" />
+            <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black via-black/65 to-black/10" />
+            <h2 className="font-display text-4xl font-extrabold tracking-[-.05em]">A path to owning your car</h2>
+            <p className="mt-2 max-w-md text-white/85">See what you’ll pay up front, what to review before signing, and how ownership works.</p>
+            <Link href="/rent-to-own" className="mt-4 w-fit rounded-lg bg-white px-4 py-2.5 text-sm font-bold text-black hover:bg-[#ebce87]">Explore rent-to-own</Link>
+          </article>
+          <article className="flex flex-col justify-center rounded-2xl border border-[#d9ceba] bg-[#eee7d9] p-6 sm:p-8">
+            <h2 className="font-display text-4xl font-extrabold tracking-[-.05em]">Need help choosing?</h2>
+            <p className="mt-3 max-w-sm leading-relaxed text-[#524c3e]">Ask about vehicle options, availability, or how to get started.</p>
+            <Link href="/concierge" className="mt-5 w-fit rounded-lg bg-[#171614] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#383129]">Ask DreamCarz</Link>
+          </article>
+        </section>
+      </main>
+      <Footer />
+    </div>
+  );
 }
