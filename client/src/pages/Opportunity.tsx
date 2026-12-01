@@ -4,7 +4,7 @@ import Navigation from "@/components/Navigation";
 import Footer from "@/components/Footer";
 
 const paths = [
-  { icon: Car, kicker: "Drive", title: "Member", statement: "I want a better way to drive.", description: "Create an account, choose an eligible membership experience, complete rental readiness, and manage reservations and transportation activity in one place.", href: "/membership", cta: "Explore membership" },
+  { icon: Car, kicker: "Drive", title: "Driver", statement: "I want a better way to drive.", description: "Create an account, explore rent-to-own, review vehicle requirements, and start a request.", href: "/rent-to-own", cta: "Explore rent-to-own" },
   { icon: Users, kicker: "Build", title: "Associate", statement: "I want to help build customers.", description: "Share approved information, support verified customer activity, and follow the official qualification and recognition rules for the Associate pathway.", href: "/login", cta: "Create an account" },
   { icon: Building2, kicker: "Participate", title: "Fleet Partner", statement: "I want to support fleet growth.", description: "Explore fleet opportunities that are governed by defined operating standards, disclosures, participation terms, and written agreements.", href: "/contact", cta: "Speak with the team" },
 ];

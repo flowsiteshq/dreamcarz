@@ -514,6 +514,31 @@ export const appRouter = router({
           reservationStatus: input.context.reservationStatus,
         }) : "No structured journey context.";
         const vehicleIds = inventory.map(vehicle => vehicle.vehicleId);
+        if (/\brent[ -]+to[ -]+own\b|\bride[ -]?share\b/i.test(input.question)) {
+          return {
+            answer: "DreamCarz offers a rideshare rent-to-own path. Ask about availability, insurance, payment terms, and the conditions for title transfer before signing.",
+            intent: "explore" as const,
+            vehicleClass: null,
+            nextPrompt: "Review the Rent to Own page to learn how to apply.",
+            recommendedVehicleIds: [],
+            source: "rideshare_rent_to_own" as const,
+            marketEstimate: null,
+            waitlistVehicleId: null,
+          };
+        }
+        const asksAboutMembership = /\bmembership\b|\bdcp(?:r|m|o|w|p|f|e)\b|\b(freedom|plus|pro|elite|silver|gold|black)\s+(?:plan|tier|membership)\b/i.test(input.question);
+        if (asksAboutMembership) {
+          return {
+            answer: "DreamCarz is focused on rideshare rent-to-own. Existing members can contact DreamCarz for help with their account.",
+            intent: "membership" as const,
+            vehicleClass: null,
+            nextPrompt: "Would you like to see how rideshare rent-to-own works?",
+            recommendedVehicleIds: [],
+            source: "membership_configuration_unavailable" as const,
+            marketEstimate: null,
+            waitlistVehicleId: null,
+          };
+        }
         // Give a useful, policy-safe response to common qualification questions even
         // when the external LLM is unavailable. Do not claim that checks are waived.
         if (/\b(?:credit\s*(?:check|checks|score|history)|run\s+(?:my\s+|a\s+)?credit|check\s+(?:my\s+|a\s+)?credit|pull\s+(?:my\s+)?credit)\b/i.test(input.question)) {
@@ -521,7 +546,7 @@ export const appRouter = router({
             answer: "Credit requirements can depend on the vehicle and program. I don't want to give you incorrect information. Our team can confirm whether a credit check applies to your chosen option.",
             intent: input.context?.customerIntent === "purchase" ? "purchase" as const : "explore" as const,
             vehicleClass: input.context?.vehicleType ?? null,
-            nextPrompt: "Are you interested in renting, buying, or a membership?",
+            nextPrompt: "Are you interested in rideshare rent-to-own, renting, or buying?",
             recommendedVehicleIds: vehicleIds,
             source: "credit_policy_referral" as const,
             marketEstimate: null,
@@ -785,7 +810,7 @@ export const appRouter = router({
           const selectedVehicleName = selectedVehicle?.vehicleName ?? "selected DreamCarz vehicle";
           if (!rateCard) {
             return {
-              answer: `A DreamCarz subscription rate is not configured for the ${selectedVehicleName} yet. A team member must review availability, membership path, included use, coverage, deposit, and vehicle economics before issuing a quote.`,
+              answer: `A DreamCarz subscription rate is not configured for the ${selectedVehicleName} yet. A team member must review availability, included use, coverage, deposit, and vehicle economics before issuing a quote.`,
               intent: "rental" as const,
               vehicleClass: input.context?.vehicleType ?? null,
               nextPrompt: "Would you like to continue with a protected subscription review?",
@@ -802,51 +827,6 @@ export const appRouter = router({
             nextPrompt: "Would you like to continue with a protected subscription review?",
             recommendedVehicleIds: [selectedVehicleId],
             source: "subscription_rate_reference" as const,
-            marketEstimate: null,
-            waitlistVehicleId: null,
-          };
-        }
-        const asksAboutMembership = /\bmembership\b|\bdcp(?:r|m|o|w|p|f|e)\b|\b(freedom|plus|pro|elite|silver|gold|black)\s+(?:plan|tier|membership)\b/i.test(input.question);
-        if (asksAboutMembership) {
-          const configuration = await getActiveMasterProgramConfiguration();
-          if (!configuration) {
-            return {
-              answer: "DreamCarz membership configuration is not available for self-service review right now. A team member can confirm the current program details.",
-              intent: "membership" as const,
-              vehicleClass: null,
-              nextPrompt: "Would you like to speak with DreamCarz about membership options?",
-              recommendedVehicleIds: [],
-              source: "membership_configuration_unavailable" as const,
-              marketEstimate: null,
-              waitlistVehicleId: null,
-            };
-          }
-          const normalizedQuestion = input.question.toUpperCase();
-          const requestedPlan = configuration.membershipPlans.find(plan => new RegExp(`\\b${plan.code}\\b`, "i").test(normalizedQuestion)) ?? null;
-          const plan = requestedPlan ?? configuration.membershipPlans.find(candidate => candidate.code === "FREEDOM") ?? null;
-          if (!plan) {
-            return {
-              answer: "DreamCarz has no approved membership plan configuration available for this question yet. A team member can confirm the current program details.",
-              intent: "membership" as const,
-              vehicleClass: null,
-              nextPrompt: "Would you like to speak with DreamCarz about membership options?",
-              recommendedVehicleIds: [],
-              source: "membership_configuration_unavailable" as const,
-              marketEstimate: null,
-              waitlistVehicleId: null,
-            };
-          }
-          const enrollment = formatUsdFromCents(plan.enrollmentFeeCents);
-          const monthly = formatUsdFromCents(plan.monthlyFeeCents);
-          const dailyReference = formatUsdFromCents(plan.asLowDailyRateCents);
-          const walletText = plan.walletCodes.length ? plan.walletCodes.join(", ") : "no DCP wallet streams";
-          return {
-            answer: `${plan.name} is currently configured at ${enrollment} enrollment and ${monthly} monthly, with ${plan.startingDcpr.toLocaleString("en-US")} starting DCPR after a qualifying settled enrollment. Its ${dailyReference} daily reference is not a final vehicle quote; availability, eligibility, coverage, fees, and vehicle economics still apply.`,
-            intent: "membership" as const,
-            vehicleClass: null,
-            nextPrompt: `This plan’s configured wallet stream${plan.walletCodes.length === 1 ? " is" : "s are"} ${walletText}. Would you like to compare another membership path?`,
-            recommendedVehicleIds: [],
-            source: "master_program_membership_configuration" as const,
             marketEstimate: null,
             waitlistVehicleId: null,
           };
@@ -3361,6 +3341,29 @@ export const appRouter = router({
   }),
 
   advertisingLeads: router({
+    captureRentToOwn: publicProcedure
+      .input(z.object({
+        contactName: z.string().trim().min(2).max(160),
+        contactEmail: z.string().trim().email().max(320),
+        contactPhone: z.string().trim().min(7).max(48),
+        consentToContact: z.literal(true),
+        vehicleId: z.string().regex(/^[a-z0-9-]+$/).max(90).optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const requestLimit = consumeRateLimit({ key: rateLimitKey(ctx.req, "rent_to_own_lead_capture", "public"), limit: 5, windowMs: 60 * 60_000 });
+        if (!requestLimit.allowed) throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Too many requests. Please try again shortly." });
+        const db = await getDb();
+        if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Lead capture is temporarily unavailable." });
+        const [lead] = await db.insert(marketingLeads).values({
+          contactName: input.contactName,
+          contactEmail: input.contactEmail,
+          normalizedEmail: input.contactEmail.toLowerCase(),
+          contactPhone: input.contactPhone,
+          contactConsentStatus: "website_granted",
+          interest: input.vehicleId ? `Rideshare rent-to-own | ${input.vehicleId}` : "Rideshare rent-to-own",
+        }).$returningId();
+        return { success: true, reference: `RTO-${lead.id}` } as const;
+      }),
     capture: publicProcedure
       .input(z.object({
         contactName: z.string().trim().min(2).max(160),

@@ -149,7 +149,7 @@ export default function Concierge() {
     setHistory([{
       id: `advertising-lead-${leadHandoff.reference}`,
       role: "concierge",
-      text: `Hi ${leadHandoff.firstName}. Thanks for connecting with DreamCarz. What would you like to explore today: renting, buying, or membership?`,
+      text: `Hi ${leadHandoff.firstName}. Thanks for connecting with DreamCarz. What would you like to explore today: rideshare rent-to-own or available vehicles?`,
     }]);
   }, []);
   const inventory = vehicles.data?.length ? vehicles.data : CONFIRMED_CONCIERGE_VEHICLES;
@@ -514,7 +514,7 @@ export default function Concierge() {
     setShopperProfile(emptyShopperProfile()); setPurchaseJourneyState("discovery"); setComparisonIds([]); setSavedPurchaseVehicleIds([]); setExpandedPurchaseVehicleId(null);
   };
   const continueJourney = async () => {
-    if (intent === "membership") { navigate("/pricing"); return; }
+    if (intent === "membership") { navigate("/rent-to-own"); return; }
     if (!selectedVehicle || !timeline) { setNotice("Choose a vehicle and timing first."); return; }
     if (!isAuthenticated) {
       sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ intent, vehicleClass, timeline, selectedVehicleId }));

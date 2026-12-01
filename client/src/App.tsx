@@ -1,6 +1,6 @@
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { Route, Switch, useLocation } from "wouter";
+import { Redirect, Route, Switch, useLocation } from "wouter";
 import { lazy, Suspense, useEffect } from "react";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
@@ -8,13 +8,10 @@ import { ThemeProvider } from "./contexts/ThemeContext";
 const NotFound = lazy(() => import("@/pages/NotFound"));
 const Home = lazy(() => import("./pages/Home"));
 const Concierge = lazy(() => import("./pages/Concierge"));
-const Membership = lazy(() => import("./pages/Membership"));
-const Pricing = lazy(() => import("./pages/Pricing"));
+const RentToOwn = lazy(() => import("./pages/RentToOwn"));
 const Fleet = lazy(() => import("./pages/Fleet"));
-const Calculator = lazy(() => import("./pages/Calculator"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const HostProgram = lazy(() => import("./pages/HostProgram"));
-const HowItWorks = lazy(() => import("./pages/HowItWorks"));
 const Agent = lazy(() => import("./pages/Agent"));
 const Login = lazy(() => import("./pages/Login"));
 const Contact = lazy(() => import("./pages/Contact"));
@@ -30,7 +27,6 @@ const LocationsPage = lazy(() => import("./pages/dashboard/LocationsPage"));
 const Support = lazy(() => import("./pages/dashboard/Support"));
 const SettingsPage = lazy(() => import("./pages/dashboard/SettingsPage"));
 const ReportIssue = lazy(() => import("./pages/dashboard/ReportIssue"));
-const FAQ = lazy(() => import("./pages/FAQ"));
 const VehicleDetail = lazy(() => import("./pages/VehicleDetail"));
 const DreamJourney = lazy(() => import("./pages/dashboard/DreamJourney"));
 const Opportunity = lazy(() => import("./pages/Opportunity"));
@@ -75,21 +71,22 @@ function Router() {
     <Switch>
       <Route path="/" component={Home} />
       <Route path="/concierge" component={Concierge} />
-      <Route path="/membership" component={Membership} />
-      <Route path="/pricing" component={Pricing} />
+      <Route path="/rent-to-own" component={RentToOwn} />
+      <Route path="/membership"><Redirect to="/rent-to-own" /></Route>
+      <Route path="/pricing"><Redirect to="/rent-to-own" /></Route>
       <Route path="/fleet" component={Fleet} />
-      <Route path="/calculator" component={Calculator} />
+      <Route path="/calculator"><Redirect to="/rent-to-own" /></Route>
       <Route path="/host" component={HostProgram} />
       <Route path="/fleet-partners" component={HostProgram} />
       <Route path="/fleet-partner" component={HostProgram} />
-      <Route path="/how-it-works" component={HowItWorks} />
+      <Route path="/how-it-works"><Redirect to="/rent-to-own" /></Route>
       <Route path="/agent" component={Agent} />
       <Route path="/login" component={Login} />
       <Route path="/contact" component={Contact} />
       <Route path="/privacy-policy" component={PrivacyPolicy} />
       <Route path="/terms" component={TermsConditions} />
       <Route path="/cookie-policy" component={CookiePolicy} />
-      <Route path="/faq" component={FAQ} />
+      <Route path="/faq"><Redirect to="/rent-to-own#questions" /></Route>
       <Route path="/vehicle" component={VehicleDetail} />
       <Route path="/dashboard/dream-journey" component={DreamJourney} />
       <Route path="/dashboard/vehicles" component={MyVehicles} />

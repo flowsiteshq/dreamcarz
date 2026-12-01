@@ -24,7 +24,7 @@ export default function Footer() {
               />
             </div>
             <p className="max-w-xs text-sm leading-7 text-[#c4c0b8]" style={{ fontFamily: "var(--font-sans)" }}>
-              Freedom. Drive. Earn. Dream Carz is a complete automotive ecosystem that helps members save, earn, and build freedom through vehicles, rewards, and relationships.
+              DreamCarz helps drivers explore rideshare vehicles and review the terms of rent-to-own.
             </p>
             <div className="flex items-center gap-3">
               {[<Facebook size={16} />, <Twitter size={16} />, <Instagram size={16} />].map((icon, i) => (
@@ -41,13 +41,11 @@ export default function Footer() {
             <ul className="space-y-3">
               {[
                 { href: "/", label: "Home" },
-                { href: "/how-it-works", label: "About Us" },
+                { href: "/rent-to-own", label: "Rent to Own" },
                 { href: "/fleet", label: "Our Fleet" },
-                { href: "/membership", label: "Membership" },
                 { href: "/host", label: "Host Program" },
                 { href: "/agent", label: "Agent Opportunity" },
                 { href: "/opportunity", label: "Drive Network" },
-              { href: "/calculator", label: "Value Calculator" },
               { href: "/faq", label: "FAQ" },
               { href: "/contact", label: "Contact Us" },
             ].map((item) => (
@@ -107,7 +105,7 @@ export default function Footer() {
                 <ArrowRight size={16} />
               </button>
             </div>
-            <p className="mt-3 text-xs leading-5 text-[#77736b]" style={{ fontFamily: "var(--font-sans)" }}>Occasional updates on vehicles, membership, and the DreamCarz network.</p>
+            <p className="mt-3 text-xs leading-5 text-[#77736b]" style={{ fontFamily: "var(--font-sans)" }}>Occasional updates on vehicles and DreamCarz programs.</p>
           </div>
         </div>
 

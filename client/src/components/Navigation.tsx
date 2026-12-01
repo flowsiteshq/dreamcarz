@@ -5,8 +5,7 @@ import { useAuth } from "@/_core/hooks/useAuth";
 
 const links = [
   { href: "/fleet", label: "Vehicles" },
-  { href: "/how-it-works", label: "How It Works" },
-  { href: "/membership", label: "Membership" },
+  { href: "/rent-to-own", label: "Rent to Own" },
 ] as const;
 
 export default function Navigation() {
@@ -27,10 +26,10 @@ export default function Navigation() {
       </nav>
       <div className="hidden items-center gap-8 lg:flex">
         {loading ? <span className="h-9 w-20 animate-pulse rounded bg-white/10" /> : isAuthenticated ? <><Link href="/dashboard" className="text-sm font-medium text-white/85 hover:text-white">My Account</Link><button type="button" onClick={() => logout()} className="text-sm font-medium text-white/65 hover:text-white">Sign Out</button></> : <Link href="/login" className="text-sm font-medium text-white/90 hover:text-[#e0bb65]">Sign In</Link>}
-        <Link href="/fleet" className="rounded-md bg-[#d7ad52] px-5 py-2.5 text-sm font-bold text-[#171512] transition hover:bg-[#e6c36d]">Browse Vehicles</Link>
+        <Link href="/get-started?program=rent-to-own" className="rounded-md bg-[#d7ad52] px-5 py-2.5 text-sm font-bold text-[#171512] transition hover:bg-[#e6c36d]">Apply for a Vehicle</Link>
       </div>
       <button type="button" onClick={() => setMobileOpen((current) => !current)} className="rounded-md p-2 text-white lg:hidden" aria-label={mobileOpen ? "Close menu" : "Open menu"}>{mobileOpen ? <X size={23} /> : <Menu size={23} />}</button>
     </div>
-    {mobileOpen && <div className="border-t border-white/10 bg-[#111111] px-5 py-5 lg:hidden"><nav className="grid gap-1" aria-label="Mobile navigation">{links.map((link) => <Link key={link.href} href={link.href} className="rounded-md px-3 py-3 text-sm font-medium text-white/85 hover:bg-white/10">{link.label}</Link>)}<Link href="/concierge" className="rounded-md px-3 py-3 text-sm font-medium text-white/85 hover:bg-white/10">Concierge</Link><div className="mt-3 grid gap-2 border-t border-white/10 pt-4">{isAuthenticated ? <><Link href="/dashboard" className="rounded-md bg-white/10 px-3 py-3 text-center text-sm font-semibold">My Account</Link><button type="button" onClick={() => logout()} className="px-3 py-2 text-sm text-white/65">Sign Out</button></> : <Link href="/login" className="flex items-center justify-center gap-2 rounded-md bg-white px-3 py-3 text-sm font-semibold text-black"><User size={15} /> Sign In</Link>}<Link href="/fleet" className="rounded-md bg-[#d7ad52] px-3 py-3 text-center text-sm font-bold text-[#171512]">Browse Vehicles</Link></div></nav></div>}
+    {mobileOpen && <div className="border-t border-white/10 bg-[#111111] px-5 py-5 lg:hidden"><nav className="grid gap-1" aria-label="Mobile navigation">{links.map((link) => <Link key={link.href} href={link.href} className="rounded-md px-3 py-3 text-sm font-medium text-white/85 hover:bg-white/10">{link.label}</Link>)}<Link href="/concierge" className="rounded-md px-3 py-3 text-sm font-medium text-white/85 hover:bg-white/10">Concierge</Link><div className="mt-3 grid gap-2 border-t border-white/10 pt-4">{isAuthenticated ? <><Link href="/dashboard" className="rounded-md bg-white/10 px-3 py-3 text-center text-sm font-semibold">My Account</Link><button type="button" onClick={() => logout()} className="px-3 py-2 text-sm text-white/65">Sign Out</button></> : <Link href="/login" className="flex items-center justify-center gap-2 rounded-md bg-white px-3 py-3 text-sm font-semibold text-black"><User size={15} /> Sign In</Link>}<Link href="/get-started?program=rent-to-own" className="rounded-md bg-[#d7ad52] px-3 py-3 text-center text-sm font-bold text-[#171512]">Apply for a Vehicle</Link></div></nav></div>}
   </header>;
 }

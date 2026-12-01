@@ -1,0 +1,53 @@
+import Footer from "@/components/Footer";
+import Navigation from "@/components/Navigation";
+import { CarFront, ClipboardCheck, KeyRound } from "lucide-react";
+import { Link } from "wouter";
+
+const steps = [
+  { icon: CarFront, title: "Tell us what you need", copy: "Start with your contact details. A DreamCarz team member can discuss your market, rideshare plans, and available vehicles." },
+  { icon: ClipboardCheck, title: "Review the offer", copy: "If a vehicle is available, review the amount due at signing, payment schedule, total cost, insurance, mileage and maintenance responsibilities, and the conditions for ownership." },
+  { icon: KeyRound, title: "Work toward ownership", copy: "Follow the payment schedule and other terms in your agreement. The agreement explains when you qualify for title transfer and whether any final payment or fees apply." },
+];
+
+export default function RentToOwn() {
+  return (
+    <div className="min-h-screen bg-[#f8f4ed] text-[#171614]">
+      <Navigation />
+      <main>
+        <section className="relative isolate overflow-hidden bg-[#111517] px-6 pb-20 pt-36 text-white sm:px-10 sm:pb-28">
+          <img src="/chevrolet-traverse-dusk-garage.jpg" alt="" className="absolute inset-0 -z-20 h-full w-full object-cover object-[72%_center]" />
+          <div className="absolute inset-0 -z-10 bg-gradient-to-r from-black via-black/85 to-black/30" />
+          <div className="mx-auto max-w-7xl">
+            <h1 className="max-w-2xl font-display text-5xl font-bold leading-[.95] tracking-[-.06em] sm:text-7xl">Rent to own a car for rideshare.</h1>
+            <p className="mt-6 max-w-lg text-lg leading-relaxed text-white/85">Drive an eligible vehicle under an agreement that sets out what you’ll pay and how you can earn ownership.</p>
+            <Link href="/get-started?program=rent-to-own" className="mt-8 inline-flex rounded-lg bg-[#d7ad52] px-6 py-3 font-bold text-[#171512] hover:bg-[#e6c36d]">Apply for a vehicle</Link>
+          </div>
+        </section>
+        <section className="mx-auto max-w-7xl px-6 py-16 sm:px-10">
+          <h2 className="font-display text-4xl font-bold tracking-tight">How rent-to-own works</h2>
+          <div className="mt-8 grid gap-4 md:grid-cols-3">
+            {steps.map(({ icon: Icon, title, copy }) => (
+              <article key={title} className="rounded-xl border border-[#dfd5c7] bg-white p-6">
+                <Icon aria-hidden="true" className="text-[#876317]" size={24} />
+                <h3 className="mt-4 text-xl font-bold">{title}</h3>
+                <p className="mt-2 leading-relaxed text-[#59544c]">{copy}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+        <section id="questions" className="border-y border-[#e0d7ca] bg-white px-6 py-14 sm:px-10">
+          <div className="mx-auto max-w-4xl">
+            <h2 className="font-display text-4xl font-bold tracking-tight">Before you apply</h2>
+            <dl className="mt-6 space-y-6">
+              <div><dt className="font-bold">Can I use the car for Uber or Lyft?</dt><dd className="mt-1 text-[#59544c]">Confirm that the agreement and insurance permit rideshare use and that your chosen platform accepts the vehicle and rental arrangement in your market.</dd></div>
+              <div><dt className="font-bold">How much will I pay?</dt><dd className="mt-1 text-[#59544c]">Ask for the amount due at signing, each recurring payment, the total cost to own, and any final payment or fees before agreeing to a vehicle.</dd></div>
+              <div><dt className="font-bold">What if I want to return the car early?</dt><dd className="mt-1 text-[#59544c]">Review the early-return terms, any charges, and what happens to payments you’ve already made before signing.</dd></div>
+            </dl>
+            <Link href="/get-started?program=rent-to-own" className="mt-8 inline-flex rounded-lg bg-[#171614] px-6 py-3 font-bold text-white hover:bg-[#34302a]">Apply for a vehicle</Link>
+          </div>
+        </section>
+      </main>
+      <Footer />
+    </div>
+  );
+}
