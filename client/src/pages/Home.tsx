@@ -95,8 +95,8 @@ export default function Home() {
           <div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,#10100fee_0%,#10100fba_38%,#10100f35_72%),linear-gradient(180deg,#151514f2_0%,transparent_47%,#1515147a_100%)]" />
           <div className="mx-auto max-w-7xl px-4 sm:px-8 lg:px-12">
             <SearchPanel />
-            <div className="max-w-2xl pb-12 pt-16 sm:pb-24 sm:pt-24 lg:pb-24 lg:pt-28">
-              <h1 className="font-display text-[clamp(3rem,7vw,6.4rem)] font-extrabold leading-[.91] tracking-[-.065em]">Rent to own<br />your next car.</h1>
+            <div className="max-w-[720px] pb-12 pt-14 sm:pb-20 sm:pt-20 lg:pb-24 lg:pt-24">
+              <h1 className="font-display text-[clamp(2.35rem,5.25vw,4.75rem)] font-extrabold leading-[.91] tracking-[-.065em]">Rent to own<br />your next car.</h1>
               <p className="mt-5 max-w-sm text-lg font-medium text-white/90">For rideshare, your daily commute, and everyday driving.</p>
               <div className="mt-7 flex flex-wrap items-center gap-4 sm:gap-6">
                 <Link href={applicationPath} className="rounded-lg bg-[#d7ad52] px-5 py-3 font-bold text-[#171512] hover:bg-[#edc873]">Apply for a vehicle</Link>
