@@ -90,18 +90,18 @@ export default function Home() {
     <div className="min-h-screen bg-[#f8f7f3] text-[#171614]">
       <Navigation />
       <main>
-        <section className="relative isolate overflow-hidden bg-[#171715] pt-[92px] text-white sm:pt-[104px]">
-          <img src="/chevrolet-traverse-dusk-garage.jpg" alt="" fetchPriority="high" className="absolute inset-0 -z-20 h-full w-full object-cover object-[65%_center] sm:object-[65%_55%] lg:object-center" />
-          <div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,#10100fee_0%,#10100fba_38%,#10100f35_72%),linear-gradient(180deg,#151514f2_0%,transparent_47%,#1515147a_100%)]" />
-          <div className="mx-auto max-w-7xl px-4 sm:px-8 lg:px-12">
+        <section className="bg-[#131617] pt-[72px] text-white">
+          <div className="mx-auto max-w-7xl px-4 pb-5 pt-5 sm:px-8 lg:px-12">
             <SearchPanel />
-            <div className="max-w-[720px] pb-12 pt-14 sm:pb-20 sm:pt-20 lg:pb-24 lg:pt-24">
-              <h1 className="font-display text-[clamp(2.35rem,5.25vw,4.75rem)] font-extrabold leading-[.91] tracking-[-.065em]">Rent to own<br />your next car.</h1>
-              <p className="mt-5 max-w-sm text-lg font-medium text-white/90">For rideshare, your daily commute, and everyday driving.</p>
-              <div className="mt-7 flex flex-wrap items-center gap-4 sm:gap-6">
-                <Link href={applicationPath} className="rounded-lg bg-[#d7ad52] px-5 py-3 font-bold text-[#171512] hover:bg-[#edc873]">Apply for a vehicle</Link>
-                <Link href="/rent-to-own" className="py-2 font-semibold text-white underline decoration-[#d7ad52] underline-offset-4">How rent-to-own works</Link>
+          </div>
+          <div className="overflow-hidden">
+            <img src="/dreamcarz-editorial/skyline-suv.webp" alt="Graphite SUV against the Houston skyline at dusk" fetchPriority="high" className="block aspect-[1.9] w-full object-cover object-center sm:aspect-[2.45] lg:aspect-[2.85]" />
+            <div className="mx-auto flex max-w-7xl flex-wrap items-end justify-between gap-4 px-5 py-6 sm:px-8 sm:py-8 lg:px-12">
+              <div>
+              <h1 className="font-display text-[clamp(1.7rem,3.5vw,3.5rem)] font-extrabold leading-[.98] tracking-[-.06em]">Rent to own your next car.</h1>
+              <p className="mt-3 max-w-xl text-base text-white/95 sm:text-lg">For rideshare, your daily commute, and everyday driving.</p>
               </div>
+              <Link href={applicationPath} className="mt-4 inline-flex rounded-lg bg-[#d7ad52] px-5 py-3 text-sm font-bold text-[#171512] hover:bg-[#edc873]">Apply for a vehicle</Link>
             </div>
           </div>
         </section>
@@ -129,6 +129,23 @@ export default function Home() {
           </div>
         </section>
 
+        <section aria-label="Ways to drive with DreamCarz" className="mx-auto max-w-7xl space-y-5 px-5 pb-14 sm:px-8 sm:pb-20 lg:px-12">
+          <article className="relative isolate flex min-h-[450px] flex-col justify-end overflow-hidden rounded-xl bg-[#25201a] p-6 text-white sm:min-h-[560px] sm:p-10">
+            <img src="/dreamcarz-editorial/everyday-suv.webp" alt="" loading="lazy" className="absolute inset-0 -z-20 h-full w-full object-cover object-[65%_center]" />
+            <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/95 via-black/15 to-transparent" />
+            <h2 className="font-display text-3xl font-extrabold leading-tight tracking-[-.05em] sm:text-5xl">A car for your everyday life</h2>
+            <p className="mt-2 max-w-lg text-white/90">From the morning commute to weekend errands, see how rent-to-own fits the way you drive.</p>
+            <Link href="/rent-to-own" className="mt-4 w-fit rounded-lg bg-white px-4 py-2.5 text-sm font-bold text-black hover:bg-[#ebce87]">How rent-to-own works</Link>
+          </article>
+          <article className="relative isolate flex min-h-[360px] flex-col justify-end overflow-hidden rounded-xl bg-[#272422] p-6 text-white sm:min-h-[470px] sm:p-10">
+            <img src="/dreamcarz-editorial/city-sedan.webp" alt="" loading="lazy" className="absolute inset-0 -z-20 h-full w-full object-cover object-[63%_center]" />
+            <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/95 via-black/15 to-transparent" />
+            <h2 className="font-display text-3xl font-extrabold leading-tight tracking-[-.05em] sm:text-5xl">Find your next ride</h2>
+            <p className="mt-2 max-w-lg text-white/90">See available sedans and SUVs and decide what fits your needs.</p>
+            <Link href="/fleet" className="mt-4 w-fit rounded-lg bg-white px-4 py-2.5 text-sm font-bold text-black hover:bg-[#ebce87]">Browse the fleet</Link>
+          </article>
+        </section>
+
         <section className="bg-[#1c1d1e] text-white">
           <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8 sm:py-16 lg:px-12">
             <div className="flex flex-wrap items-end justify-between gap-4">
@@ -149,22 +166,8 @@ export default function Home() {
                 </Link>
               ))}
             </div>
+            <p className="mt-7 text-sm text-white/80">Need help choosing? <Link href="/concierge" className="font-semibold text-[#f0d18c] underline underline-offset-4">Ask DreamCarz</Link></p>
           </div>
-        </section>
-
-        <section className="mx-auto grid max-w-7xl gap-4 px-5 py-12 sm:px-8 sm:py-16 md:grid-cols-[1.25fr_1fr] lg:px-12">
-          <article className="relative isolate flex min-h-72 flex-col justify-end overflow-hidden rounded-2xl bg-[#211e19] p-6 text-white sm:p-8">
-            <img src="https://files.manuscdn.com/user_upload_by_module/session_file/310419663031545745/GcmlolOGiXZGYYDf.png" alt="" loading="lazy" className="absolute inset-0 -z-20 h-full w-full object-cover object-center" />
-            <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black via-black/65 to-black/10" />
-            <h2 className="font-display text-4xl font-extrabold tracking-[-.05em]">A path to owning your car</h2>
-            <p className="mt-2 max-w-md text-white/85">See what you’ll pay up front, what to review before signing, and how ownership works.</p>
-            <Link href="/rent-to-own" className="mt-4 w-fit rounded-lg bg-white px-4 py-2.5 text-sm font-bold text-black hover:bg-[#ebce87]">Explore rent-to-own</Link>
-          </article>
-          <article className="flex flex-col justify-center rounded-2xl border border-[#d9ceba] bg-[#eee7d9] p-6 sm:p-8">
-            <h2 className="font-display text-4xl font-extrabold tracking-[-.05em]">Need help choosing?</h2>
-            <p className="mt-3 max-w-sm leading-relaxed text-[#524c3e]">Ask about vehicle options, availability, or how to get started.</p>
-            <Link href="/concierge" className="mt-5 w-fit rounded-lg bg-[#171614] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#383129]">Ask DreamCarz</Link>
-          </article>
         </section>
       </main>
       <Footer />
