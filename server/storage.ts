@@ -1,3 +1,29 @@
+import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+
+const PRIVATE_LICENSE_PREFIX = "private-license-v1/";
+const licensePath = /^(?:rental-applications|transaction-documents)\/\d+\/\d+\/license_(?:front|back)_\d+\.[a-z0-9]+$/i;
+
+function getPrivateLicenseStorage() {
+  const {
+    LICENSE_STORAGE_BUCKET: bucket,
+    LICENSE_STORAGE_ENDPOINT: endpoint,
+    LICENSE_STORAGE_REGION: region,
+    LICENSE_STORAGE_ACCESS_KEY_ID: accessKeyId,
+    LICENSE_STORAGE_SECRET_ACCESS_KEY: secretAccessKey,
+  } = process.env;
+  if (!bucket || !endpoint || !region || !accessKeyId || !secretAccessKey) {
+    throw new Error("Secure license storage is not configured.");
+  }
+  if (new URL(endpoint).protocol !== "https:") {
+    throw new Error("Secure license storage requires HTTPS.");
+  }
+  return {
+    bucket,
+    client: new S3Client({ endpoint, region, credentials: { accessKeyId, secretAccessKey } }),
+  };
+}
+
 // Preconfigured storage helpers for Manus WebDev templates
 // Uploads via Forge Server presigned URL to S3 (PUT direct).
 // Downloads return /manus-storage/{key} paths served via 307 redirect.
@@ -44,8 +70,21 @@ export async function storagePut(
   data: Buffer | Uint8Array | string,
   contentType = "application/octet-stream",
 ): Promise<{ key: string; url: string }> {
+  const path = normalizeKey(relKey);
+  if (licensePath.test(path)) {
+    const { bucket, client } = getPrivateLicenseStorage();
+    const key = PRIVATE_LICENSE_PREFIX + appendHashSuffix(path);
+    await client.send(new PutObjectCommand({
+      Bucket: bucket,
+      Key: key,
+      Body: typeof data === "string" ? data : Buffer.from(data),
+      ContentType: contentType,
+    }), { abortSignal: requestSignal() });
+    return { key, url: "" };
+  }
+
   const { forgeUrl, forgeKey } = getForgeConfig();
-  const key = appendHashSuffix(normalizeKey(relKey));
+  const key = appendHashSuffix(path);
 
   // 1. Get presigned PUT URL from Forge
   const presignUrl = new URL("v1/storage/presign/put", forgeUrl + "/");
@@ -109,6 +148,14 @@ export async function storageGet(relKey: string): Promise<{ key: string; url: st
 }
 
 export async function storageGetSignedUrl(relKey: string): Promise<string> {
+  if (normalizeKey(relKey).startsWith(PRIVATE_LICENSE_PREFIX)) {
+    const { bucket, client } = getPrivateLicenseStorage();
+    return getSignedUrl(client, new GetObjectCommand({
+      Bucket: bucket,
+      Key: normalizeKey(relKey),
+      ResponseCacheControl: "private, no-store",
+    }), { expiresIn: 60 });
+  }
   const { forgeUrl, forgeKey } = getForgeConfig();
   const key = normalizeKey(relKey);
 
