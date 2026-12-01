@@ -57,6 +57,7 @@ function SearchPanel() {
           <select value={location} onChange={event => setLocation(event.target.value)} className={control}>
             <option value="">Select pickup location</option>
             <option value="Houston, TX">Houston, TX</option>
+            <option value="4500 Forbes Blvd, Lanham, MD 20706">Lanham, MD · 4500 Forbes Blvd</option>
           </select>
         </label>
         <label className={field}>

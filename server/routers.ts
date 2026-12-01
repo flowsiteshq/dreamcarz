@@ -636,7 +636,7 @@ export const appRouter = router({
           { pattern: /\b(breakdown|accident|flat tire|stranded|vehicle issue|car won.?t start|emergency)\b/i, answer: "If anyone is in immediate danger, call emergency services first. For vehicle trouble, contact DreamCarz support and report the issue through the Safety & Incident Center.", next: "Are you currently safe?", intent: "rental" },
           { pattern: /\b(payment methods?|pay with|debit card|credit card|cash|apple pay|financ(?:e|ing))\b/i, answer: "Available payment and financing options depend on the program and checkout configuration. Our team can confirm which methods apply to your transaction.", next: "Are you looking to rent or purchase?" },
           { pattern: /\b(book|reserve|reservation|availability|available today|available tomorrow)\b/i, answer: "I can help you explore confirmed DreamCarz vehicle listings. Actual availability and reservation approval must be confirmed before pickup.", next: "Would you prefer a sedan or an SUV?", intent: "rental" },
-          { pattern: /\b(office|address|location|hours|open today|phone number|contact|speak to (?:a |someone|staff)|human|representative)\b/i, answer: "You can reach DreamCarz at (301) 772-2500. The published office is 10001 Derekwood Ln, Suite 204, Lanham, MD 20706. Please confirm hours with the team before visiting.", next: "Would you like help choosing a vehicle first?" },
+          { pattern: /\b(office|address|location|hours|open today|phone number|contact|speak to (?:a |someone|staff)|human|representative)\b/i, answer: "You can reach DreamCarz at (301) 772-2500. The published office is 4500 Forbes Blvd, Lanham, MD 20706. Please confirm hours with the team before visiting.", next: "Would you like help choosing a vehicle first?" },
           { pattern: /\b(trade.?in|down payment)\b/i, answer: "I can help you explore DreamCarz purchase options. Trade-in values, financing, and final purchase terms require staff review.", next: "What type of vehicle would you like to buy?", intent: "purchase" },
         ];
         const commonAnswer = commonQuestions.find(item => item.pattern.test(customerQuestion));
@@ -958,7 +958,7 @@ export const appRouter = router({
         activeMembership: membership[0] ? { planName: membership[0].planName, status: membership[0].status, endsAt: membership[0].endsAt?.toISOString() ?? null } : null,
         recentTransactionStatuses: transactions.map(transaction => ({ type: transaction.transactionType, vehicle: transaction.vehicleName, status: transaction.status, step: transaction.currentStep, agreement: transaction.agreementStatus, payment: transaction.paymentStatus, pickup: transaction.pickupStatus, return: transaction.returnStatus, settlement: transaction.settlementStatus })),
         confirmedInventory: Object.values(APPROVED_TRANSACTION_VEHICLES).map(vehicle => vehicle.vehicleName),
-        publishedOffice: { address: "10001 Derekwood Ln, Suite 204, Lanham, MD 20706", phone: "(301) 772-2500", hours: "Monday–Friday 9:00 AM–6:00 PM; Saturday 9:00 AM–3:00 PM; Sunday closed" },
+        publishedOffice: { address: "4500 Forbes Blvd, Lanham, MD 20706", phone: "(301) 772-2500", hours: "Monday–Friday 9:00 AM–6:00 PM; Saturday 9:00 AM–3:00 PM; Sunday closed" },
       };
 
       try {

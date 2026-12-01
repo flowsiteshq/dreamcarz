@@ -54,11 +54,11 @@ export default function Contact() {
                 <div>
                   <h3 className="font-display text-base font-bold text-black mb-1" style={{ fontFamily: "var(--font-display)" }}>Our Location</h3>
                   <p className="text-sm text-gray-600 leading-relaxed" style={{ fontFamily: "var(--font-sans)" }}>
-                    10001 Derekwood Ln, Suite 204<br />
+                    4500 Forbes Blvd<br />
                     Lanham, MD 20706
                   </p>
                   <a
-                    href="https://maps.google.com/?q=10001+Derekwood+Ln+Suite+204+Lanham+MD+20706"
+                    href="https://maps.google.com/?q=4500+Forbes+Blvd+Lanham+MD+20706"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 text-xs font-semibold text-black mt-2 hover:underline"

@@ -7,7 +7,7 @@ const sections = [
     title: "1. Acceptance of Terms",
     content: `By accessing or using the DreamCarz Network website, mobile application, or membership services (collectively, the "Services"), you agree to be bound by these Terms & Conditions ("Terms"). If you do not agree to these Terms, you may not access or use the Services.
 
-These Terms constitute a legally binding agreement between you and DreamCarz Network, LLC ("Company," "we," "us," or "our"), located at 10001 Derekwood Ln, Suite 204, Lanham, MD 20706.`,
+These Terms constitute a legally binding agreement between you and DreamCarz Network, LLC ("Company," "we," "us," or "our"), located at 4500 Forbes Blvd, Lanham, MD 20706.`,
   },
   {
     title: "2. Membership & Eligibility",
@@ -81,7 +81,7 @@ We reserve the right to suspend or terminate your membership immediately, withou
     content: `For questions about these Terms & Conditions, please contact:
 
 DreamCarz Network, LLC
-10001 Derekwood Ln, Suite 204
+4500 Forbes Blvd
 Lanham, MD 20706
 Phone: (301) 772-2500
 Email: info@dreamcarz.com`,

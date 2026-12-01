@@ -162,7 +162,7 @@ export default function CookiePolicy() {
             <p className="text-sm text-gray-600 leading-relaxed" style={{ fontFamily: "var(--font-sans)" }}>
               If you have questions about our use of cookies, please contact us at:<br /><br />
               DreamCarz Network<br />
-              10001 Derekwood Ln, Suite 204, Lanham, MD 20706<br />
+              4500 Forbes Blvd, Lanham, MD 20706<br />
               Phone: (301) 772-2500<br />
               Email: info@dreamcarz.com
             </p>

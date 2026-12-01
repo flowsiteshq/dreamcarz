@@ -341,7 +341,7 @@ export default function ReportIssue() {
             {/* Contact card */}
             <div className="bg-gray-50 rounded-2xl p-4 border border-gray-100">
               <p className="text-[12px] font-semibold text-black mb-3">DreamCarz Service Center</p>
-              <p className="text-[12px] text-gray-500 mb-1">10001 Derekwood Ln, Suite 204, Lanham, MD 20706</p>
+              <p className="text-[12px] text-gray-500 mb-1">4500 Forbes Blvd, Lanham, MD 20706</p>
               <p className="text-[12px] text-gray-500 mb-3">Mon–Fri 9am–6pm · Sat 9am–3pm · Sun Closed</p>
               <a href="tel:3017722500"
                 className="flex items-center justify-center gap-2 w-full py-3 bg-black text-white text-[13px] font-semibold rounded-full hover:bg-gray-900 transition-colors">
