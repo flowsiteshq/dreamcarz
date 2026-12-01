@@ -3038,7 +3038,23 @@ export const appRouter = router({
             .where(and(eq(transactionDocuments.transactionId, transaction.id), eq(transactionDocuments.documentType, "condition_photo")))
             .orderBy(desc(transactionDocuments.createdAt)),
         ]);
-        return { transaction, profile: profiles[0] ?? null, schedule: schedules[0] ?? null, quotes, links, conditionEvidence };
+        let identityVerification = null;
+        if (transaction.currentStep === "identity") {
+          const documents = await db.select({ type: transactionDocuments.documentType })
+            .from(transactionDocuments)
+            .where(and(
+              eq(transactionDocuments.transactionId, transaction.id),
+              inArray(transactionDocuments.documentType, ["license_front", "license_back"]),
+            ));
+          identityVerification = {
+            licenseFrontSaved: documents.some(document => document.type === "license_front"),
+            licenseBackSaved: documents.some(document => document.type === "license_back"),
+            cameraComplete: transaction.identityProvider === "aws_face_liveness"
+              && transaction.identityStatus === "manual_review"
+              && transaction.licenseStatus === "pending",
+          };
+        }
+        return { transaction, profile: profiles[0] ?? null, schedule: schedules[0] ?? null, quotes, links, conditionEvidence, identityVerification };
       }),
 
     saveProfile: protectedProcedure

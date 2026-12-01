@@ -1,6 +1,6 @@
 /* Shared shell layout for all dashboard sidebar pages */
 import AIConcierge from "@/components/AIConcierge";
-import { FormEvent, lazy, Suspense, useState } from "react";
+import { FormEvent, useState } from "react";
 import { Link, useLocation } from "wouter";
 import {
   LayoutDashboard, Car, CalendarDays, Star, CreditCard, Gift,
@@ -12,8 +12,6 @@ import { trpc } from "@/lib/trpc";
 import { SettlementStatementPanel } from "@/components/SettlementStatementPanel";
 import { HandoffAcknowledgementPanel } from "@/components/HandoffAcknowledgementPanel";
 import { saveHomepageConciergePrompt } from "@/lib/conciergePromptHandoff";
-
-const AwsFaceLivenessDetector = lazy(() => import("@/components/AwsFaceLivenessDetector").then(module => ({ default: module.AwsFaceLivenessDetector })));
 
 declare global {
   interface Window {
@@ -75,77 +73,6 @@ const tierColors: Record<string, string> = {
   Pro: "linear-gradient(90deg, #B8860B, #D4A017)",
   Elite: "linear-gradient(90deg, #111, #B8860B)",
 };
-
-function IdentityVerificationLauncher({ reference }: { reference: string }) {
-  const awsFaceLiveness = trpc.transactions.awsFaceLivenessStatus.useQuery(undefined, { refetchOnWindowFocus: false });
-  const transaction = trpc.transactions.get.useQuery({ reference }, { refetchOnWindowFocus: false });
-
-  if (transaction.data?.transaction.currentStep !== "identity") return null;
-  if (awsFaceLiveness.data?.configured) return <AwsFaceLivenessLauncher reference={reference} region={awsFaceLiveness.data.region} />;
-  return <section className="mx-auto mt-8 max-w-6xl border border-[#d8d1c4] bg-[#f7f5f0] p-5"><p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#a8832d]">Identity verification status</p><h2 className="mt-2 font-display text-xl font-bold">Manual identity review remains available</h2><p className="mt-2 max-w-3xl text-xs leading-5 text-gray-600">DreamCarz has not enabled the AWS Face Liveness browser flow for this transaction. Your private document records remain available for authorized manual review. This status does not verify identity, license validity, eligibility, payment, or vehicle release.</p></section>;
-}
-
-type AwsLivenessHandoff = {
-  sessionId: string;
-  credentials: {
-    accessKeyId: string;
-    secretAccessKey: string;
-    sessionToken: string;
-    expiration: Date;
-  };
-};
-
-function AwsFaceLivenessLauncher({ reference, region }: { reference: string; region: string }) {
-  const [consents, setConsents] = useState({ document: false, biometric: false });
-  const [handoff, setHandoff] = useState<AwsLivenessHandoff | null>(null);
-  const [message, setMessage] = useState("");
-  const startSession = trpc.transactions.startAwsFaceLiveness.useMutation();
-  const requestCredentials = trpc.transactions.requestAwsFaceLivenessBrowserCredentials.useMutation();
-  const checkResult = trpc.transactions.checkAwsFaceLiveness.useMutation();
-
-  const begin = async () => {
-    if (!consents.document || !consents.biometric) {
-      setMessage("Please acknowledge both the document and biometric verification consents before continuing.");
-      return;
-    }
-    try {
-      setMessage("");
-      const session = await startSession.mutateAsync({ reference, identityDocumentConsent: true, biometricConsent: true });
-      if (!session.started) {
-        setMessage("Face Liveness is not configured. Your transaction remains available for manual review.");
-        return;
-      }
-      const credentialResponse = await requestCredentials.mutateAsync({ reference });
-      if (!credentialResponse.granted) {
-        setMessage("Temporary browser access is unavailable. Your transaction remains available for manual review.");
-        return;
-      }
-      setHandoff({ sessionId: credentialResponse.sessionId, credentials: credentialResponse.credentials });
-    } catch {
-      setMessage("A secure Face Liveness session could not be prepared. You may use the manual review path or try again later.");
-    }
-  };
-
-  const handleAnalysisComplete = async () => {
-    try {
-      const result = await checkResult.mutateAsync({ reference });
-      setMessage(result.completed
-        ? "Your liveness check was received. DreamCarz will use manual review before making any identity or eligibility decision."
-        : "DreamCarz has not received a completed liveness result. You may use manual review or begin a new session.");
-    } catch {
-      setMessage("DreamCarz could not confirm a completed liveness result. You may use manual review or begin a new session.");
-    } finally {
-      setHandoff(null);
-    }
-  };
-
-  const isPreparing = startSession.isPending || requestCredentials.isPending;
-  if (handoff) {
-    return <section className="mx-auto mt-8 max-w-6xl border border-[#d8d1c4] bg-white p-5"><p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#a8832d]">Face Liveness verification</p><p className="mt-2 max-w-3xl text-xs leading-5 text-gray-600">Follow the on-screen prompts. A canceled or incomplete session cannot be reused; DreamCarz will retain only the minimum status needed for manual review.</p><div className="mt-4 max-w-xl"><Suspense fallback={<p className="border border-[#d8d1c4] bg-[#f7f5f0] p-4 text-xs text-gray-600">Loading the secure camera verification component…</p>}><AwsFaceLivenessDetector sessionId={handoff.sessionId} region={region} credentials={handoff.credentials} onAnalysisComplete={handleAnalysisComplete} onUserCancel={() => { setHandoff(null); setMessage("The liveness session was canceled. You may use manual review or begin a new session."); }} onError={() => { setHandoff(null); setMessage("The liveness session could not be completed. You may use manual review or begin a new session."); }} /></Suspense></div>{message && <p className="mt-3 text-xs leading-5 text-gray-600">{message}</p>}</section>;
-  }
-
-  return <section className="mx-auto mt-8 max-w-6xl border border-[#d8d1c4] bg-[#f7f5f0] p-5"><p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#a8832d]">AWS Face Liveness</p><h2 className="mt-2 font-display text-xl font-bold">Confirm your presence for identity review.</h2><p className="mt-2 max-w-3xl text-xs leading-5 text-gray-600">Amazon Face Liveness runs a guided camera check to support DreamCarz identity review. It does not automatically approve identity, eligibility, payment, or vehicle release. DreamCarz does not retain the raw camera video, reference image, audit images, or permanent AWS credentials.</p><label className="mt-4 flex max-w-3xl gap-2 text-xs leading-5 text-gray-700"><input type="checkbox" checked={consents.document} onChange={event => setConsents(current => ({ ...current, document: event.target.checked }))} className="mt-0.5 accent-black" />I consent to secure document verification for this transaction.</label><label className="mt-3 flex max-w-3xl gap-2 text-xs leading-5 text-gray-700"><input type="checkbox" checked={consents.biometric} onChange={event => setConsents(current => ({ ...current, biometric: event.target.checked }))} className="mt-0.5 accent-black" />I separately consent to AWS Face Liveness processing for this transaction and understand DreamCarz will use manual review.</label><button type="button" disabled={isPreparing} onClick={() => void begin()} className="mt-5 inline-flex h-10 items-center bg-black px-4 text-xs font-semibold text-white disabled:opacity-50">{isPreparing ? "Preparing secure session…" : "Begin Face Liveness"}</button>{message && <p className="mt-3 text-xs leading-5 text-gray-600">{message}</p>}</section>;
-}
 
 function PaymentMethodSetupLauncher({ reference }: { reference: string }) {
   const [consent, setConsent] = useState(false);
@@ -299,10 +226,10 @@ function TransactionStepAdvance({ reference }: { reference: string }) {
   const record = transaction.data?.transaction;
   if (!record) return null;
   const rentalNext: Record<string, [string, string]> = {
-    identity: ["eligibility", "Continue to driving eligibility"], eligibility: ["insurance", "Continue to insurance"], insurance: ["additional_drivers", "Continue to additional drivers"], additional_drivers: ["membership", "Continue to membership review"], membership: ["pricing", "Continue to pricing review"],
+    eligibility: ["insurance", "Continue to insurance"], insurance: ["additional_drivers", "Continue to additional drivers"], additional_drivers: ["membership", "Continue to membership review"], membership: ["pricing", "Continue to pricing review"],
   };
   const purchaseNext: Record<string, [string, string]> = {
-    identity: ["trade_in", "Continue to trade-in"], trade_in: ["payment_path", "Continue to cash or finance"], payment_path: [record.purchasePaymentPath === "finance" ? "financing" : "down_payment", record.purchasePaymentPath === "finance" ? "Continue to financing review" : "Continue to down payment"], down_payment: ["insurance", "Continue to insurance"], insurance: ["review", "Continue to review"],
+    trade_in: ["payment_path", "Continue to cash or finance"], payment_path: [record.purchasePaymentPath === "finance" ? "financing" : "down_payment", record.purchasePaymentPath === "finance" ? "Continue to financing review" : "Continue to down payment"], down_payment: ["insurance", "Continue to insurance"], insurance: ["review", "Continue to review"],
   };
   const next = (record.transactionType === "rental" ? rentalNext : purchaseNext)[record.currentStep];
   if (!next) return null;
@@ -342,12 +269,12 @@ export default function DashboardShell({ children, title }: DashboardShellProps)
 
   const withdrawIdentityConsent = async (consentType: "identity_document" | "identity_biometric") => {
     if (!transactionReference || !window.confirm("Withdraw this consent? Identity verification will pause and the transaction will require DreamCarz manual review.")) return;
-    await withdrawal.mutateAsync({ reference: transactionReference, consentType });
+    withdrawal.mutate({ reference: transactionReference, consentType });
   };
 
   const requestIdentityDeletion = async () => {
     if (!transactionReference || !window.confirm("Request review for deletion of identity records? DreamCarz will pause this transaction and evaluate applicable retention obligations before deleting any secure records.")) return;
-    await deletionRequest.mutateAsync({ reference: transactionReference });
+    deletionRequest.mutate({ reference: transactionReference });
   };
 
   const submitConciergePrompt = (event: FormEvent<HTMLFormElement>) => {
@@ -497,8 +424,7 @@ export default function DashboardShell({ children, title }: DashboardShellProps)
         </div>
         <main className="flex-1 p-5 lg:p-8">
           {children}
-          {location.startsWith("/dashboard/transactions") && transactionReference && <section className="mx-auto mt-8 max-w-6xl border-t border-gray-200 pt-5"><p className="text-xs leading-5 text-gray-500">Need to change your mind about identity processing? Withdrawing consent pauses this transaction and routes it to manual review. You may also request record deletion; DreamCarz will first evaluate applicable legal and retention obligations.</p><div className="mt-3 flex flex-wrap gap-3"><button type="button" disabled={withdrawal.isPending} onClick={() => void withdrawIdentityConsent("identity_document")} className="text-xs font-semibold underline underline-offset-4 disabled:opacity-50">Withdraw license-document consent</button><button type="button" disabled={withdrawal.isPending} onClick={() => void withdrawIdentityConsent("identity_biometric")} className="text-xs font-semibold underline underline-offset-4 disabled:opacity-50">Withdraw biometric consent</button><button type="button" disabled={deletionRequest.isPending} onClick={() => void requestIdentityDeletion()} className="text-xs font-semibold underline underline-offset-4 disabled:opacity-50">Request identity-record deletion</button></div>{withdrawal.error && <p className="mt-3 text-xs text-red-600">{withdrawal.error.message}</p>}{deletionRequest.error && <p className="mt-3 text-xs text-red-600">{deletionRequest.error.message}</p>}</section>}
-          {location.startsWith("/dashboard/transactions") && transactionReference && <IdentityVerificationLauncher reference={transactionReference} />}
+          {location.startsWith("/dashboard/transactions") && transactionReference && <details className="mx-auto mt-8 max-w-3xl border-t border-gray-200 pt-5"><summary className="cursor-pointer text-sm font-semibold">Privacy options</summary><p className="mt-3 text-xs leading-5 text-gray-500">Need to change your mind about identity processing? Withdrawing consent pauses this transaction and routes it to manual review. You may also request record deletion; DreamCarz will first evaluate applicable legal and retention obligations.</p><div className="mt-3 flex flex-wrap gap-3"><button type="button" disabled={withdrawal.isPending} onClick={() => void withdrawIdentityConsent("identity_document")} className="text-xs font-semibold underline underline-offset-4 disabled:opacity-50">Withdraw license-document consent</button><button type="button" disabled={withdrawal.isPending} onClick={() => void withdrawIdentityConsent("identity_biometric")} className="text-xs font-semibold underline underline-offset-4 disabled:opacity-50">Withdraw biometric consent</button><button type="button" disabled={deletionRequest.isPending} onClick={() => void requestIdentityDeletion()} className="text-xs font-semibold underline underline-offset-4 disabled:opacity-50">Request identity-record deletion</button></div>{withdrawal.error && <p className="mt-3 text-xs text-red-600">{withdrawal.error.message}</p>}{deletionRequest.error && <p className="mt-3 text-xs text-red-600">{deletionRequest.error.message}</p>}</details>}
           {location.startsWith("/dashboard/transactions") && transactionReference && <PaymentMethodSetupLauncher reference={transactionReference} />}
           {location.startsWith("/dashboard/transactions") && transactionReference && <RentalConditionReportPanel reference={transactionReference} />}
           {location.startsWith("/dashboard/transactions") && transactionReference && <HandoffAcknowledgementPanel reference={transactionReference} />}
