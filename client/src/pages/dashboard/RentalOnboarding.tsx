@@ -29,7 +29,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "wouter";
+import { Link, Redirect } from "wouter";
 import {
   RENTAL_CONSENT_COPY,
   RENTAL_ONBOARDING_REQUIREMENTS,
@@ -110,10 +110,14 @@ function fieldError(condition: boolean, message: string) {
   return condition ? null : message;
 }
 
-export default function RentalOnboarding() {
-  const { user } = useAuth();
+export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: boolean }) {
+  const { user, loading } = useAuth();
+  const applicationType = rentToOwn ? "rent_to_own" as const : "rental" as const;
+  const programTitle = rentToOwn ? "Rent-to-Own Application" : "Rental Setup";
+  const applicationQueryInput = { applicationType };
   const utils = trpc.useUtils();
-  const applicationQuery = trpc.rentalOnboarding.getApplication.useQuery(undefined, {
+  const applicationQuery = trpc.rentalOnboarding.getApplication.useQuery(applicationQueryInput, {
+    enabled: Boolean(user),
     refetchOnWindowFocus: false,
   });
   const saveDraft = trpc.rentalOnboarding.saveDraft.useMutation();
@@ -177,8 +181,8 @@ export default function RentalOnboarding() {
   };
 
   const persistDraft = async (currentStep: number) => {
-    await saveDraft.mutateAsync({ currentStep, ...form });
-    await utils.rentalOnboarding.getApplication.invalidate();
+    await saveDraft.mutateAsync({ currentStep, ...form, applicationType });
+    await utils.rentalOnboarding.getApplication.invalidate(applicationQueryInput);
   };
 
   const stepValidation = () => {
@@ -187,7 +191,7 @@ export default function RentalOnboarding() {
         fieldError(Boolean(form.phone.trim()), "Add a mobile number so we can contact you about your application.") ||
         fieldError(Boolean(form.addressLine1.trim() && form.city.trim() && form.state.trim() && form.postalCode.trim()), "Complete your current home address.") ||
         fieldError(Boolean(form.dateOfBirth), "Add your date of birth.") ||
-        fieldError(age >= RENTAL_ONBOARDING_REQUIREMENTS.minimumAge, "DreamCarz rental applicants must be at least 21 years old.")
+        fieldError(age >= RENTAL_ONBOARDING_REQUIREMENTS.minimumAge, "DreamCarz applicants must be at least 21 years old.")
       );
     }
     if (step === 2) {
@@ -206,8 +210,8 @@ export default function RentalOnboarding() {
     if (step === 4) {
       return (
         fieldError(form.preferredVehicleClasses.length > 0, "Choose at least one vehicle class.") ||
-        fieldError(Boolean(form.rentalPurpose), "Choose how you plan to use your rental.") ||
-        fieldError(Boolean(form.requestedStartDate), "Choose a preferred rental start date.")
+        fieldError(Boolean(form.rentalPurpose), "Choose how you plan to use the vehicle.") ||
+        fieldError(Boolean(form.requestedStartDate), "Choose a preferred start date.")
       );
     }
     return null;
@@ -269,13 +273,14 @@ export default function RentalOnboarding() {
       setDocumentPreviews(current => ({ ...current, [documentType]: URL.createObjectURL(file) }));
       const base64 = await readFileAsBase64(file);
       await uploadDocument.mutateAsync({
+        applicationType,
         documentType,
         filename: file.name,
         contentType: file.type as "image/jpeg" | "image/png" | "image/webp",
         base64,
       });
       setUploadedDocuments(current => new Set([...Array.from(current), documentType]));
-      await utils.rentalOnboarding.getApplication.invalidate();
+      await utils.rentalOnboarding.getApplication.invalidate(applicationQueryInput);
     } catch {
       setDocumentError("We could not securely upload that document. Please try again with a clear image.");
     }
@@ -292,9 +297,9 @@ export default function RentalOnboarding() {
     }
     try {
       setDocumentError("");
-      const started = await startAwsFaceLiveness.mutateAsync({ identityDocumentConsent: true, biometricConsent: true });
+      const started = await startAwsFaceLiveness.mutateAsync({ applicationType, identityDocumentConsent: true, biometricConsent: true });
       if (!started.started) throw new Error("The live camera check is temporarily unavailable. Please contact DreamCarz for manual review.");
-      const access = await requestAwsFaceLivenessBrowserCredentials.mutateAsync();
+      const access = await requestAwsFaceLivenessBrowserCredentials.mutateAsync(applicationQueryInput);
       if (!access.granted) throw new Error("The live camera check is temporarily unavailable. Please contact DreamCarz for manual review.");
       setLivenessCredentials({ sessionId: access.sessionId, region: access.provider.region, credentials: access.credentials });
     } catch (error) {
@@ -304,7 +309,7 @@ export default function RentalOnboarding() {
 
   const finishLivenessCheck = async () => {
     try {
-      const result = await checkAwsFaceLiveness.mutateAsync();
+      const result = await checkAwsFaceLiveness.mutateAsync(applicationQueryInput);
       setLivenessCredentials(null);
       if (!result.completed) {
         setDocumentError("The live camera check is still processing. Please try again shortly.");
@@ -312,7 +317,7 @@ export default function RentalOnboarding() {
       }
       setLivenessCompleted(true);
       setDocumentError("");
-      await utils.rentalOnboarding.getApplication.invalidate();
+      await utils.rentalOnboarding.getApplication.invalidate(applicationQueryInput);
     } catch (error) {
       setLivenessCredentials(null);
       setDocumentError(error instanceof Error ? error.message : "The live camera result could not be confirmed.");
@@ -332,8 +337,8 @@ export default function RentalOnboarding() {
     try {
       setPageError("");
       await persistDraft(5);
-      await submitApplication.mutateAsync({ identityConsent: true, rentalTermsConsent: true });
-      await utils.rentalOnboarding.getApplication.invalidate();
+      await submitApplication.mutateAsync({ applicationType, identityConsent: true, rentalTermsConsent: true });
+      await utils.rentalOnboarding.getApplication.invalidate(applicationQueryInput);
     } catch (error) {
       setPageError(error instanceof Error ? error.message : "We could not submit your application. Please try again.");
     }
@@ -342,9 +347,26 @@ export default function RentalOnboarding() {
   const inputClass = "w-full bg-white border border-gray-200 rounded-2xl px-4 py-3.5 text-[14px] text-black outline-none transition-colors placeholder:text-gray-300 focus:border-black";
   const labelClass = "mb-2 block text-[12px] font-semibold text-black";
 
-  if (applicationQuery.isLoading) {
+  if (rentToOwn && !loading && !user) {
+    return <Redirect to="/login?next=%2Fdashboard%2Frent-to-own-application" />;
+  }
+
+  if (rentToOwn && (isAwaitingReview || isApproved)) {
     return (
-      <DashboardShell title="Rental Setup">
+      <DashboardShell title={programTitle}>
+        <section className="mx-auto my-8 max-w-2xl rounded-2xl border border-gray-200 bg-white p-8">
+          <h2 className="text-3xl font-bold">{isApproved ? "Application reviewed" : "Application received"}</h2>
+          <p className="mt-3 text-gray-700">{isApproved ? "DreamCarz has reviewed your application. Contact the team about vehicle availability and next steps." : "DreamCarz will review your application and identity documents. You can return here to check your status."}</p>
+          <p className="mt-4 text-sm">Reference: DC-RTO{application?.id}</p>
+          <Link href="/dashboard" className="mt-5 inline-block font-semibold underline">Back to My Account</Link>
+        </section>
+      </DashboardShell>
+    );
+  }
+
+  if (loading || applicationQuery.isLoading) {
+    return (
+      <DashboardShell title={programTitle}>
         <div className="min-h-[55vh] flex items-center justify-center">
           <Loader2 size={26} className="animate-spin text-gray-400" />
         </div>
@@ -354,7 +376,7 @@ export default function RentalOnboarding() {
 
   if (isAwaitingReview || isApproved) {
     return (
-      <DashboardShell title="Rental Setup">
+      <DashboardShell title={programTitle}>
         <div className="max-w-3xl mx-auto py-5 lg:py-10">
           <div className="relative overflow-hidden bg-black rounded-[28px] p-7 sm:p-10 text-white">
             <div className="absolute -right-16 -top-16 h-56 w-56 rounded-full bg-[#d7b257]/20 blur-3xl" />
@@ -424,17 +446,17 @@ export default function RentalOnboarding() {
   }
 
   return (
-    <DashboardShell title="Rental Setup">
+    <DashboardShell title={programTitle}>
       <div className="max-w-6xl mx-auto pb-12">
         <section className="pt-1 sm:pt-4 mb-6 lg:mb-8">
           <div className="flex items-start justify-between gap-5">
             <div className="max-w-2xl">
-              <p className="text-[11px] uppercase tracking-[0.18em] font-bold text-[#b88918] mb-3">Rental onboarding</p>
+              <p className="text-[11px] uppercase tracking-[0.18em] font-bold text-[#b88918] mb-3">{rentToOwn ? "Rent-to-own application" : "Rental onboarding"}</p>
               <h2 className="text-3xl sm:text-4xl font-bold tracking-[-0.04em] text-black" style={{ fontFamily: "var(--font-display)" }}>
-                Your fastest path to the keys.
+                {rentToOwn ? "Complete your application" : "Your fastest path to the keys."}
               </h2>
               <p className="text-sm leading-6 text-gray-500 mt-3 max-w-xl">
-                Complete your rental profile once. DreamCarz will use it to verify your eligibility, personalize your experience, and make every future reservation faster.
+                {rentToOwn ? "Add your contact and driving information, then upload your license and complete the live camera check for DreamCarz review." : "Complete your rental profile to help DreamCarz review your application and prepare you for future reservations."}
               </p>
             </div>
             <div className="hidden sm:flex items-center gap-2 shrink-0 bg-white rounded-full border border-gray-100 px-4 py-2.5 shadow-sm">
@@ -576,10 +598,10 @@ export default function RentalOnboarding() {
                       </div>
                     </div>
                     <div className="grid sm:grid-cols-2 gap-4">
-                      <div><label className={labelClass}>Primary rental purpose</label><select className={inputClass} value={form.rentalPurpose} onChange={event => updateForm("rentalPurpose", event.target.value)}><option value="">Select one</option><option>Weekend / lifestyle</option><option>Business travel</option><option>Special occasion</option><option>Daily transportation</option><option>Extended rental</option></select></div>
+                      <div><label className={labelClass}>Primary vehicle use</label><select className={inputClass} value={form.rentalPurpose} onChange={event => updateForm("rentalPurpose", event.target.value)}><option value="">Select one</option><option>Weekend / lifestyle</option><option>Business travel</option><option>Special occasion</option><option>Daily transportation</option>{rentToOwn && <option>Rideshare</option>}<option>Extended rental</option></select></div>
                       <div><label className={labelClass}>Preferred pickup location</label><div className="relative"><MapPin size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" /><select className={`${inputClass} pl-10`} value={form.pickupLocation} onChange={event => updateForm("pickupLocation", event.target.value)}><option>DreamCarz HQ · Lanham, MD</option><option>Delivery request · DMV area</option><option>Discuss with concierge</option></select></div></div>
                       <div><label className={labelClass}>Ideal start date</label><div className="relative"><CalendarDays size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" /><input className={`${inputClass} pl-10`} value={form.requestedStartDate} onChange={event => updateForm("requestedStartDate", event.target.value)} type="date" min={new Date().toISOString().slice(0, 10)} /></div></div>
-                      <div><label className={labelClass}>Ideal return date <span className="font-normal text-gray-400">(optional)</span></label><input className={inputClass} value={form.requestedEndDate} onChange={event => updateForm("requestedEndDate", event.target.value)} type="date" min={form.requestedStartDate || new Date().toISOString().slice(0, 10)} /></div>
+                      {!rentToOwn && <div><label className={labelClass}>Ideal return date <span className="font-normal text-gray-400">(optional)</span></label><input className={inputClass} value={form.requestedEndDate} onChange={event => updateForm("requestedEndDate", event.target.value)} type="date" min={form.requestedStartDate || new Date().toISOString().slice(0, 10)} /></div>}
                     </div>
                     <div className="rounded-2xl bg-black p-5 text-white flex gap-4">
                       <Sparkles size={20} className="text-[#e4c46f] shrink-0 mt-0.5" />
@@ -591,11 +613,11 @@ export default function RentalOnboarding() {
                 {step === 5 && (
                   <div className="space-y-5">
                     <div className="rounded-2xl bg-gray-50 p-5 border border-gray-100">
-                      <div className="flex items-center justify-between gap-4"><div><p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">Rental applicant</p><p className="mt-1 text-lg font-bold text-black">{user?.name || "DreamCarz Member"}</p></div><button onClick={() => setStep(1)} className="text-[12px] font-semibold text-black underline underline-offset-4">Edit</button></div>
+                      <div className="flex items-center justify-between gap-4"><div><p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">{rentToOwn ? "Rent-to-own applicant" : "Rental applicant"}</p><p className="mt-1 text-lg font-bold text-black">{user?.name || "DreamCarz Member"}</p></div><button onClick={() => setStep(1)} className="text-[12px] font-semibold text-black underline underline-offset-4">Edit</button></div>
                       <div className="mt-5 grid sm:grid-cols-2 gap-x-6 gap-y-4 text-[12px]">
                         <div><p className="text-gray-400">Contact</p><p className="mt-1 font-medium text-black">{form.phone}</p></div>
                         <div><p className="text-gray-400">License</p><p className="mt-1 font-medium text-black">{form.licenseState} · Expires {form.licenseExpiresOn}</p></div>
-                        <div><p className="text-gray-400">Rental request</p><p className="mt-1 font-medium text-black">{form.rentalPurpose}</p></div>
+                        <div><p className="text-gray-400">Vehicle use</p><p className="mt-1 font-medium text-black">{form.rentalPurpose}</p></div>
                         <div><p className="text-gray-400">Vehicle interests</p><p className="mt-1 font-medium text-black">{form.preferredVehicleClasses.join(", ")}</p></div>
                         <div><p className="text-gray-400">Pickup</p><p className="mt-1 font-medium text-black">{form.pickupLocation}</p></div>
                         <div><p className="text-gray-400">Preferred dates</p><p className="mt-1 font-medium text-black">{form.requestedStartDate}{form.requestedEndDate ? ` → ${form.requestedEndDate}` : ""}</p></div>
@@ -603,8 +625,8 @@ export default function RentalOnboarding() {
                     </div>
                     <div className="rounded-2xl border border-gray-100 overflow-hidden divide-y divide-gray-100">
                       <div className="p-4 flex items-start gap-3"><CheckCircle2 size={18} className="text-green-600 shrink-0 mt-0.5" /><div><p className="text-[13px] font-semibold text-black">Identity documents ready</p><p className="mt-1 text-[11px] text-gray-400">License front is attached and Amazon Face Liveness is complete for review.</p></div></div>
-                      <label className="p-4 flex gap-3 cursor-pointer hover:bg-gray-50 transition-colors"><input type="checkbox" checked={consents.identity} onChange={event => setConsents(current => ({ ...current, identity: event.target.checked }))} className="mt-0.5 h-4 w-4 accent-black" /><span className="text-[12px] leading-5 text-gray-600">{RENTAL_CONSENT_COPY.identity}</span></label>
-                      <label className="p-4 flex gap-3 cursor-pointer hover:bg-gray-50 transition-colors"><input type="checkbox" checked={consents.rentalTerms} onChange={event => setConsents(current => ({ ...current, rentalTerms: event.target.checked }))} className="mt-0.5 h-4 w-4 accent-black" /><span className="text-[12px] leading-5 text-gray-600">{RENTAL_CONSENT_COPY.rentalTerms} <Link href="/terms" className="font-semibold text-black underline underline-offset-2">Read terms</Link>.</span></label>
+                      <label className="p-4 flex gap-3 cursor-pointer hover:bg-gray-50 transition-colors"><input type="checkbox" checked={consents.identity} onChange={event => setConsents(current => ({ ...current, identity: event.target.checked }))} className="mt-0.5 h-4 w-4 accent-black" /><span className="text-[12px] leading-5 text-gray-600">{rentToOwn ? "I authorize DreamCarz to process my driver’s license and Amazon Face Liveness result for the identity review of my rent-to-own application." : RENTAL_CONSENT_COPY.identity}</span></label>
+                      <label className="p-4 flex gap-3 cursor-pointer hover:bg-gray-50 transition-colors"><input type="checkbox" checked={consents.rentalTerms} onChange={event => setConsents(current => ({ ...current, rentalTerms: event.target.checked }))} className="mt-0.5 h-4 w-4 accent-black" /><span className="text-[12px] leading-5 text-gray-600">{rentToOwn ? "I confirm my application information is accurate and understand that the vehicle terms will be provided for review separately." : RENTAL_CONSENT_COPY.rentalTerms} <Link href="/terms" className="font-semibold text-black underline underline-offset-2">Read terms</Link>.</span></label>
                     </div>
                     <div className="rounded-2xl bg-[#fffbef] border border-[#f6e8b8] p-4 flex gap-3"><Clock3 size={18} className="text-[#a7770c] shrink-0 mt-0.5" /><p className="text-[12px] leading-5 text-[#7a5b12]">After submission, DreamCarz reviews your information and identity documents. You’ll see your application status in My Account and receive a notification if we need anything else.</p></div>
                   </div>
@@ -623,8 +645,8 @@ export default function RentalOnboarding() {
           <aside className="order-1 lg:order-2 lg:sticky lg:top-[94px]">
             <div className="bg-black text-white rounded-[26px] overflow-hidden">
               <div className="p-5 sm:p-6">
-                <p className="text-[10px] uppercase tracking-[0.18em] text-[#e4c46f] font-bold">Your rental profile</p>
-                <h3 className="mt-3 text-xl font-bold leading-6" style={{ fontFamily: "var(--font-display)" }}>One setup. Every rental made easier.</h3>
+                <p className="text-[10px] uppercase tracking-[0.18em] text-[#e4c46f] font-bold">{rentToOwn ? "Your application" : "Your rental profile"}</p>
+                <h3 className="mt-3 text-xl font-bold leading-6" style={{ fontFamily: "var(--font-display)" }}>{rentToOwn ? "From application to review" : "One setup. Every rental made easier."}</h3>
                 <p className="mt-3 text-[12px] leading-5 text-white/55">Save your verified profile once, then move from vehicle selection to confirmed reservation with less friction.</p>
               </div>
               <div className="border-t border-white/10 px-4 py-3">

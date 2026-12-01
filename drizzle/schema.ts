@@ -983,7 +983,8 @@ export const metaLeadTestRuns = mysqlTable("meta_lead_test_runs", {
 
 export const rentalApplications = mysqlTable("rental_applications", {
   id: int("id").autoincrement().primaryKey(),
-  userId: int("userId").notNull().unique(),
+  userId: int("userId").notNull(),
+  applicationType: mysqlEnum("applicationType", ["rental", "rent_to_own"]).default("rental").notNull(),
   status: mysqlEnum("status", [
     "not_started",
     "in_progress",
@@ -1019,6 +1020,7 @@ export const rentalApplications = mysqlTable("rental_applications", {
     "failed",
   ]).default("not_started").notNull(),
   verificationProvider: varchar("verificationProvider", { length: 64 }),
+  identityProviderSessionId: varchar("identityProviderSessionId", { length: 160 }),
   identityConsentAt: timestamp("identityConsentAt"),
   rentalTermsConsentAt: timestamp("rentalTermsConsentAt"),
   submittedAt: timestamp("submittedAt"),
@@ -1026,7 +1028,7 @@ export const rentalApplications = mysqlTable("rental_applications", {
   reviewNote: text("reviewNote"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-});
+}, table => [uniqueIndex("rental_application_user_type_unique").on(table.userId, table.applicationType)]);
 
 export const rentalApplicationDocuments = mysqlTable("rental_application_documents", {
   id: int("id").autoincrement().primaryKey(),
