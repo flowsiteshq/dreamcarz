@@ -24,7 +24,7 @@ export default function Footer() {
               />
             </div>
             <p className="max-w-xs text-sm leading-7 text-[#c4c0b8]" style={{ fontFamily: "var(--font-sans)" }}>
-              DreamCarz helps drivers explore rideshare vehicles and review the terms of rent-to-own.
+              Explore rent-to-own vehicles for rideshare, commuting, and everyday driving.
             </p>
             <div className="flex items-center gap-3">
               {[<Facebook size={16} />, <Twitter size={16} />, <Instagram size={16} />].map((icon, i) => (

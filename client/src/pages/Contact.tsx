@@ -189,7 +189,7 @@ export default function Contact() {
                         rows={5}
                         value={form.message}
                         onChange={e => setForm({ ...form, message: e.target.value })}
-                        placeholder="Tell us about your rideshare market, vehicle questions, or anything else..."
+                        placeholder="Tell us about your driving needs, vehicle questions, or anything else..."
                         className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm text-black placeholder-gray-400 outline-none focus:border-black transition-colors resize-none"
                         style={{ fontFamily: "var(--font-sans)" }}
                       />

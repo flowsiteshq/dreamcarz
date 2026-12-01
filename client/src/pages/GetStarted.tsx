@@ -57,9 +57,9 @@ export default function GetStarted() {
 
           <div className="grid flex-1 items-center gap-12 py-12 lg:grid-cols-[minmax(0,1fr)_430px] lg:gap-20">
             <section className="max-w-2xl">
-              <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.27em] text-[#9b7627]"><Sparkles className="h-4 w-4" /> {rentToOwn ? "Rideshare rent-to-own" : "DreamCarz concierge"}</p>
-              <h1 className="mt-5 font-display text-5xl font-bold leading-[0.93] tracking-[-0.06em] sm:text-6xl lg:text-7xl">{rentToOwn ? "Apply for a rideshare vehicle." : "Find the drive that moves you."}</h1>
-              <p className="mt-7 max-w-xl text-lg leading-8 text-[#55504a]">{rentToOwn ? "Tell us how to reach you. DreamCarz will follow up about available vehicles, rideshare use, and rent-to-own terms." : "Share a few details, then choose to call DreamCarz or continue into a concierge conversation about vehicles."}</p>
+              <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.27em] text-[#9b7627]"><Sparkles className="h-4 w-4" /> {rentToOwn ? "Rent-to-own" : "DreamCarz concierge"}</p>
+              <h1 className="mt-5 font-display text-5xl font-bold leading-[0.93] tracking-[-0.06em] sm:text-6xl lg:text-7xl">{rentToOwn ? "Apply for a rent-to-own vehicle." : "Find the drive that moves you."}</h1>
+              <p className="mt-7 max-w-xl text-lg leading-8 text-[#55504a]">{rentToOwn ? "Tell us how to reach you. DreamCarz will follow up about available vehicles, your driving needs, and rent-to-own terms." : "Share a few details, then choose to call DreamCarz or continue into a concierge conversation about vehicles."}</p>
               {!rentToOwn && <div className="mt-10 grid max-w-xl gap-4 sm:grid-cols-3">
                 {[["01", "Tell us who you are"], ["02", "Choose call or AI"], ["03", "Explore your next step"]].map(([number, label]) => <div key={number} className="border-t border-black/15 pt-3"><p className="text-xs font-bold tracking-[0.16em] text-[#aa822c]">{number}</p><p className="mt-1 text-sm font-semibold leading-5 text-[#24211d]">{label}</p></div>)}
               </div>}
@@ -73,7 +73,7 @@ export default function GetStarted() {
                 <p className="mt-5 text-xs leading-5 text-[#7d776f]">Reference: {completed.reference}. A team member can use this if you call.</p>
               </section> : <>
               <h2 className="mt-3 font-display text-3xl font-bold tracking-[-0.04em]">{rentToOwn ? "Request vehicle options" : "Meet your concierge."}</h2>
-              <p className="mt-3 text-sm leading-6 text-[#625e58]">{rentToOwn ? "Enter your details to ask about a rideshare vehicle." : "Enter your contact details first. Then choose to call DreamCarz or continue into the AI concierge."}</p>
+              <p className="mt-3 text-sm leading-6 text-[#625e58]">{rentToOwn ? "Enter your details to ask about a car for rideshare, commuting, or everyday use." : "Enter your contact details first. Then choose to call DreamCarz or continue into the AI concierge."}</p>
               <form onSubmit={saveLeadAndChooseNextStep} className="mt-7 space-y-4" noValidate>
                 <div><label htmlFor="ad-lead-name" className="text-sm font-semibold">Full name</label><input id="ad-lead-name" value={name} onChange={event => setName(event.target.value)} required maxLength={160} autoComplete="name" placeholder="Your name" className="mt-2 h-12 w-full border border-black/15 bg-white px-4 text-base outline-none transition-colors placeholder:text-[#9a958d] focus:border-[#ad8630]" /></div>
                 <div><label htmlFor="ad-lead-phone" className="text-sm font-semibold">Mobile number</label><input id="ad-lead-phone" value={phone} onChange={event => setPhone(event.target.value)} required minLength={7} maxLength={48} autoComplete="tel" inputMode="tel" type="tel" placeholder="(000) 000-0000" className="mt-2 h-12 w-full border border-black/15 bg-white px-4 text-base outline-none transition-colors placeholder:text-[#9a958d] focus:border-[#ad8630]" /></div>
