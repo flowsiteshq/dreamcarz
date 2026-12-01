@@ -1519,14 +1519,16 @@ export const appRouter = router({
   }),
 
   rentalOnboarding: router({
-    getApplication: protectedProcedure.query(async ({ ctx }) => {
+    getApplication: protectedProcedure
+      .input(z.object({ applicationType: z.enum(["rental", "rent_to_own"]).default("rental") }).optional())
+      .query(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) return { application: null, documents: [] };
 
       const applications = await db
         .select()
         .from(rentalApplications)
-        .where(eq(rentalApplications.userId, ctx.user.id))
+        .where(and(eq(rentalApplications.userId, ctx.user.id), eq(rentalApplications.applicationType, input?.applicationType ?? "rental")))
         .limit(1);
       const application = applications[0] ?? null;
       if (!application) return { application: null, documents: [] };
@@ -1543,12 +1545,14 @@ export const appRouter = router({
         .from(rentalApplicationDocuments)
         .where(eq(rentalApplicationDocuments.applicationId, application.id));
 
-      return { application, documents };
+      const { identityProviderSessionId: _sessionId, ...visibleApplication } = application;
+      return { application: visibleApplication, documents };
     }),
 
     saveDraft: protectedProcedure
       .input(
         z.object({
+          applicationType: z.enum(["rental", "rent_to_own"]).default("rental"),
           currentStep: z.number().int().min(1).max(5),
           phone: z.string().max(32).optional(),
           addressLine1: z.string().max(255).optional(),
@@ -1592,13 +1596,13 @@ export const appRouter = router({
           rentalPurpose: input.rentalPurpose,
           pickupLocation: input.pickupLocation,
           requestedStartDate: input.requestedStartDate,
-          requestedEndDate: input.requestedEndDate,
+          requestedEndDate: input.applicationType === "rent_to_own" ? null : input.requestedEndDate,
         };
 
         const existing = await db
           .select({ id: rentalApplications.id })
           .from(rentalApplications)
-          .where(eq(rentalApplications.userId, ctx.user.id))
+          .where(and(eq(rentalApplications.userId, ctx.user.id), eq(rentalApplications.applicationType, input?.applicationType ?? "rental")))
           .limit(1);
 
         if (existing[0]) {
@@ -1611,14 +1615,16 @@ export const appRouter = router({
 
         const inserted = await db.insert(rentalApplications).values({
           userId: ctx.user.id,
+          applicationType: input.applicationType,
           ...values,
-        });
+        }).onDuplicateKeyUpdate({ set: values });
         return { applicationId: Number(inserted[0].insertId) };
       }),
 
     uploadDocument: protectedProcedure
       .input(
         z.object({
+          applicationType: z.enum(["rental", "rent_to_own"]).default("rental"),
           documentType: z.enum(["license_front", "license_back", "live_selfie"]),
           filename: z.string().min(1).max(120),
           contentType: z.enum(["image/jpeg", "image/png", "image/webp"]),
@@ -1637,18 +1643,19 @@ export const appRouter = router({
         let application = await db
           .select()
           .from(rentalApplications)
-          .where(eq(rentalApplications.userId, ctx.user.id))
+          .where(and(eq(rentalApplications.userId, ctx.user.id), eq(rentalApplications.applicationType, input?.applicationType ?? "rental")))
           .limit(1);
         if (!application[0]) {
           await db.insert(rentalApplications).values({
             userId: ctx.user.id,
+            applicationType: input.applicationType,
             status: "in_progress",
             currentStep: 3,
-          });
+          }).onDuplicateKeyUpdate({ set: { userId: ctx.user.id } });
           application = await db
             .select()
             .from(rentalApplications)
-            .where(eq(rentalApplications.userId, ctx.user.id))
+            .where(and(eq(rentalApplications.userId, ctx.user.id), eq(rentalApplications.applicationType, input?.applicationType ?? "rental")))
             .limit(1);
         }
         const applicationId = application[0].id;
@@ -1656,7 +1663,7 @@ export const appRouter = router({
         let key: string;
         try {
           ({ key } = await storagePut(
-            `rental-applications/${ctx.user.id}/${input.documentType}_${Date.now()}.${extension}`,
+            `rental-applications/${ctx.user.id}/${applicationId}/${input.documentType}_${Date.now()}.${extension}`,
             rawBytes,
             input.contentType,
           ));
@@ -1685,7 +1692,7 @@ export const appRouter = router({
           .set({
             currentStep: 3,
             status: "in_progress",
-            identityVerificationStatus: "documents_uploaded",
+            identityVerificationStatus: application[0].verificationProvider === "aws_face_liveness" && application[0].identityVerificationStatus === "manual_review" ? "manual_review" : "documents_uploaded",
           })
           .where(eq(rentalApplications.id, applicationId));
 
@@ -1693,12 +1700,12 @@ export const appRouter = router({
       }),
 
     startAwsFaceLiveness: protectedProcedure
-      .input(z.object({ identityDocumentConsent: z.literal(true), biometricConsent: z.literal(true) }))
-      .mutation(async ({ ctx }) => {
+      .input(z.object({ applicationType: z.enum(["rental", "rent_to_own"]).default("rental"), identityDocumentConsent: z.literal(true), biometricConsent: z.literal(true) }))
+      .mutation(async ({ ctx, input }) => {
         const db = await getDb();
         if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Identity verification is temporarily unavailable." });
-        const application = (await db.select().from(rentalApplications).where(eq(rentalApplications.userId, ctx.user.id)).limit(1))[0];
-        if (!application) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Complete your rental profile before starting identity verification." });
+        const application = (await db.select().from(rentalApplications).where(and(eq(rentalApplications.userId, ctx.user.id), eq(rentalApplications.applicationType, input?.applicationType ?? "rental"))).limit(1))[0];
+        if (!application) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Complete your application profile before starting identity verification." });
         const provider = getAwsFaceLivenessStatus();
         if (!provider.configured) return { started: false as const, provider };
         const session = await createAwsFaceLivenessSession({ clientRequestToken: nanoid(32) });
@@ -1713,10 +1720,11 @@ export const appRouter = router({
       }),
 
     requestAwsFaceLivenessBrowserCredentials: protectedProcedure
-      .mutation(async ({ ctx }) => {
+      .input(z.object({ applicationType: z.enum(["rental", "rent_to_own"]).default("rental") }).optional())
+      .mutation(async ({ ctx, input }) => {
         const db = await getDb();
         if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Identity verification is temporarily unavailable." });
-        const application = (await db.select().from(rentalApplications).where(eq(rentalApplications.userId, ctx.user.id)).limit(1))[0];
+        const application = (await db.select().from(rentalApplications).where(and(eq(rentalApplications.userId, ctx.user.id), eq(rentalApplications.applicationType, input?.applicationType ?? "rental"))).limit(1))[0];
         if (!application || application.verificationProvider !== "aws_face_liveness" || !application.identityProviderSessionId) {
           throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Start a new Face Liveness session before requesting camera access." });
         }
@@ -1726,10 +1734,11 @@ export const appRouter = router({
       }),
 
     checkAwsFaceLiveness: protectedProcedure
-      .mutation(async ({ ctx }) => {
+      .input(z.object({ applicationType: z.enum(["rental", "rent_to_own"]).default("rental") }).optional())
+      .mutation(async ({ ctx, input }) => {
         const db = await getDb();
         if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Identity verification is temporarily unavailable." });
-        const application = (await db.select().from(rentalApplications).where(eq(rentalApplications.userId, ctx.user.id)).limit(1))[0];
+        const application = (await db.select().from(rentalApplications).where(and(eq(rentalApplications.userId, ctx.user.id), eq(rentalApplications.applicationType, input?.applicationType ?? "rental"))).limit(1))[0];
         if (!application || application.verificationProvider !== "aws_face_liveness" || !application.identityProviderSessionId) {
           throw new TRPCError({ code: "NOT_FOUND", message: "A Face Liveness session is not available for this application." });
         }
@@ -1743,21 +1752,22 @@ export const appRouter = router({
     submitApplication: protectedProcedure
       .input(
         z.object({
+          applicationType: z.enum(["rental", "rent_to_own"]).default("rental"),
           identityConsent: z.literal(true),
           rentalTermsConsent: z.literal(true),
         }),
       )
-      .mutation(async ({ ctx }) => {
+      .mutation(async ({ ctx, input }) => {
         const db = await getDb();
         if (!db) throw new Error("Database is not available");
 
         const applications = await db
           .select()
           .from(rentalApplications)
-          .where(eq(rentalApplications.userId, ctx.user.id))
+          .where(and(eq(rentalApplications.userId, ctx.user.id), eq(rentalApplications.applicationType, input?.applicationType ?? "rental")))
           .limit(1);
         const application = applications[0];
-        if (!application) throw new Error("Complete your rental profile before submitting");
+        if (!application) throw new Error("Complete your application profile before submitting");
 
         const missingFields = [
           !application.phone && "mobile number",
@@ -1766,7 +1776,7 @@ export const appRouter = router({
           !application.licenseState && "license jurisdiction",
           !application.licenseExpiresOn && "license expiration date",
           !application.drivingExperience && "driving experience",
-          !application.rentalPurpose && "rental purpose",
+          !application.rentalPurpose && "vehicle use",
           !application.requestedStartDate && "requested start date",
         ].filter(Boolean);
         if (missingFields.length) {
@@ -1779,7 +1789,7 @@ export const appRouter = router({
           .where(eq(rentalApplicationDocuments.applicationId, application.id));
         const documentTypes = new Set(documents.map(document => document.documentType));
         const hasLivenessReview = application.verificationProvider === "aws_face_liveness" && application.identityVerificationStatus === "manual_review";
-        if (!documentTypes.has("license_front") || (!documentTypes.has("live_selfie") && !hasLivenessReview)) {
+        if (!documentTypes.has("license_front") || (!hasLivenessReview && (input.applicationType === "rent_to_own" || !documentTypes.has("live_selfie")))) {
           throw new Error("Complete the driver's license and Face Liveness steps before submitting");
         }
 
@@ -1789,7 +1799,7 @@ export const appRouter = router({
             status: "under_review",
             currentStep: 5,
             identityVerificationStatus: "pending_review",
-            verificationProvider: "manual_review_pending",
+            verificationProvider: hasLivenessReview ? "aws_face_liveness" : "manual_review_pending",
             identityConsentAt: new Date(),
             rentalTermsConsentAt: new Date(),
             submittedAt: new Date(),
@@ -1839,7 +1849,7 @@ export const appRouter = router({
         const applications = await db
           .select({ status: rentalApplications.status })
           .from(rentalApplications)
-          .where(eq(rentalApplications.userId, ctx.user.id))
+          .where(and(eq(rentalApplications.userId, ctx.user.id), eq(rentalApplications.applicationType, "rental")))
           .limit(1);
         const application = applications[0];
         if (!application || application.status !== "approved") {
@@ -4379,6 +4389,7 @@ export const appRouter = router({
           id: rentalApplications.id,
           status: rentalApplications.status,
           currentStep: rentalApplications.currentStep,
+          applicationType: rentalApplications.applicationType,
           phone: rentalApplications.phone,
           requestedStartDate: rentalApplications.requestedStartDate,
           requestedEndDate: rentalApplications.requestedEndDate,

@@ -111,6 +111,7 @@ function Router() {
       <Route path="/investor" component={InvestorPortal} />
       <Route path="/dashboard/drive-network" component={DriveNetwork} />
       <Route path="/dashboard/rental-setup" component={RentalOnboarding} />
+      <Route path="/dashboard/rent-to-own-application"><RentalOnboarding rentToOwn /></Route>
       <Route path="/dashboard/transactions" component={TransactionOnboarding} />
       <Route path="/dashboard/notifications" component={NotificationsCenter} />
       <Route path="/dashboard/dreamcarz-id" component={DreamCarzId} />

@@ -53,6 +53,7 @@ const sidebarLinks = [
   { href: "/dashboard/vehicles", label: "My Vehicles", icon: Car },
   { href: "/dashboard/reservations", label: "Reservations", icon: CalendarDays },
   { href: "/dashboard/rental-setup", label: "Rental Setup", icon: ClipboardCheck },
+  { href: "/dashboard/rent-to-own-application", label: "Rent-to-Own Application", icon: ClipboardCheck },
   { href: "/dashboard/membership", label: "Membership", icon: Star },
   { href: "/dashboard/payments", label: "Payments", icon: CreditCard },
   { href: "/dashboard/dreamcarz-id", label: "DreamCarz ID", icon: BadgeCheck },
