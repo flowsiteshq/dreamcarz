@@ -273,7 +273,7 @@ describe("public DreamCarz concierge", () => {
     expect(conciergePageSource).toContain("setPurchaseJourneyState(transition.journeyState)");
   });
 
-  it("explains an approved membership configuration without presenting its reference rate as a final quote", async () => {
+  it("routes membership questions to existing account support without promoting plans", async () => {
     vi.mocked(getActiveMasterProgramConfiguration).mockResolvedValue({
       code: "DREAMCARZ_MASTER_2026_09_11",
       version: "1.3",
@@ -287,10 +287,10 @@ describe("public DreamCarz concierge", () => {
 
     const result = await appRouter.createCaller(guestContext as never).concierge.publicGuide({ question: "What does Freedom membership cost?" });
 
-    expect(result).toMatchObject({ source: "master_program_membership_configuration", intent: "membership", recommendedVehicleIds: [] });
-    expect(result.answer).toContain("$249.00 enrollment");
-    expect(result.answer).toContain("$49.00 monthly");
-    expect(result.answer).toContain("not a final vehicle quote");
+    expect(result).toMatchObject({ source: "membership_configuration_unavailable", intent: "membership", recommendedVehicleIds: [] });
+    expect(result.answer).toContain("Existing members");
+    expect(result.answer).not.toContain("$49.00");
+    expect(result.answer).toContain("rideshare rent-to-own");
     expect(invokeLLM).not.toHaveBeenCalled();
   });
 

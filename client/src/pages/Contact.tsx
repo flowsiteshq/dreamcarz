@@ -35,7 +35,7 @@ export default function Contact() {
             Contact DreamCarz
           </h1>
           <p className="text-gray-500 max-w-xl reveal delay-200" style={{ fontFamily: "var(--font-sans)" }}>
-            Have questions about membership, vehicles, or the DCP program? Our team is here to help.
+            Have questions about rent-to-own, vehicle availability, or your account? Our team is here to help.
           </p>
         </div>
       </section>
@@ -189,7 +189,7 @@ export default function Contact() {
                         rows={5}
                         value={form.message}
                         onChange={e => setForm({ ...form, message: e.target.value })}
-                        placeholder="Tell us about your membership interest, vehicle questions, or anything else..."
+                        placeholder="Tell us about your rideshare market, vehicle questions, or anything else..."
                         className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm text-black placeholder-gray-400 outline-none focus:border-black transition-colors resize-none"
                         style={{ fontFamily: "var(--font-sans)" }}
                       />
