@@ -31,7 +31,7 @@ const FEATURED_VEHICLE_IDS = [
 const dashboardActions = [
   { icon: Car, label: "Rent a vehicle", detail: "Start a guided rental path.", href: "/concierge?intent=rental" },
   { icon: ClipboardCheck, label: "Buy a vehicle", detail: "Explore a purchase path.", href: "/concierge?intent=purchase" },
-  { icon: Star, label: "Rent to own", detail: "Explore a rideshare vehicle.", href: "/rent-to-own" },
+  { icon: Star, label: "Rent to own", detail: "Explore rent-to-own vehicles.", href: "/rent-to-own" },
   { icon: Compass, label: "Plan my journey", detail: "Continue your saved path.", href: "/dashboard/dream-journey" },
 ] as const;
 
@@ -135,8 +135,8 @@ export default function Dashboard() {
                 <Link href="/dashboard/rewards" className="mt-5 inline-flex items-center gap-2 text-xs font-bold underline decoration-[#b28d3b] decoration-2 underline-offset-4">Review activity <ArrowRight size={14} /></Link>
               </article>
               <article className="overflow-hidden bg-[#151515] p-5 text-white sm:p-6">
-                <div className="flex items-start justify-between gap-4"><div><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#d7b45c]">{membership ? "My membership" : "Rideshare rent-to-own"}</p><h3 className="mt-2 font-display text-2xl font-bold tracking-[-0.04em]">{membership?.plan.name ?? "Explore membership"}</h3></div><span className="grid h-10 w-10 place-items-center rounded-full border border-white/20 text-[#dfbe69]"><Star size={18} /></span></div>
-                <p className="mt-5 text-xs leading-5 text-white/65">{membership ? "Your active plan and recorded benefits are available for review." : "Explore a rideshare vehicle with a path to ownership."}</p>
+                <div className="flex items-start justify-between gap-4"><div><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#d7b45c]">{membership ? "My membership" : "Rent-to-own"}</p><h3 className="mt-2 font-display text-2xl font-bold tracking-[-0.04em]">{membership?.plan.name ?? "Explore membership"}</h3></div><span className="grid h-10 w-10 place-items-center rounded-full border border-white/20 text-[#dfbe69]"><Star size={18} /></span></div>
+                <p className="mt-5 text-xs leading-5 text-white/65">{membership ? "Your active plan and recorded benefits are available for review." : "Explore a vehicle with a path to ownership."}</p>
                 {membership?.benefits?.length ? <p className="mt-4 border-t border-white/15 pt-3 text-[11px] font-semibold text-[#dfbe69]">{membership.benefits.slice(0, 2).map(benefit => benefit.label).join(" · ")}</p> : null}
                 <Link href={membership ? "/dashboard/membership" : "/rent-to-own"} className="mt-5 inline-flex items-center gap-2 text-xs font-bold text-white underline decoration-[#d7b45c] decoration-2 underline-offset-4">{membership ? "Manage membership" : "Review options"}<ArrowRight size={14} /></Link>
               </article>

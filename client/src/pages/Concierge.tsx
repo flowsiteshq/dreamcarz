@@ -149,7 +149,7 @@ export default function Concierge() {
     setHistory([{
       id: `advertising-lead-${leadHandoff.reference}`,
       role: "concierge",
-      text: `Hi ${leadHandoff.firstName}. Thanks for connecting with DreamCarz. What would you like to explore today: rideshare rent-to-own or available vehicles?`,
+      text: `Hi ${leadHandoff.firstName}. Thanks for connecting with DreamCarz. What would you like to explore today: rent-to-own or available vehicles?`,
     }]);
   }, []);
   const inventory = vehicles.data?.length ? vehicles.data : CONFIRMED_CONCIERGE_VEHICLES;

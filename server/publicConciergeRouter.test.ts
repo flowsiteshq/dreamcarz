@@ -290,7 +290,7 @@ describe("public DreamCarz concierge", () => {
     expect(result).toMatchObject({ source: "membership_configuration_unavailable", intent: "membership", recommendedVehicleIds: [] });
     expect(result.answer).toContain("Existing members");
     expect(result.answer).not.toContain("$49.00");
-    expect(result.answer).toContain("rideshare rent-to-own");
+    expect(result.answer).toContain("rideshare, commuting, and everyday driving");
     expect(invokeLLM).not.toHaveBeenCalled();
   });
 

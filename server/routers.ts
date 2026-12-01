@@ -516,7 +516,7 @@ export const appRouter = router({
         const vehicleIds = inventory.map(vehicle => vehicle.vehicleId);
         if (/\brent[ -]+to[ -]+own\b|\bride[ -]?share\b/i.test(input.question)) {
           return {
-            answer: "DreamCarz offers a rideshare rent-to-own path. Ask about availability, insurance, payment terms, and the conditions for title transfer before signing.",
+            answer: "DreamCarz offers rent-to-own vehicles for rideshare, commuting, and everyday driving. Ask about availability, insurance, payment terms, and the conditions for title transfer before signing.",
             intent: "explore" as const,
             vehicleClass: null,
             nextPrompt: "Review the Rent to Own page to learn how to apply.",
@@ -529,10 +529,10 @@ export const appRouter = router({
         const asksAboutMembership = /\bmembership\b|\bdcp(?:r|m|o|w|p|f|e)\b|\b(freedom|plus|pro|elite|silver|gold|black)\s+(?:plan|tier|membership)\b/i.test(input.question);
         if (asksAboutMembership) {
           return {
-            answer: "DreamCarz is focused on rideshare rent-to-own. Existing members can contact DreamCarz for help with their account.",
+            answer: "DreamCarz offers rent-to-own for rideshare, commuting, and everyday driving. Existing members can contact DreamCarz for help with their account.",
             intent: "membership" as const,
             vehicleClass: null,
-            nextPrompt: "Would you like to see how rideshare rent-to-own works?",
+            nextPrompt: "Would you like to see how rent-to-own works?",
             recommendedVehicleIds: [],
             source: "membership_configuration_unavailable" as const,
             marketEstimate: null,
@@ -546,7 +546,7 @@ export const appRouter = router({
             answer: "Credit requirements can depend on the vehicle and program. I don't want to give you incorrect information. Our team can confirm whether a credit check applies to your chosen option.",
             intent: input.context?.customerIntent === "purchase" ? "purchase" as const : "explore" as const,
             vehicleClass: input.context?.vehicleType ?? null,
-            nextPrompt: "Are you interested in rideshare rent-to-own, renting, or buying?",
+            nextPrompt: "Are you interested in rent-to-own, renting, or buying?",
             recommendedVehicleIds: vehicleIds,
             source: "credit_policy_referral" as const,
             marketEstimate: null,
@@ -3360,7 +3360,7 @@ export const appRouter = router({
           normalizedEmail: input.contactEmail.toLowerCase(),
           contactPhone: input.contactPhone,
           contactConsentStatus: "website_granted",
-          interest: input.vehicleId ? `Rideshare rent-to-own | ${input.vehicleId}` : "Rideshare rent-to-own",
+          interest: input.vehicleId ? `Rent-to-own | ${input.vehicleId}` : "Rent-to-own",
         }).$returningId();
         return { success: true, reference: `RTO-${lead.id}` } as const;
       }),

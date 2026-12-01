@@ -4,7 +4,7 @@ import { CarFront, ClipboardCheck, KeyRound } from "lucide-react";
 import { Link } from "wouter";
 
 const steps = [
-  { icon: CarFront, title: "Tell us what you need", copy: "Start with your contact details. A DreamCarz team member can discuss your market, rideshare plans, and available vehicles." },
+  { icon: CarFront, title: "Tell us what you need", copy: "Start with your contact details. A DreamCarz team member can discuss where you drive, how you plan to use the car, and which vehicles are available." },
   { icon: ClipboardCheck, title: "Review the offer", copy: "If a vehicle is available, review the amount due at signing, payment schedule, total cost, insurance, mileage and maintenance responsibilities, and the conditions for ownership." },
   { icon: KeyRound, title: "Work toward ownership", copy: "Follow the payment schedule and other terms in your agreement. The agreement explains when you qualify for title transfer and whether any final payment or fees apply." },
 ];
@@ -18,8 +18,8 @@ export default function RentToOwn() {
           <img src="/chevrolet-traverse-dusk-garage.jpg" alt="" className="absolute inset-0 -z-20 h-full w-full object-cover object-[72%_center]" />
           <div className="absolute inset-0 -z-10 bg-gradient-to-r from-black via-black/85 to-black/30" />
           <div className="mx-auto max-w-7xl">
-            <h1 className="max-w-2xl font-display text-5xl font-bold leading-[.95] tracking-[-.06em] sm:text-7xl">Rent to own a car for rideshare.</h1>
-            <p className="mt-6 max-w-lg text-lg leading-relaxed text-white/85">Drive an eligible vehicle under an agreement that sets out what you’ll pay and how you can earn ownership.</p>
+            <h1 className="max-w-2xl font-display text-5xl font-bold leading-[.95] tracking-[-.06em] sm:text-7xl">Rent to own a car for everyday life.</h1>
+            <p className="mt-6 max-w-lg text-lg leading-relaxed text-white/85">Whether you drive for rideshare, commute to work, or need a car for family trips and errands, rent-to-own gives you a path to ownership with payment terms you can review before signing.</p>
             <Link href="/get-started?program=rent-to-own" className="mt-8 inline-flex rounded-lg bg-[#d7ad52] px-6 py-3 font-bold text-[#171512] hover:bg-[#e6c36d]">Apply for a vehicle</Link>
           </div>
         </section>
