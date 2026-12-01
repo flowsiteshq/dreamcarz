@@ -71,7 +71,7 @@ const blankForm: FormState = {
   recentClaims: "None",
   preferredVehicleClasses: [],
   rentalPurpose: "",
-  pickupLocation: "DreamCarz HQ · Lanham, MD",
+  pickupLocation: "DreamCarz Maryland · 4500 Forbes Blvd, Lanham, MD 20706",
   requestedStartDate: "",
   requestedEndDate: "",
 };
@@ -164,7 +164,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
         ? JSON.parse(application.preferredVehicleClasses)
         : [],
       rentalPurpose: application.rentalPurpose || "",
-      pickupLocation: application.pickupLocation || "DreamCarz HQ · Lanham, MD",
+      pickupLocation: application.pickupLocation || "DreamCarz Maryland · 4500 Forbes Blvd, Lanham, MD 20706",
       requestedStartDate: application.requestedStartDate || "",
       requestedEndDate: application.requestedEndDate || "",
     });
@@ -599,7 +599,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
                     </div>
                     <div className="grid sm:grid-cols-2 gap-4">
                       <div><label className={labelClass}>Primary vehicle use</label><select className={inputClass} value={form.rentalPurpose} onChange={event => updateForm("rentalPurpose", event.target.value)}><option value="">Select one</option><option>Weekend / lifestyle</option><option>Business travel</option><option>Special occasion</option><option>Daily transportation</option>{rentToOwn && <option>Rideshare</option>}<option>Extended rental</option></select></div>
-                      <div><label className={labelClass}>Preferred pickup location</label><div className="relative"><MapPin size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" /><select className={`${inputClass} pl-10`} value={form.pickupLocation} onChange={event => updateForm("pickupLocation", event.target.value)}><option>DreamCarz HQ · Lanham, MD</option><option>Delivery request · DMV area</option><option>Discuss with concierge</option></select></div></div>
+                      <div><label className={labelClass}>Preferred pickup location</label><div className="relative"><MapPin size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" /><select className={`${inputClass} pl-10`} value={form.pickupLocation} onChange={event => updateForm("pickupLocation", event.target.value)}><option>DreamCarz Maryland · 4500 Forbes Blvd, Lanham, MD 20706</option><option>DreamCarz Houston · Houston, TX</option><option>Delivery request · DMV area</option><option>Discuss with concierge</option></select></div></div>
                       <div><label className={labelClass}>Ideal start date</label><div className="relative"><CalendarDays size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" /><input className={`${inputClass} pl-10`} value={form.requestedStartDate} onChange={event => updateForm("requestedStartDate", event.target.value)} type="date" min={new Date().toISOString().slice(0, 10)} /></div></div>
                       {!rentToOwn && <div><label className={labelClass}>Ideal return date <span className="font-normal text-gray-400">(optional)</span></label><input className={inputClass} value={form.requestedEndDate} onChange={event => updateForm("requestedEndDate", event.target.value)} type="date" min={form.requestedStartDate || new Date().toISOString().slice(0, 10)} /></div>}
                     </div>

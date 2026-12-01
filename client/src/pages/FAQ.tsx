@@ -27,7 +27,7 @@ const categories = [
       },
       {
         q: "How do I cancel my membership?",
-        a: "Contact DreamCarz at (301) 772-2500 or visit 10001 Derekwood Ln, Suite 204, Lanham, MD 20706 to request a membership review or cancellation. The applicable terms and any account effect are confirmed during that review.",
+        a: "Contact DreamCarz at (301) 772-2500 or visit 4500 Forbes Blvd, Lanham, MD 20706 to request an account review or cancellation. The applicable terms and any account effect are confirmed during that review.",
       },
     ],
   },
@@ -119,7 +119,7 @@ const categories = [
       },
       {
         q: "What are your office hours?",
-        a: "DreamCarz office hours:\n\n• Monday – Friday: 9:00 AM – 6:00 PM\n• Saturday: 9:00 AM – 3:00 PM\n• Sunday: Closed\n\nAddress: 10001 Derekwood Ln, Suite 204, Lanham, MD 20706\nPhone: (301) 772-2500",
+        a: "DreamCarz office hours:\n\n• Monday – Friday: 9:00 AM – 6:00 PM\n• Saturday: 9:00 AM – 3:00 PM\n• Sunday: Closed\n\nAddress: 4500 Forbes Blvd, Lanham, MD 20706\nPhone: (301) 772-2500",
       },
     ],
   },

@@ -70,7 +70,7 @@ export default function Footer() {
               <li className="flex items-start gap-2.5">
                 <MapPin size={14} className="text-gray-500 flex-shrink-0 mt-0.5" />
                   <span className="text-sm leading-relaxed text-[#aaa59b]" style={{ fontFamily: "var(--font-sans)" }}>
-                  10001 Derekwood Ln, Suite 204<br />Lanham, MD 20706
+                  4500 Forbes Blvd<br />Lanham, MD 20706
                 </span>
               </li>
               <li className="flex items-center gap-2.5">
