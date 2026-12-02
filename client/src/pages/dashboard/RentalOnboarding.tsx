@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Redirect } from "wouter";
+import { confirmedInventory } from "@/lib/confirmedFleet";
 import {
   RENTAL_CONSENT_COPY,
   RENTAL_ONBOARDING_REQUIREMENTS,
@@ -113,6 +114,9 @@ function fieldError(condition: boolean, message: string) {
 export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: boolean }) {
   const { user, loading } = useAuth();
   const applicationType = rentToOwn ? "rent_to_own" as const : "rental" as const;
+  const selectedVehicleId = rentToOwn ? new URLSearchParams(window.location.search).get("vehicle") : null;
+  const selectedVehicle = confirmedInventory.find(vehicle => vehicle.id === selectedVehicleId);
+  const rentToOwnPath = selectedVehicle ? `/dashboard/rent-to-own-application?vehicle=${encodeURIComponent(selectedVehicle.id)}` : "/dashboard/rent-to-own-application";
   const programTitle = rentToOwn ? "Rent-to-Own Application" : "Rental Setup";
   const applicationQueryInput = { applicationType };
   const utils = trpc.useUtils();
@@ -348,7 +352,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
   const labelClass = "mb-2 block text-[12px] font-semibold text-black";
 
   if (rentToOwn && !loading && !user) {
-    return <Redirect to="/login?next=%2Fdashboard%2Frent-to-own-application" />;
+    return <Redirect to={`/login?next=${encodeURIComponent(rentToOwnPath)}`} />;
   }
 
   if (rentToOwn && (isAwaitingReview || isApproved)) {
@@ -458,6 +462,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
               <p className="text-sm leading-6 text-gray-500 mt-3 max-w-xl">
                 {rentToOwn ? "Add your contact and driving information, then upload your license and complete the live camera check for DreamCarz review." : "Complete your rental profile to help DreamCarz review your application and prepare you for future reservations."}
               </p>
+              {selectedVehicle && <p className="mt-3 text-sm font-semibold text-black">Selected vehicle: {selectedVehicle.year} {selectedVehicle.make} {selectedVehicle.model} · {selectedVehicle.color}</p>}
             </div>
             <div className="hidden sm:flex items-center gap-2 shrink-0 bg-white rounded-full border border-gray-100 px-4 py-2.5 shadow-sm">
               <LockKeyhole size={14} className="text-gray-500" />

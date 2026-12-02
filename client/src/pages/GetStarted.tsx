@@ -2,7 +2,7 @@ import { saveAdvertisingLeadHandoff } from "@/lib/advertisingLeadHandoff";
 import { trpc } from "@/lib/trpc";
 import { ArrowRight, CheckCircle2, LockKeyhole, PhoneCall, Sparkles } from "lucide-react";
 import { FormEvent, useState } from "react";
-import { Link, useLocation } from "wouter";
+import { Link, Redirect, useLocation } from "wouter";
 
 const HERO_IMAGE = "https://files.manuscdn.com/user_upload_by_module/session_file/310419663031545745/GcmlolOGiXZGYYDf.png";
 const DREAMCARZ_CALL_LINK = "tel:+13017722500";
@@ -43,6 +43,13 @@ export default function GetStarted() {
   };
 
   const continueToConcierge = () => navigate("/concierge");
+
+  if (rentToOwn) {
+    const destination = selectedVehicle
+      ? `/dashboard/rent-to-own-application?vehicle=${encodeURIComponent(selectedVehicle)}`
+      : "/dashboard/rent-to-own-application";
+    return <Redirect to={destination} />;
+  }
 
   return (
     <main className="min-h-screen bg-[#f9f5ed] text-[#171614]">
