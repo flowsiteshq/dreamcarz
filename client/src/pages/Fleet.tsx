@@ -5,7 +5,7 @@ import Navigation from "@/components/Navigation";
 import { RentalCreditCallout } from "@/components/RentalCreditCallout";
 import { VehicleExperienceDialog, type InventoryVehicle } from "@/components/VehicleExperienceDialog";
 import { useState } from "react";
-import { COMING_SOON_VEHICLE_CATEGORIES, comingSoonVehicleCatalog } from "@shared/comingSoonVehicles";
+import { COMING_SOON_CATEGORY_VISUALS, COMING_SOON_VEHICLE_CATEGORIES, comingSoonVehicleCatalog } from "@shared/comingSoonVehicles";
 
 import { confirmedInventory } from "@/lib/confirmedFleet";
 
@@ -22,7 +22,7 @@ function VehicleCard({ vehicle, onSelect }: { vehicle: FleetVehicle; onSelect: (
   const comingSoon = vehicle.availability === "coming-soon";
   return <article className="vehicle-card group p-5 sm:p-6">
     <Link href={`/vehicle?id=${vehicle.id}${window.location.search ? `&${new URLSearchParams(window.location.search).toString()}` : ""}`} className="block w-full text-left focus:outline-none">
-      <div className="flex h-40 items-center justify-center overflow-hidden rounded-xl bg-[#f5f1e9]"><img src={vehicle.image} alt={`${vehicle.year} ${vehicle.make} ${vehicle.model} in ${vehicle.color}`} className="h-full w-full object-contain transition-transform duration-200 group-hover:scale-105" /></div>
+      <div className="flex h-40 items-center justify-center overflow-hidden rounded-xl bg-[#f5f1e9]"><img src={vehicle.image} alt={`${vehicle.year} ${vehicle.make} ${vehicle.model} in ${vehicle.color}`} onError={event => { if (comingSoon) event.currentTarget.src = COMING_SOON_CATEGORY_VISUALS[vehicle.type]; }} className="h-full w-full object-contain transition-transform duration-200 group-hover:scale-105" /></div>
       <p className={`mt-6 text-[11px] font-bold uppercase tracking-[0.15em] ${comingSoon ? "text-[#a8832d]" : "text-gray-500"}`}>{comingSoon ? "Coming Soon" : "Confirmed inventory"} · {vehicle.type}</p>
       <h2 className="mt-2 font-display text-2xl font-bold tracking-[-0.04em] underline-offset-4 group-hover:underline">{vehicle.year} {vehicle.make}<br />{vehicle.model}</h2>
       <p className="mt-3 text-sm text-gray-500">{comingSoon ? "Illustrative category visual · exterior to be confirmed" : `Exterior: ${vehicle.color}`}</p>
