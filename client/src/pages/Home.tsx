@@ -1,5 +1,6 @@
 import Footer from "@/components/Footer";
 import Navigation from "@/components/Navigation";
+import { RentalCreditCallout } from "@/components/RentalCreditCallout";
 import { confirmedInventory } from "@/lib/confirmedFleet";
 import { CalendarDays, CarFront, ClipboardCheck, KeyRound, MapPin } from "lucide-react";
 import { type FormEvent, useState } from "react";
@@ -107,14 +108,25 @@ export default function Home() {
           </div>
         </section>
 
-        <section aria-label="Rent-to-own terms" className="bg-[#d7ad52] text-[#171512]">
-          <div className="mx-auto flex max-w-7xl flex-col gap-2 px-5 py-6 sm:px-8 md:flex-row md:items-center md:justify-between lg:px-12">
-            <h2 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl">25% of the vehicle’s value down</h2>
-            <p className="text-lg font-bold">No credit check</p>
+        <section aria-label="Rent-to-own benefits" className="bg-[#d7ad52] text-[#171512]">
+          <div className="mx-auto max-w-7xl px-5 py-7 sm:px-8 sm:py-9 lg:px-12">
+            <div className="grid gap-5 md:grid-cols-[1fr_auto] md:items-center">
+              <div>
+                <p className="text-xs font-extrabold uppercase tracking-[0.18em]">DreamCarz rental credit</p>
+                <h2 className="mt-1 font-display text-3xl font-extrabold tracking-[-0.04em] sm:text-5xl">Rent now. Build your down payment.</h2>
+                <p className="mt-3 max-w-3xl text-base font-semibold leading-6 sm:text-lg">Eligible rental payments build credit toward the down payment on any eligible DreamCarz vehicle—not only the car you rent.</p>
+                <p className="mt-2 text-xs font-medium text-[#4f3b15]">Credit amount and eligibility are confirmed in your program agreement.</p>
+              </div>
+              <div className="flex gap-3 md:flex-col md:items-end">
+                <span className="rounded-full bg-[#171512] px-4 py-2 text-sm font-bold text-white">25% down</span>
+                <span className="rounded-full border border-[#171512]/50 px-4 py-2 text-sm font-bold">No credit check</span>
+              </div>
+            </div>
           </div>
         </section>
 
         <section className="mx-auto max-w-7xl px-5 py-11 sm:px-8 sm:py-14 lg:px-12">
+          <RentalCreditCallout className="mb-10" />
           <h2 className="sr-only">From vehicle search to ownership</h2>
           <div className="grid gap-6 md:grid-cols-3">
             {[
