@@ -248,6 +248,8 @@ interface DashboardShellProps {
 export default function DashboardShell({ children, title }: DashboardShellProps) {
   const { user, isAuthenticated, loading, logout } = useAuth();
   const dreamcarzId = trpc.dreamcarzId.overview.useQuery(undefined, { enabled: isAuthenticated, refetchOnWindowFocus: false });
+  const notifications = trpc.communications.listMine.useQuery(undefined, { enabled: isAuthenticated, refetchOnWindowFocus: true, refetchInterval: 60000 });
+  const unreadCount = notifications.data?.notifications.filter(notice => !notice.readAt).length ?? 0;
   const [location, navigate] = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [aiInput, setAiInput] = useState("");
@@ -416,10 +418,10 @@ export default function DashboardShell({ children, title }: DashboardShellProps)
                 <ArrowUp size={13} />
               </button>
             </form>
-            <button className="relative p-2 text-gray-400 hover:text-black transition-colors">
-              <Bell size={18} />
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full" />
-            </button>
+            <Link href="/dashboard/notifications" aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : "Notifications"} className="relative p-2 text-gray-400 hover:text-black transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+              <Bell size={18} aria-hidden="true" />
+              {unreadCount > 0 && <span aria-hidden="true" className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full" />}
+            </Link>
           </header>
         </div>
         <main className="flex-1 p-5 lg:p-8">

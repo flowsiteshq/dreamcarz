@@ -27,6 +27,8 @@ export default function NotificationsCenter() {
 
   if (inbox.isLoading) return <DashboardShell title="Notifications"><div className="flex min-h-[420px] items-center justify-center gap-3 text-sm text-gray-600"><Loader2 className="h-5 w-5 animate-spin" /> Loading your private updates…</div></DashboardShell>;
 
+  if (inbox.isError && !inbox.data) return <DashboardShell title="Notifications"><div role="alert" className="mx-auto max-w-xl rounded-lg border border-gray-200 bg-white p-8 text-center"><Bell className="mx-auto h-6 w-6 text-[#a8832d]" /><h2 className="mt-3 text-xl font-bold">Unable to load notifications</h2><p className="mt-2 text-sm text-gray-600">Please try again in a moment.</p><button type="button" onClick={() => void inbox.refetch()} disabled={inbox.isFetching} className="mt-5 rounded bg-black px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">{inbox.isFetching ? "Loading…" : "Try again"}</button></div></DashboardShell>;
+
   return <DashboardShell title="Notifications"><div className="mx-auto max-w-6xl space-y-8">
     <section className="border-b border-gray-200 pb-7"><p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#a8832d]">Private communication center</p><h1 className="mt-3 font-display text-4xl font-bold tracking-[-0.05em] text-black sm:text-5xl">Updates that follow your journey.</h1><p className="mt-4 max-w-2xl text-sm leading-6 text-gray-600">Review private in-app transaction, membership, vehicle, wallet, incident, and support updates. External delivery options remain off unless a DreamCarz-approved provider is intentionally configured.</p></section>
     <section className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
