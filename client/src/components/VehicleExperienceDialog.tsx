@@ -1,3 +1,5 @@
+import { ComingSoonPhoto } from "@/components/ComingSoonPhoto";
+import { COMING_SOON_CATEGORY_VISUALS } from "@shared/comingSoonVehicles";
 import { trpc } from "@/lib/trpc";
 import {
   Dialog,
@@ -63,6 +65,7 @@ export function VehicleExperienceDialog({ vehicle, membershipPlan, open, onOpenC
   const isPurchase = view === "purchase";
   const isReserve = view === "reserve";
   const isComingSoon = vehicle.availability === "coming-soon";
+  const comingSoonPhoto = Object.values(COMING_SOON_CATEGORY_VISUALS).includes(vehicle.image) ? "" : vehicle.image;
   const isTeslaModel3Waitlist = vehicle.id === "coming-soon-2024-tesla-model-3";
   const reserveLabel = isComingSoon ? `Join ${fullName} waiting list` : "Reserve your vehicle";
 
@@ -131,13 +134,13 @@ export function VehicleExperienceDialog({ vehicle, membershipPlan, open, onOpenC
         {view === "overview" && (
           <div className="grid min-h-[720px] lg:grid-cols-[1.1fr_0.9fr]">
             <div className="flex min-h-[420px] items-center justify-center bg-white px-8 py-16 lg:px-14">
-              <img src={vehicle.image} alt={fullName} className="h-[360px] w-full object-contain sm:h-[460px]" />
+              {isComingSoon ? <ComingSoonPhoto src={comingSoonPhoto} name={fullName} className="h-[360px] w-full object-contain sm:h-[460px]" /> : <img src={vehicle.image} alt={fullName} className="h-[360px] w-full object-contain sm:h-[460px]" />}
             </div>
             <div className="flex flex-col justify-between bg-[#f4f1e9] px-8 py-14 sm:px-12">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#a8832d]">{isComingSoon ? "Coming Soon · waiting list" : "DreamCarz confirmed inventory"}</p>
                 <DialogTitle className="mt-5 font-display text-5xl font-bold tracking-[-0.055em] text-black sm:text-6xl">{vehicle.year} {vehicle.make}<br />{vehicle.model}</DialogTitle>
-                <DialogDescription className="mt-5 max-w-md text-base leading-relaxed text-gray-600">{vehicle.type} · Exterior: {vehicle.color}. {isComingSoon ? "This planned vehicle is not current DreamCarz inventory. Its image is illustrative; join the waiting list and our team will guide you when an appropriate path is available." : "Review the vehicle in full, then choose whether you want to request a rental or ask about purchase options."}</DialogDescription>
+                <DialogDescription className="mt-5 max-w-md text-base leading-relaxed text-gray-600">{vehicle.type} · Exterior: {vehicle.color}. {isComingSoon ? "This planned vehicle is not current DreamCarz inventory. Join the waiting list and our team will guide you when an appropriate path is available." : "Review the vehicle in full, then choose whether you want to request a rental or ask about purchase options."}</DialogDescription>
                 <div className="mt-10 grid gap-3 text-sm text-gray-600">
                   <p className="border-l-2 border-[#a8832d] pl-4">{isComingSoon ? "Waiting-list interest is reviewed before DreamCarz confirms timing, availability, or any next steps." : "Availability and final terms are confirmed after your request is reviewed."}</p>
                   <p className="border-l-2 border-[#a8832d] pl-4">No price, financing, or availability promise is displayed before DreamCarz confirmation.</p>
@@ -154,7 +157,7 @@ export function VehicleExperienceDialog({ vehicle, membershipPlan, open, onOpenC
           <div className="grid min-h-[720px] lg:grid-cols-[0.78fr_1.22fr]">
             <aside className="hidden bg-black px-10 py-14 text-white lg:block">
               <button type="button" onClick={() => setView("overview")} className="inline-flex items-center gap-2 text-sm text-white/70 hover:text-white"><ArrowLeft size={15} /> Back to vehicle</button>
-              <img src={vehicle.image} alt={fullName} className="mt-16 h-60 w-full object-contain" />
+              {isComingSoon ? <ComingSoonPhoto src={comingSoonPhoto} name={fullName} className="mt-16 h-60 w-full object-contain" /> : <img src={vehicle.image} alt={fullName} className="mt-16 h-60 w-full object-contain" />}
               <p className="mt-10 text-[11px] font-bold uppercase tracking-[0.2em] text-[#d1ad54]">{isRental ? "Rental request" : isPurchase ? "Purchase inquiry" : isComingSoon ? "Vehicle waiting list" : "Reserve request"}</p>
               <h2 className="mt-3 font-display text-3xl font-bold tracking-[-0.045em]">{fullName}</h2>
               <p className="mt-4 text-sm leading-relaxed text-white/65">{isRental ? "Share your preferred dates and location. DreamCarz will review your request and guide you through any remaining rental requirements." : isPurchase ? "Share your preferred contact details. DreamCarz will follow up with the vehicle’s current purchase options and next steps." : isComingSoon ? `Share your contact details to join the ${fullName} waiting list. DreamCarz will follow up when an appropriate vehicle-access path is available.` : "Share your contact details to reserve your interest. DreamCarz will follow up when an appropriate vehicle-access path is available."}</p>
