@@ -62,6 +62,43 @@ const eliteVehicleVisuals: Record<string, string> = {
   "coming-soon-2025-mercedes-benz-sprinter": "https://files.manuscdn.com/user_upload_by_module/session_file/310419663031545745/sJlJvrmTEnSZZVDN.jpg",
 };
 
+const modelIllustrations: Record<string, string> = {
+  "coming-soon-2021-nissan-altima": "/coming-soon/2021-nissan-altima.webp",
+  "coming-soon-2022-toyota-camry-xse": "/coming-soon/2022-toyota-camry-xse.webp",
+  "coming-soon-2025-honda-accord": "/coming-soon/2025-honda-accord.webp",
+  "coming-soon-2025-hyundai-sonata": "/coming-soon/2025-hyundai-sonata.webp",
+  "coming-soon-2025-kia-k5": "/coming-soon/2025-kia-k5.webp",
+  "coming-soon-2025-acura-integra": "/coming-soon/2025-acura-integra.webp",
+  "coming-soon-2025-toyota-rav4": "/coming-soon/2025-toyota-rav4.webp",
+  "coming-soon-2025-honda-cr-v": "/coming-soon/2025-honda-cr-v.webp",
+  "coming-soon-2025-hyundai-tucson": "/coming-soon/2025-hyundai-tucson.webp",
+  "coming-soon-2025-kia-sportage": "/coming-soon/2025-kia-sportage.webp",
+  "coming-soon-2025-mazda-cx-5": "/coming-soon/2025-mazda-cx-5.webp",
+  "coming-soon-2025-ford-explorer": "/coming-soon/2025-ford-explorer.webp",
+  "coming-soon-2025-jeep-grand-cherokee": "/coming-soon/2025-jeep-grand-cherokee.webp",
+  "coming-soon-2025-toyota-highlander": "/coming-soon/2025-toyota-highlander.webp",
+  "coming-soon-2025-honda-pilot": "/coming-soon/2025-honda-pilot.webp",
+  "coming-soon-2025-tesla-model-y": "/coming-soon/2025-tesla-model-y.webp",
+  "coming-soon-2025-ford-mustang-mach-e": "/coming-soon/2025-ford-mustang-mach-e.webp",
+  "coming-soon-2025-hyundai-ioniq-5": "/coming-soon/2025-hyundai-ioniq-5.webp",
+  "coming-soon-2025-kia-ev6": "/coming-soon/2025-kia-ev6.webp",
+  "coming-soon-2025-chevrolet-blazer-ev": "/coming-soon/2025-chevrolet-blazer-ev.webp",
+  "coming-soon-2025-nissan-ariya": "/coming-soon/2025-nissan-ariya.webp",
+  "coming-soon-2025-ford-f-150": "/coming-soon/2025-ford-f-150.webp",
+  "coming-soon-2025-chevrolet-silverado-1500": "/coming-soon/2025-chevrolet-silverado-1500.webp",
+  "coming-soon-2025-ram-1500": "/coming-soon/2025-ram-1500.webp",
+  "coming-soon-2025-toyota-tacoma": "/coming-soon/2025-toyota-tacoma.webp",
+  "coming-soon-2025-ford-maverick": "/coming-soon/2025-ford-maverick.webp",
+  "coming-soon-2025-ford-mustang": "/coming-soon/2025-ford-mustang.webp",
+  "coming-soon-2025-toyota-sienna": "/coming-soon/2025-toyota-sienna.webp",
+  "coming-soon-2025-honda-odyssey": "/coming-soon/2025-honda-odyssey.webp",
+  "coming-soon-2025-kia-carnival": "/coming-soon/2025-kia-carnival.webp",
+  "coming-soon-2025-chrysler-pacifica": "/coming-soon/2025-chrysler-pacifica.webp",
+  "coming-soon-2025-ford-transit": "/coming-soon/2025-ford-transit.webp",
+  "coming-soon-2025-ram-promaster": "/coming-soon/2025-ram-promaster.webp",
+  "coming-soon-2025-chevrolet-express": "/coming-soon/2025-chevrolet-express.webp",
+};
+
 function plannedVehicle(
   year: number,
   make: string,
@@ -83,7 +120,7 @@ function plannedVehicle(
     type,
     access,
     availability: "coming-soon",
-    image: access === "elite" ? eliteVehicleVisuals[id] ?? COMING_SOON_CATEGORY_VISUALS[type] : COMING_SOON_CATEGORY_VISUALS[type],
+    image: eliteVehicleVisuals[id] ?? modelIllustrations[id] ?? COMING_SOON_CATEGORY_VISUALS[type],
   };
 }
 

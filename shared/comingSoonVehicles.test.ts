@@ -15,10 +15,9 @@ describe("comingSoonVehicleCatalog", () => {
     expect(getComingSoonVehicle("2024-chevrolet-malibu-gray")).toBeNull();
   });
 
-  it("uses a bundled category visual for every non-elite vehicle", () => {
-    expect(comingSoonVehicleCatalog
-      .filter(vehicle => vehicle.access !== "elite")
-      .every(vehicle => vehicle.image === COMING_SOON_CATEGORY_VISUALS[vehicle.type]))
-      .toBe(true);
+  it("assigns a distinct model image to every vehicle", () => {
+    const images = comingSoonVehicleCatalog.map(vehicle => vehicle.image);
+    expect(new Set(images).size).toBe(comingSoonVehicleCatalog.length);
+    expect(images.some(src => Object.values(COMING_SOON_CATEGORY_VISUALS).includes(src))).toBe(false);
   });
 });
