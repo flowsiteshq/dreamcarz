@@ -1,3 +1,4 @@
+import { VehicleRentalRate } from "@/components/VehicleRentalRate";
 import Footer from "@/components/Footer";
 import Navigation from "@/components/Navigation";
 import { RentalCreditCallout } from "@/components/RentalCreditCallout";
@@ -174,6 +175,7 @@ export default function Home() {
                   <div className="p-5">
                     <p className="text-sm text-[#d7ad52]">{vehicle.type}</p>
                     <h3 className="mt-1 font-display text-2xl font-bold tracking-tight">{vehicle.year} {vehicle.make} {vehicle.model}</h3>
+                    <VehicleRentalRate vehicle={vehicle} dark />
                     <p className="mt-3 text-sm font-semibold underline underline-offset-4">View vehicle</p>
                   </div>
                 </Link>
