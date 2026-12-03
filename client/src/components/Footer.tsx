@@ -42,6 +42,7 @@ export default function Footer() {
               {[
                 { href: "/", label: "Home" },
                 { href: "/rent-to-own", label: "Rent to Own" },
+                { href: "/pricing", label: "Rental Rates" },
                 { href: "/fleet", label: "Our Fleet" },
                 { href: "/host", label: "Host Program" },
                 { href: "/agent", label: "Agent Opportunity" },
