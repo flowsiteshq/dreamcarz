@@ -1,73 +1,87 @@
-import Navigation from "@/components/Navigation";
 import Footer from "@/components/Footer";
-import { useScrollReveal } from "@/hooks/useScrollReveal";
-import { ArrowRight, BadgeDollarSign, CarFront, CircleDollarSign, ShieldCheck, Sparkles } from "lucide-react";
+import Navigation from "@/components/Navigation";
 import { Link } from "wouter";
-import { trpc } from "@/lib/trpc";
-import { APPROVED_TRANSACTION_VEHICLES } from "@shared/transactionLifecycle";
-import { formatPricelineDailyBenchmark, PRICELINE_DAILY_MARKET_BENCHMARKS, PRICELINE_MARKET_SNAPSHOT } from "@shared/marketRateReference";
 
-const planNarratives: Record<string, { focus: string; description: string; inventoryPath: string }> = {
-  FREE: { focus: "Explore before you enroll", description: "Start with confirmed inventory and program discovery. Vehicle terms remain separate.", inventoryPath: "/fleet?access=entry" },
-  FREEDOM: { focus: "Rental Savings path", description: "A focused entry path for eligible rental use and DCPR participation.", inventoryPath: "/fleet?access=entry" },
-  PLUS: { focus: "Membership Progress path", description: "Adds configured membership-progress wallet context to the eligible rental path.", inventoryPath: "/fleet?access=mid-range" },
-  PRO: { focus: "Ownership Power path", description: "Adds an approved ownership-path wallet stream; ownership remains subject to separate review.", inventoryPath: "/fleet?access=mid-range" },
-  ELITE: { focus: "Worry-Free Power path", description: "Adds eligible protection-program context; coverage and contract terms are separate.", inventoryPath: "/fleet?access=elite" },
-  SILVER: { focus: "Payment Power path", description: "Adds eligible lease, subscription, or payment-support context under current rules.", inventoryPath: "/fleet?access=elite" },
-  GOLD: { focus: "Fleet Power path", description: "Adds eligible multi-vehicle, Host, or fleet context with separate approval requirements.", inventoryPath: "/fleet?access=elite" },
-  BLACK: { focus: "Everything DCP™ path", description: "Adds flexible approved-category context only; it is not cash or unrestricted value.", inventoryPath: "/fleet?access=elite" },
-};
-
-function formatCurrency(cents: number) {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
-}
-
-const vehiclePaths = [
-  { title: "Entry vehicle group", description: "Explore current confirmed vehicles in the practical vehicle group.", route: "/fleet?access=entry", label: "Explore entry vehicles" },
-  { title: "Mid-range vehicle group", description: "Explore current confirmed sedans and SUVs in the mid-range group.", route: "/fleet?access=mid-range", label: "Explore mid-range vehicles" },
-  { title: "Elite vehicle group", description: "Explore the highest current vehicle group. Availability is confirmed vehicle by vehicle.", route: "/fleet?access=elite", label: "Explore elite vehicles" },
+const vehicleClasses = [
+  { name: "Economy", baseCents: 2995 },
+  { name: "Midsize", baseCents: 3995 },
+  { name: "Full-size", baseCents: 4995 },
+  { name: "Small SUV", baseCents: 5995 },
+  { name: "Midsize SUV", baseCents: 6995 },
+  { name: "Large SUV", baseCents: 8995 },
+  { name: "Premium SUV", baseCents: 12995 },
 ];
 
-const pricelineComparisonRows = Object.entries(PRICELINE_DAILY_MARKET_BENCHMARKS).map(([vehicleId, benchmark]) => ({
-  vehicleId,
-  vehicleName: APPROVED_TRANSACTION_VEHICLES[vehicleId as keyof typeof APPROVED_TRANSACTION_VEHICLES].vehicleName,
-  comparator: benchmark.comparator,
-  bwi: formatPricelineDailyBenchmark(benchmark, "BWI"),
-  dca: formatPricelineDailyBenchmark(benchmark, "DCA"),
-}));
+const mileagePlans = [
+  { name: "0 miles/day", supplementCents: 0, depositCents: 40000 },
+  { name: "100 miles/day", supplementCents: 500, depositCents: 30000 },
+  { name: "Unlimited", supplementCents: 1000, depositCents: 20000 },
+];
+
+const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+const dollars = (cents: number) => currency.format(cents / 100);
+
+const rules = [
+  { title: "Three-day total", description: "Three times the selected daily rate plus $30 per day." },
+  { title: "Weekly total", description: "Seven times the selected daily rate." },
+  { title: "Mileage", description: "Select a plan at booking and prepay estimated mileage. The 100-mile/day plan adds $5 per day and unlimited adds $10 per day. The 0-mile/day plan includes no mileage allowance." },
+  { title: "Renewal", description: "Renew 0-mile and 100-mile/day contracts weekly or at the end of the contract so miles driven can be recorded." },
+  { title: "Deposit", description: "Regular rental deposits are refundable. If the customer chooses Rent-to-Own, the deposit is nonrefundable and the customer begins building credit toward ownership." },
+];
 
 export default function Pricing() {
-  useScrollReveal();
-  const configuration = trpc.masterProgram.publicConfiguration.useQuery(undefined, { staleTime: 5 * 60_000 });
-  const plans = configuration.data?.membershipPlans ?? [];
-
   return (
-    <div className="min-h-screen bg-white text-black">
+    <div className="min-h-screen bg-[#f8f4ed] text-[#171614]">
       <Navigation />
       <main>
-        <section className="bg-[#f8f8f5] pb-16 pt-32 sm:pb-20 sm:pt-40">
-          <div className="container">
-            <div className="max-w-3xl reveal">
-              <p className="section-label mb-4">Membership and vehicle value</p>
-              <h1 className="font-display max-w-3xl text-5xl font-bold tracking-[-0.055em] sm:text-6xl lg:text-7xl">Choose your path. <span className="text-[#b08c2d]">Keep your vehicle terms clear.</span></h1>
-              <p className="mt-6 max-w-2xl text-base leading-7 text-gray-600 sm:text-lg">Compare the approved DreamCarz membership configuration, then explore current confirmed vehicles. Membership terms, DCP eligibility, and vehicle-specific terms are reviewed separately before enrollment or approval.</p>
-            </div>
-            <div className="mt-10 grid gap-px overflow-hidden rounded-2xl border border-gray-200 bg-gray-200 md:grid-cols-2 reveal delay-100">
-              <div className="bg-white p-7 sm:p-9"><div className="mb-5 flex h-11 w-11 items-center justify-center rounded-full bg-black text-white"><CircleDollarSign size={20} /></div><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#b08c2d]">Step 1</p><h2 className="mt-2 font-display text-2xl font-bold">Compare approved membership paths</h2><p className="mt-3 text-sm leading-6 text-gray-600">See enrollment and recurring configuration, DCP wallet eligibility, and vehicle-access context. Terms are confirmed during selection. A configuration is not a final transaction quote.</p></div>
-              <div className="bg-white p-7 sm:p-9"><div className="mb-5 flex h-11 w-11 items-center justify-center rounded-full bg-[#b08c2d] text-white"><CarFront size={20} /></div><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#b08c2d]">Step 2</p><h2 className="mt-2 font-display text-2xl font-bold">Explore vehicle context</h2><p className="mt-3 text-sm leading-6 text-gray-600">Review confirmed inventory and begin a rental or purchase path. Availability, eligibility, and vehicle-specific terms remain separate.</p></div>
+        <section className="bg-[#151617] px-6 pb-12 pt-36 text-white sm:px-10">
+          <div className="mx-auto max-w-7xl">
+            <h1 className="font-display text-5xl font-bold tracking-tight sm:text-6xl">Rental rates</h1>
+            <p className="mt-4 max-w-2xl text-lg text-gray-200">Daily, three-day and weekly pricing by vehicle class and mileage plan.</p>
+            <div className="mt-6 flex flex-wrap items-center gap-4">
+              <p className="rounded-lg bg-[#d7ad52] px-4 py-3 text-lg font-bold text-[#171614]">From $29.95/day</p>
+              <Link href="/fleet?mode=rent" className="rounded-lg border border-white px-5 py-3 font-semibold text-white">Browse rental vehicles</Link>
             </div>
           </div>
         </section>
-
-        <section className="border-y border-gray-100 bg-white py-10"><div className="container grid gap-5 md:grid-cols-[auto_1fr] md:items-center"><div className="flex h-11 w-11 items-center justify-center rounded-full border border-[#d6c18a] text-[#b08c2d]"><ShieldCheck size={20} /></div><p className="max-w-5xl text-sm leading-6 text-gray-600"><strong className="text-black">Important:</strong> membership does not include a vehicle or guarantee vehicle access. Terms, eligibility, availability, DCP treatment, and any vehicle charges are confirmed for the plan and vehicle you select.</p></div></section>
-
-        <section className="bg-[#fbfaf7] py-16 sm:py-20" id="market-comparison"><div className="container"><div className="grid gap-7 lg:grid-cols-[0.85fr_1.15fr] lg:items-end"><div className="reveal"><p className="section-label mb-3">Priceline daily market comparison</p><h2 className="font-display text-4xl font-bold tracking-[-0.045em] sm:text-5xl">See the daily market reference before you compare a DreamCarz path.</h2><p className="mt-5 max-w-xl text-sm leading-7 text-gray-600">These are comparable daily rental benchmarks—not DreamCarz rates. They support a clearer conversation about the current fleet and do not establish a subscription payment, rental charge, deposit, coverage, availability, or final quote.</p><p className="mt-5 text-xs leading-5 text-gray-500">Snapshot captured {new Date(`${PRICELINE_MARKET_SNAPSHOT.capturedOn}T12:00:00`).toLocaleDateString()} for a car-only {PRICELINE_MARKET_SNAPSHOT.rentalWindow} search. Displayed totals were divided by three days; Priceline showed taxes and fees included.</p></div><div className="reveal delay-100"><div className="overflow-x-auto border border-[#e5e1d9] bg-white"><table className="min-w-[720px] w-full text-left text-xs"><thead className="border-b border-gray-200 bg-[#f5f2eb] text-[10px] font-bold uppercase tracking-[0.12em] text-gray-500"><tr><th className="px-4 py-3">Confirmed DreamCarz vehicle</th><th className="px-4 py-3">Priceline comparable</th><th className="px-4 py-3">BWI daily</th><th className="px-4 py-3">DCA daily</th></tr></thead><tbody>{pricelineComparisonRows.map(row => <tr key={row.vehicleId} className="border-b border-gray-100 last:border-0"><td className="px-4 py-3 font-semibold text-black">{row.vehicleName}</td><td className="px-4 py-3 text-gray-500">{row.comparator}</td><td className="px-4 py-3 font-semibold text-[#8d6c23]">{row.bwi}</td><td className="px-4 py-3 font-semibold text-[#8d6c23]">{row.dca}</td></tr>)}</tbody></table></div><div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-[11px] text-gray-500"><a className="underline underline-offset-4" href={PRICELINE_MARKET_SNAPSHOT.bwiSource} target="_blank" rel="noreferrer">View BWI Priceline snapshot</a><a className="underline underline-offset-4" href={PRICELINE_MARKET_SNAPSHOT.dcaSource} target="_blank" rel="noreferrer">View DCA Priceline snapshot</a><span>Traverse is a range because no exact comparable was recorded.</span></div></div></div></div></section>
-
-        <section className="py-20 sm:py-24" id="membership-plans"><div className="container"><div className="flex flex-col justify-between gap-6 md:flex-row md:items-end"><div className="max-w-2xl reveal"><p className="section-label mb-3">Membership paths</p><h2 className="font-display text-4xl font-bold tracking-[-0.04em] sm:text-5xl">Choose the plan that supports your next move.</h2></div><p className="max-w-sm text-sm leading-6 text-gray-500 reveal delay-100">Approved master configuration is shown below. Final vehicle pricing, coverage, fees, deposits, and eligibility are always calculated separately.</p></div><div className="mt-5 flex items-center gap-2 text-xs text-gray-500"><ShieldCheck size={15} className="text-[#a8832d]" />{configuration.data ? `Master configuration ${configuration.data.version} · effective ${new Date(configuration.data.effectiveStart).toLocaleDateString()}` : "Loading approved master configuration…"}</div><div className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-4">{plans.map((plan, index) => { const narrative = planNarratives[plan.code] ?? planNarratives.FREE; const featured = plan.code === "PLUS"; return <article key={plan.code} className={`relative flex min-h-[470px] flex-col rounded-2xl border p-6 reveal ${featured ? "border-black bg-black text-white" : "border-gray-200 bg-white"}`} style={{ transitionDelay: `${Math.min(index, 4) * 60}ms` }}>{featured && <span className="mb-5 inline-flex w-fit items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-white"><Sparkles size={12} /> Guided starting point</span>}<p className={`text-xs font-bold uppercase tracking-[0.17em] ${featured ? "text-[#d9bf73]" : "text-[#ad8c36]"}`}>{plan.name}</p><div className="mt-5 border-b border-current/10 pb-5"><p className={`text-xs font-bold uppercase tracking-[0.14em] ${featured ? "text-gray-400" : "text-gray-500"}`}>Plan focus</p><h3 className={`mt-2 font-display text-xl font-bold ${featured ? "text-white" : "text-black"}`}>{narrative.focus}</h3></div><dl className={`mt-5 grid grid-cols-2 gap-x-3 gap-y-3 text-xs ${featured ? "text-gray-300" : "text-gray-600"}`}><div><dt className="text-[10px] font-bold uppercase tracking-[0.12em] opacity-70">Enrollment</dt><dd className={`mt-1 text-sm font-bold ${featured ? "text-white" : "text-black"}`}>{formatCurrency(plan.enrollmentFeeCents)}</dd></div><div><dt className="text-[10px] font-bold uppercase tracking-[0.12em] opacity-70">Monthly</dt><dd className={`mt-1 text-sm font-bold ${featured ? "text-white" : "text-black"}`}>{formatCurrency(plan.monthlyFeeCents)}</dd></div><div><dt className="text-[10px] font-bold uppercase tracking-[0.12em] opacity-70">Starting DCPR</dt><dd className={`mt-1 text-sm font-bold ${featured ? "text-white" : "text-black"}`}>{plan.startingDcpr.toLocaleString()}</dd></div><div><dt className="text-[10px] font-bold uppercase tracking-[0.12em] opacity-70">Vehicle band</dt><dd className={`mt-1 text-sm font-bold ${featured ? "text-white" : "text-black"}`}>{plan.vehicleAccess}</dd></div></dl><p className={`mt-5 text-xs leading-5 ${featured ? "text-gray-300" : "text-gray-600"}`}>{narrative.description}</p><p className={`mt-4 border-t border-current/10 pt-3 text-[11px] leading-5 ${featured ? "text-gray-300" : "text-gray-600"}`}><strong className={featured ? "text-white" : "text-black"}>Configured wallet streams:</strong> {plan.walletCodes.length ? plan.walletCodes.join(" · ") : "None"}</p><p className={`mt-3 text-[11px] leading-5 ${featured ? "text-gray-400" : "text-gray-500"}`}>As-low-as reference: {formatCurrency(plan.asLowDailyRateCents)}/day with {plan.dcpPerDay.toLocaleString()} DCP/day where eligible. Not a final quote.</p><div className="mt-auto grid gap-2 pt-6"><Link href={`${narrative.inventoryPath}&plan=${plan.code.toLowerCase()}`} className={`inline-flex items-center justify-center gap-2 rounded-full px-4 py-3 text-sm font-semibold ${featured ? "bg-white text-black" : "bg-black text-white"}`}>Explore vehicle context <ArrowRight size={15} /></Link><Link href={`/concierge?plan=${plan.code.toLowerCase()}`} className={`inline-flex items-center justify-center gap-2 rounded-full border px-4 py-3 text-sm font-semibold ${featured ? "border-white/30 text-white" : "border-gray-300 text-black"}`}>Ask about this plan</Link></div></article>; })}</div></div></section>
-
-        <section className="bg-[#f8f8f5] py-20 sm:py-24" id="vehicle-access"><div className="container"><div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:items-end"><div className="reveal"><p className="section-label mb-3">Vehicle access comes next</p><h2 className="font-display text-4xl font-bold tracking-[-0.04em] sm:text-5xl">See the vehicle path before you request it.</h2><p className="mt-5 max-w-md text-sm leading-7 text-gray-600">Choose a current vehicle group, open a confirmed vehicle, then choose Rent or Buy. DreamCarz reviews the appropriate membership and vehicle terms before a request moves forward.</p></div><div className="grid gap-3 reveal delay-100">{vehiclePaths.map((path, index) => <Link key={path.title} href={path.route} className="group grid gap-4 rounded-2xl border border-gray-200 bg-white p-6 transition-colors hover:border-black sm:grid-cols-[auto_1fr_auto] sm:items-center"><span className="flex h-9 w-9 items-center justify-center rounded-full border border-[#d6c18a] text-xs font-bold text-[#aa862a]">0{index + 1}</span><span><strong className="block font-display text-xl text-black">{path.title}</strong><span className="mt-1 block text-sm leading-6 text-gray-600">{path.description}</span></span><span className="inline-flex items-center gap-2 text-sm font-semibold text-black">{path.label} <ArrowRight size={16} /></span></Link>)}</div></div></div></section>
-
-        <section className="bg-white py-20"><div className="container grid gap-8 rounded-3xl bg-black p-8 text-white sm:p-12 lg:grid-cols-[1fr_auto] lg:items-center"><div className="reveal"><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#d9bf73]">A clearer way to move forward</p><h2 className="mt-3 font-display text-3xl font-bold sm:text-4xl">Choose your path. Then choose your vehicle.</h2><p className="mt-4 max-w-2xl text-sm leading-6 text-gray-300">Compare the membership plan, understand DCP program rules, and keep your selected vehicle terms visible throughout your request.</p></div><div className="flex flex-wrap gap-3 reveal delay-100"><a href="#membership-plans" className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-semibold text-black">Compare membership paths <BadgeDollarSign size={16} /></a><Link href="/fleet" className="inline-flex items-center gap-2 rounded-full border border-white/25 px-5 py-3 text-sm font-semibold text-white">View confirmed vehicles <ArrowRight size={16} /></Link></div></div></section>
+        <section className="mx-auto max-w-7xl px-4 py-10 sm:px-10 sm:py-14">
+          <h2 className="font-display text-3xl font-bold tracking-tight">Choose your vehicle class and mileage plan</h2>
+          <p className="mt-3 text-sm leading-6 text-gray-600">Rates are listed by class. DreamCarz confirms the class, availability and final rental agreement for your selected vehicle.</p>
+          <div className="mt-6 space-y-5">
+            {vehicleClasses.map(vehicle => (
+              <article key={vehicle.name} className="overflow-hidden rounded-xl border border-[#ded6c9] bg-white">
+                <h3 className="bg-[#242321] px-5 py-3 text-lg font-bold text-white">{vehicle.name}</h3>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[580px] text-left text-sm tabular-nums">
+                    <thead className="bg-[#f6f1e6] text-[#36322b]"><tr>
+                      {["Mileage plan", "Daily rate", "Three-day total", "Weekly total", "Deposit"].map(label => <th key={label} scope="col" className="px-4 py-3 font-semibold">{label}</th>)}
+                    </tr></thead>
+                    <tbody className="divide-y divide-[#e8e3db]">
+                      {mileagePlans.map(plan => {
+                        const daily = vehicle.baseCents + plan.supplementCents;
+                        return <tr key={plan.name}>
+                          <th scope="row" className="px-4 py-4 font-medium">{plan.name}</th>
+                          <td className="px-4 py-4 font-bold">{dollars(daily)}</td>
+                          <td className="px-4 py-4">{dollars(3 * (daily + 3000))}</td>
+                          <td className="px-4 py-4">{dollars(7 * daily)}</td>
+                          <td className="px-4 py-4">{dollars(plan.depositCents)}</td>
+                        </tr>;
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </article>
+            ))}
+          </div>
+          <section id="rental-rules" className="mt-10 rounded-xl border border-[#ded6c9] bg-white p-6 sm:p-8">
+            <h2 className="font-display text-3xl font-bold">Pricing and rental rules</h2>
+            <dl className="mt-5 grid gap-6 sm:grid-cols-2">
+              {rules.map(rule => <div key={rule.title}><dt className="font-bold">{rule.title}</dt><dd className="mt-1 leading-6 text-gray-600">{rule.description}</dd></div>)}
+            </dl>
+            <p className="mt-6 border-t border-gray-200 pt-5 text-sm leading-6 text-gray-600">See the rent-to-own program for its vehicle-value down payment and ownership terms.</p>
+            <Link href="/rent-to-own" className="mt-3 inline-flex font-semibold text-[#876317] underline underline-offset-4">Explore rent-to-own</Link>
+          </section>
+        </section>
       </main>
       <Footer />
     </div>

@@ -6,6 +6,7 @@ import { useAuth } from "@/_core/hooks/useAuth";
 const links = [
   { href: "/fleet", label: "Vehicles" },
   { href: "/rent-to-own", label: "Rent to Own" },
+  { href: "/pricing", label: "Rental Rates" },
 ] as const;
 
 export default function Navigation() {
