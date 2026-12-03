@@ -1,3 +1,4 @@
+import { VehicleRentalRate } from "@/components/VehicleRentalRate";
 import { ComingSoonPhoto } from "@/components/ComingSoonPhoto";
 import { ArrowRight, BookmarkPlus, Filter } from "lucide-react";
 import { Link } from "wouter";
@@ -33,9 +34,11 @@ function VehicleCard({ vehicle, onSelect }: { vehicle: FleetVehicle; onSelect: (
       <p className={`mt-6 text-[11px] font-bold uppercase tracking-[0.15em] ${comingSoon ? "text-[#a8832d]" : "text-gray-500"}`}>{comingSoon ? "Coming Soon" : "Confirmed inventory"} · {vehicle.type}</p>
       <h2 className="mt-2 font-display text-2xl font-bold tracking-[-0.04em] underline-offset-4 group-hover:underline">{vehicle.year} {vehicle.make}<br />{vehicle.model}</h2>
       <p className="mt-3 text-sm text-gray-500">{comingSoon ? "Exterior to be confirmed" : `Exterior: ${vehicle.color}`}</p>
+      {!comingSoon && <VehicleRentalRate vehicle={vehicle} />}
       {!comingSoon && <RentalCreditCallout compact className="mt-4" />}
       <p className="mt-2 text-xs font-semibold text-gray-700">{comingSoon ? "View reserve option" : "View full vehicle"}</p>
     </Link>
+    {!comingSoon && <Link href="/pricing" className="mt-3 inline-block text-xs font-semibold underline underline-offset-4">Full rental rates & rules</Link>}
     <div className="mt-5 border-t border-[#e9e2d7] pt-4">
       <p className="text-[10px] font-bold uppercase tracking-[0.13em] text-gray-400">{comingSoon ? "Future access" : "Choose your path"}</p>
       {comingSoon ? <button type="button" onClick={() => onSelect(vehicle, "reserve")} className="mt-3 inline-flex items-center gap-2 text-sm font-semibold underline underline-offset-4">Join waiting list <BookmarkPlus size={14} /></button> : <div className="mt-3 flex flex-wrap gap-3"><Link href={`/get-started?program=rent-to-own&vehicle=${encodeURIComponent(vehicle.id)}`} className="text-sm font-bold underline underline-offset-4">Request rent-to-own</Link><button type="button" onClick={() => onSelect(vehicle, "rental")} className="text-sm font-semibold underline underline-offset-4">Rent this vehicle</button><button type="button" onClick={() => onSelect(vehicle, "purchase")} className="text-sm font-semibold underline underline-offset-4">Buy this vehicle</button></div>}
