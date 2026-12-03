@@ -9,6 +9,7 @@ const NotFound = lazy(() => import("@/pages/NotFound"));
 const Home = lazy(() => import("./pages/Home"));
 const Concierge = lazy(() => import("./pages/Concierge"));
 const RentToOwn = lazy(() => import("./pages/RentToOwn"));
+const Pricing = lazy(() => import("./pages/Pricing"));
 const Fleet = lazy(() => import("./pages/Fleet"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const HostProgram = lazy(() => import("./pages/HostProgram"));
@@ -73,7 +74,7 @@ function Router() {
       <Route path="/concierge" component={Concierge} />
       <Route path="/rent-to-own" component={RentToOwn} />
       <Route path="/membership"><Redirect to="/rent-to-own" /></Route>
-      <Route path="/pricing"><Redirect to="/rent-to-own" /></Route>
+      <Route path="/pricing" component={Pricing} />
       <Route path="/fleet" component={Fleet} />
       <Route path="/calculator"><Redirect to="/rent-to-own" /></Route>
       <Route path="/host" component={HostProgram} />
