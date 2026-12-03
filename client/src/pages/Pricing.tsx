@@ -2,24 +2,7 @@ import Footer from "@/components/Footer";
 import Navigation from "@/components/Navigation";
 import { Link } from "wouter";
 
-const vehicleClasses = [
-  { name: "Economy", baseCents: 2995 },
-  { name: "Midsize", baseCents: 3995 },
-  { name: "Full-size", baseCents: 4995 },
-  { name: "Small SUV", baseCents: 5995 },
-  { name: "Midsize SUV", baseCents: 6995 },
-  { name: "Large SUV", baseCents: 8995 },
-  { name: "Premium SUV", baseCents: 12995 },
-];
-
-const mileagePlans = [
-  { name: "0 miles/day", supplementCents: 0, depositCents: 40000 },
-  { name: "100 miles/day", supplementCents: 500, depositCents: 30000 },
-  { name: "Unlimited", supplementCents: 1000, depositCents: 20000 },
-];
-
-const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
-const dollars = (cents: number) => currency.format(cents / 100);
+import { vehicleClasses, mileagePlans, dollars } from "@/lib/rentalRates";
 
 const rules = [
   { title: "Three-day total", description: "Three times the selected daily rate plus $30 per day." },
