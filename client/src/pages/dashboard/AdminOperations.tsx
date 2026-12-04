@@ -2,7 +2,7 @@ import { FleetTicketInventory } from "@/components/FleetTicketInventory";
 import DashboardShell from "@/components/DashboardShell";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
-import { ClipboardCheck, CalendarCheck, Check, AlertTriangle, X, RefreshCw, ShieldCheck, FileText, Search, ArrowRight, Car, Users, Settings2, Wrench, BadgeDollarSign } from "lucide-react";
+import { ClipboardCheck, CalendarCheck, Check, AlertTriangle, X, RefreshCw, ShieldCheck, FileText, Search, ArrowRight, Car, Users, Settings2, Wrench, BadgeDollarSign, Handshake } from "lucide-react";
 import { useMemo, useState } from "react";
 import { TransactionQuoteManager } from "@/components/TransactionQuoteManager";
 import { VehiclePassportManager } from "@/components/VehiclePassportManager";
@@ -51,6 +51,7 @@ function AdminCommandCenter({ navigateTo, applicationsAwaitingReview, reservatio
   const modules: CommandCenterModule[] = [
     { id: "admin-fleet", label: "Fleet", summary: "Vehicles, service, returns", detail: "Vehicle passports, service records, incidents, handoff, and return readiness.", icon: Car },
     { id: "admin-tickets", label: "Tickets", summary: "Citations and charge status", detail: "Capture tickets, match rentals, and review collection.", icon: FileText },
+    { id: "admin-partners", label: "Partner Directory", summary: "Partner locations & assignments", detail: "Manage directory listings and fleet partner access.", icon: Handshake },
     { id: "admin-customers", label: "Customers", summary: "Accounts & communications", detail: "Review customer accounts and communication history.", icon: Users },
     { id: "admin-rentals", label: "Rentals & sales", summary: "Transaction console", detail: "Review rental and purchase records, signed agreements, and transaction documents.", count: transactionCount, icon: ClipboardCheck },
     { id: "admin-dcp", label: "DCP & pricing", summary: "Program governance", detail: "Approved plan and pricing-rule management. DCP monetary conversion and redemption stay unconfigured until program rules are approved.", icon: BadgeDollarSign },
@@ -117,7 +118,7 @@ export function AdminOperationsContent({ section, onNavigate }: {
   const reviewApplication = trpc.operations.reviewApplication.useMutation({ onSuccess: () => utils.operations.getQueue.invalidate() });
   const reviewReservation = trpc.operations.reviewReservation.useMutation({ onSuccess: () => utils.operations.getQueue.invalidate() });
   const reviewServiceReport = trpc.operations.reviewServiceReport.useMutation({ onSuccess: () => utils.operations.getQueue.invalidate() });
-  const partnerQuery = trpc.partners.adminList.useQuery(undefined, { enabled: user?.role === "admin" && activeSection === "admin-fleet" });
+  const partnerQuery = trpc.partners.adminList.useQuery(undefined, { enabled: user?.role === "admin" && activeSection === "admin-partners" });
   const setPartnerActive = trpc.partners.setActive.useMutation({ onSuccess: () => partnerQuery.refetch() });
   const [applicationNotes, setApplicationNotes] = useState<Record<number, string>>({});
   const [reservationNotes, setReservationNotes] = useState<Record<number, string>>({});
@@ -245,8 +246,10 @@ export function AdminOperationsContent({ section, onNavigate }: {
           <FleetReadinessBoard />
           <VehiclePassportManager />
           <FleetIncidentQueue />
+        </>}
+        {activeSection === "admin-partners" && <>
+        <section className="rounded-3xl border border-gray-100 bg-white p-5 sm:p-6"><div className="mb-4 flex items-center justify-between"><h3 className="text-[16px] font-bold text-black">Partner directory</h3><span className="text-[11px] text-gray-400">{partnerQuery.data?.length || 0} listings</span></div><div className="space-y-2">{partnerQuery.isLoading ? <p className="py-6 text-sm text-gray-500">Loading partner listings…</p> : partnerQuery.isError ? <p role="alert" className="text-sm text-red-700">{partnerQuery.error.message}</p> : partnerQuery.data?.length ? partnerQuery.data.map(partner => <div key={partner.id} className="flex items-center justify-between rounded-2xl bg-gray-50 p-3"><div><p className="text-[12px] font-bold text-black">{partner.name}</p><p className="text-[10px] text-gray-400">{partner.category} · {partner.city}, {partner.state}</p></div><button type="button" disabled={setPartnerActive.isPending} onClick={() => setPartnerActive.mutate({ id: partner.id, isActive: !Boolean(partner.isActive) })} className="rounded-full border border-gray-200 px-3 py-1.5 text-[10px] font-semibold text-black">{partner.isActive ? "Deactivate" : "Activate"}</button></div>) : <p className="text-[12px] text-gray-400">No managed partner listings yet.</p>}</div>{setPartnerActive.error && <p role="alert" className="mt-3 text-sm text-red-700">{setPartnerActive.error.message}</p>}</section>
           <FleetPartnerAssignmentManager />
-        <section className="rounded-3xl border border-gray-100 bg-white p-5 sm:p-6"><div className="mb-4 flex items-center justify-between"><h3 className="text-[16px] font-bold text-black">Partner directory</h3><span className="text-[11px] text-gray-400">{partnerQuery.data?.length || 0} listings</span></div><div className="space-y-2">{partnerQuery.data?.map(partner => <div key={partner.id} className="flex items-center justify-between rounded-2xl bg-gray-50 p-3"><div><p className="text-[12px] font-bold text-black">{partner.name}</p><p className="text-[10px] text-gray-400">{partner.category} · {partner.city}, {partner.state}</p></div><button onClick={() => setPartnerActive.mutate({ id: partner.id, isActive: !Boolean(partner.isActive) })} className="rounded-full border border-gray-200 px-3 py-1.5 text-[10px] font-semibold text-black">{partner.isActive ? "Deactivate" : "Activate"}</button></div>) || <p className="text-[12px] text-gray-400">No managed partner listings yet.</p>}</div></section>
         </>}
     </div>
   );
