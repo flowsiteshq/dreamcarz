@@ -3,6 +3,7 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, publicProcedure, protectedProcedure, router } from "./_core/trpc";
 import { getDb } from "./db";
+import { confirmedInventory } from "../client/src/lib/confirmedFleet";
 import { fleetPilotRouter } from "./fleetPilot";
 import { createDirectSession, createPasswordResetToken, hasDirectAccountForEmail, loginDirectAccount, registerDirectAccount, resetPasswordWithToken, revokeDirectSession, setDirectPasswordForUser } from "./directAuth";
 import {
@@ -4884,6 +4885,34 @@ export const appRouter = router({
       }),
 
     vehiclePassports: router({
+      syncConfirmedInventory: adminProcedure.mutation(async ({ ctx }) => {
+        const db = await getDb();
+        if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Vehicle Passport records are temporarily unavailable." });
+        return db.transaction(async tx => {
+          const existing = await tx.select({ vehicleId: vehiclePassports.vehicleId }).from(vehiclePassports);
+          const ids = new Set(existing.map(record => record.vehicleId));
+          let created = 0;
+          for (const vehicle of confirmedInventory) {
+            if (ids.has(vehicle.id)) continue;
+            const result = await tx.insert(vehiclePassports).ignore().values({
+              vehicleId: vehicle.id,
+              vehicleName: `${vehicle.year} ${vehicle.make} ${vehicle.model} · ${vehicle.color}`,
+              acquisitionStatus: "not_recorded",
+              readinessStatus: "not_ready",
+            });
+            if (result[0].affectedRows !== 1) continue;
+            await tx.insert(vehiclePassportActivityEvents).values({
+              vehiclePassportId: Number(result[0].insertId),
+              actorUserId: ctx.user.id,
+              eventType: "passport.created",
+              metadata: JSON.stringify({ readinessStatus: "not_ready", source: "confirmed_inventory" }),
+            });
+            created++;
+          }
+          return { created };
+        });
+      }),
+
       list: protectedProcedure.query(async ({ ctx }) => {
         if (ctx.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN", message: "Administrator access is required." });
         const listLimit = consumeRateLimit({ key: rateLimitKey(ctx.req, "vehicle_passport_list", String(ctx.user.id)), limit: 60, windowMs: 60 * 60_000 });
