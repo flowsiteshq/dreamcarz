@@ -286,6 +286,69 @@ function containsSensitiveConciergeContent(value: string) {
   return /\b\d{3}[-.\s]?\d{2}[-.\s]?\d{4}\b|\b\d{3}[-.\s]?\d{3}[-.\s]?\d{4}\b|\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b|\b(?:card|cvv|password|passcode|pin|license\s*(?:number|#)?|driver'?s\s*license)\b/i.test(value);
 }
 
+const directoryStaffRoles = ["administrator", "manager", "operations", "support"];
+
+function directoryEmail(value: string | null | undefined) {
+  return value?.trim().toLowerCase() || null;
+}
+
+function isDirectoryTest(email: string | null | undefined, name: string | null | undefined) {
+  return /@example\.(test|invalid)$/i.test(email ?? "") || /^DreamCarz Auth Smoke Test$/i.test(name ?? "");
+}
+
+async function loadAdminAccountDirectory(db: NonNullable<Awaited<ReturnType<typeof getDb>>>) {
+  const [accounts, transactions, leads, staffAssignments] = await Promise.all([
+    db.select({
+      id: users.id, name: users.name, email: users.email, role: users.role,
+      createdAt: users.createdAt, lastSignedIn: users.lastSignedIn, updatedAt: users.updatedAt,
+      profileName: customerProfiles.fullName, profileEmail: customerProfiles.email, phone: customerProfiles.phone,
+    }).from(users).leftJoin(customerProfiles, eq(users.id, customerProfiles.userId)).orderBy(desc(users.updatedAt)),
+    db.select({
+      userId: vehicleTransactions.userId, reference: vehicleTransactions.reference,
+      vehicleName: vehicleTransactions.vehicleName, status: vehicleTransactions.status,
+      transactionType: vehicleTransactions.transactionType, updatedAt: vehicleTransactions.updatedAt,
+    }).from(vehicleTransactions).orderBy(desc(vehicleTransactions.updatedAt)),
+    db.select().from(marketingLeads).orderBy(desc(marketingLeads.lastActivityAt)),
+    db.select({ userId: userRoleAssignments.userId, role: userRoleAssignments.role }).from(userRoleAssignments).where(isNull(userRoleAssignments.revokedAt)),
+  ]);
+  const staffIds = new Set(staffAssignments.filter(assignment => directoryStaffRoles.includes(assignment.role)).map(assignment => assignment.userId));
+  const emailOwners = new Map<string, Set<number>>();
+  for (const account of accounts) {
+    for (const email of [directoryEmail(account.email), directoryEmail(account.profileEmail)]) {
+      if (!email) continue;
+      const owners = emailOwners.get(email) ?? new Set<number>();
+      owners.add(account.id);
+      emailOwners.set(email, owners);
+    }
+  }
+  const accountForLead = (lead: typeof marketingLeads.$inferSelect) => {
+    if (lead.linkedUserId !== null) return lead.linkedUserId;
+    const email = directoryEmail(lead.normalizedEmail ?? lead.contactEmail);
+    const owners = email ? emailOwners.get(email) : undefined;
+    return owners?.size === 1 ? Array.from(owners)[0] : null;
+  };
+  const rows = accounts.map(account => {
+    const customerTransactions = transactions.filter(transaction => transaction.userId === account.id);
+    const latestTransaction = customerTransactions[0];
+    const staff = account.role === "admin" || staffIds.has(account.id);
+    const converted = customerTransactions.some(transaction => ["active_rental", "return_pending", "settlement_pending", "completed"].includes(transaction.status))
+      || leads.some(lead => accountForLead(lead) === account.id && lead.stage === "converted");
+    return {
+      id: account.id, name: account.profileName || account.name, email: account.email || account.profileEmail,
+      profileEmail: account.profileEmail, phone: account.phone, role: account.role,
+      createdAt: account.createdAt, lastSignedIn: account.lastSignedIn, updatedAt: account.updatedAt,
+      staff, converted, test: isDirectoryTest(account.email || account.profileEmail, account.name),
+      transactionCount: customerTransactions.length,
+      openTransactionCount: customerTransactions.filter(transaction => !["completed", "canceled", "declined"].includes(transaction.status)).length,
+      latestTransactionStatus: latestTransaction?.status ?? null,
+      latestTransactionType: latestTransaction?.transactionType ?? null,
+      latestTransactionUpdatedAt: latestTransaction?.updatedAt ?? null,
+      transactions: customerTransactions,
+    };
+  });
+  return { rows, leads, accountForLead };
+}
+
 async function recordVehiclePassportActivity(
   db: NonNullable<Awaited<ReturnType<typeof getDb>>>,
   input: { vehiclePassportId: number; actorUserId: number; eventType: string; metadata?: Record<string, string> },
@@ -3567,6 +3630,81 @@ export const appRouter = router({
         }
       }),
 
+    adminLeadDirectory: adminProcedure.query(async () => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Lead directory is temporarily unavailable." });
+      const { rows, leads, accountForLead } = await loadAdminAccountDirectory(db);
+      const accounts = new Map(rows.map(account => [account.id, account]));
+      const attribution = leads.length ? await db.select({
+        marketingLeadId: metaLeadRecords.marketingLeadId, isTestLead: metaLeadRecords.isTestLead,
+        formName: metaLeadRecords.formName, campaignName: metaLeadRecords.campaignName,
+        campaignId: metaLeadRecords.campaignId, mappedInterest: metaLeadRecords.mappedInterest, submittedAt: metaLeadRecords.submittedAt,
+      }).from(metaLeadRecords)
+        .where(inArray(metaLeadRecords.marketingLeadId, leads.map(lead => lead.id))).orderBy(desc(metaLeadRecords.createdAt)) : [];
+      const visible = leads.flatMap(lead => {
+        const accountId = accountForLead(lead);
+        const account = accountId === null ? null : accounts.get(accountId) ?? null;
+        const latestMetaAttribution = attribution.find(record => record.marketingLeadId === lead.id) ?? null;
+        if (account?.staff || account?.test || latestMetaAttribution?.isTestLead || isDirectoryTest(lead.contactEmail, lead.contactName)) return [];
+        return [{
+          id: lead.id, accountId: account?.id ?? null, stage: lead.stage, primarySource: lead.primarySource === "manual" && account ? "website_account" : lead.primarySource as string,
+          contactName: lead.contactName || account?.name || null, contactEmail: lead.contactEmail || account?.email || null,
+          contactPhone: lead.contactPhone || account?.phone || null, interest: lead.interest,
+          firstSeenAt: lead.firstSeenAt, lastActivityAt: lead.lastActivityAt, latestMetaAttribution,
+          account,
+        }];
+      });
+      const linkedIds = new Set(visible.map(lead => lead.accountId));
+      for (const account of rows) {
+        if (account.staff || account.test || account.converted || linkedIds.has(account.id)) continue;
+        visible.push({
+          id: -account.id, accountId: account.id, stage: "new", primarySource: "website_account",
+          contactName: account.name, contactEmail: account.email, contactPhone: account.phone,
+          interest: account.latestTransactionType, firstSeenAt: account.createdAt, lastActivityAt: account.latestTransactionUpdatedAt ?? account.updatedAt,
+          latestMetaAttribution: null, account,
+        });
+      }
+      return visible.sort((a, b) => b.lastActivityAt.getTime() - a.lastActivityAt.getTime());
+    }),
+
+    openRegisteredLead: adminProcedure
+      .input(z.object({ userId: z.number().int().positive() }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Lead directory is temporarily unavailable." });
+        return db.transaction(async tx => {
+          const [owner] = await tx.select({ id: users.id, name: users.name, email: users.email, role: users.role, createdAt: users.createdAt })
+            .from(users).where(eq(users.id, input.userId)).for("update");
+          if (!owner || owner.role === "admin" || isDirectoryTest(owner.email, owner.name)) {
+            throw new TRPCError({ code: "BAD_REQUEST", message: "This account is not a prospect." });
+          }
+          const [existing] = await tx.select({ id: marketingLeads.id }).from(marketingLeads)
+            .where(eq(marketingLeads.linkedUserId, owner.id)).orderBy(desc(marketingLeads.lastActivityAt)).limit(1);
+          if (existing) return { id: existing.id };
+          const [profile] = await tx.select({ name: customerProfiles.fullName, email: customerProfiles.email, phone: customerProfiles.phone })
+            .from(customerProfiles).where(eq(customerProfiles.userId, owner.id)).limit(1);
+          const assignments = await tx.select({ role: userRoleAssignments.role }).from(userRoleAssignments)
+            .where(and(eq(userRoleAssignments.userId, owner.id), isNull(userRoleAssignments.revokedAt)));
+          if (assignments.some(assignment => directoryStaffRoles.includes(assignment.role))) throw new TRPCError({ code: "BAD_REQUEST", message: "This account is not a prospect." });
+          const email = owner.email || profile?.email || null;
+          const phone = profile?.phone || null;
+          const digits = phone?.replace(/\D/g, "") ?? "";
+          const normalizedPhone = digits.length === 11 && digits.startsWith("1") ? digits.slice(1) : digits || null;
+          const created = await tx.insert(marketingLeads).values({
+            stage: "new", primarySource: "manual", linkedUserId: owner.id,
+            contactName: (profile?.name || owner.name)?.slice(0, 160) || null,
+            contactEmail: email, contactPhone: phone, normalizedEmail: directoryEmail(email), normalizedPhone,
+            contactConsentStatus: "not_confirmed", firstSeenAt: owner.createdAt, lastActivityAt: new Date(),
+          });
+          const id = Number(created[0].insertId);
+          await tx.insert(marketingLeadActivities).values({
+            marketingLeadId: id, eventType: "lead_created", actorType: "administrator",
+            summary: "Registered prospect linked to existing DreamCarz account.",
+          });
+          return { id };
+        });
+      }),
+
     updateMarketingLead: adminProcedure
       .input(z.object({
         marketingLeadId: z.number().int().positive(),
@@ -4858,27 +4996,9 @@ export const appRouter = router({
         const page = input?.page ?? 1;
         const pageSize = input?.pageSize ?? 20;
         if (!db) return { items: [], total: 0, page, pageSize, activeJourneyCount: 0 };
-        const [accounts, transactions] = await Promise.all([
-          db.select({ id: users.id, name: users.name, email: users.email, role: users.role, createdAt: users.createdAt, lastSignedIn: users.lastSignedIn }).from(users).orderBy(desc(users.updatedAt)),
-          db.select({ userId: vehicleTransactions.userId, status: vehicleTransactions.status, transactionType: vehicleTransactions.transactionType, updatedAt: vehicleTransactions.updatedAt }).from(vehicleTransactions).orderBy(desc(vehicleTransactions.updatedAt)),
-        ]);
-        const rows = accounts.filter(account => account.role !== "admin").map(account => {
-          const customerTransactions = transactions.filter(transaction => transaction.userId === account.id);
-          const latestTransaction = customerTransactions[0];
-          return {
-            id: account.id,
-            name: account.name,
-            email: account.email,
-            role: account.role,
-            createdAt: account.createdAt,
-            lastSignedIn: account.lastSignedIn,
-            transactionCount: customerTransactions.length,
-            openTransactionCount: customerTransactions.filter(transaction => !["completed", "cancelled", "settled"].includes(transaction.status)).length,
-            latestTransactionStatus: latestTransaction?.status ?? null,
-            latestTransactionType: latestTransaction?.transactionType ?? null,
-            latestTransactionUpdatedAt: latestTransaction?.updatedAt ?? null,
-          };
-        });
+        const directory = await loadAdminAccountDirectory(db);
+        const rows = directory.rows.filter(account => !account.test && (account.staff || account.converted))
+          .map(({ transactions, profileEmail, phone, updatedAt, converted, test, ...account }) => account);
         const query = input?.query?.toLowerCase();
         const filtered = query ? rows.filter(row => [row.name, row.email, row.role, row.latestTransactionStatus].some(value => value?.toLowerCase().includes(query))) : rows;
         return { items: filtered.slice((page - 1) * pageSize, page * pageSize), total: filtered.length, page, pageSize, activeJourneyCount: filtered.filter(row => row.openTransactionCount > 0).length };

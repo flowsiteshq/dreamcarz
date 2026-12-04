@@ -146,18 +146,19 @@ export default function AdminPortal() {
 const leadStages = ["new", "new_meta_lead", "contacted", "qualified", "converted", "closed"] as const;
 type LeadStage = typeof leadStages[number];
 const stageName = (stage: LeadStage) => stage === "new_meta_lead" ? "New" : stage.charAt(0).toUpperCase() + stage.slice(1);
-const leadSource = (source: string) => source === "meta_lead_ads" ? "Facebook / Instagram" : source === "facebook_landing_page" ? "Website" : "Manual";
+const leadSource = (source: string) => source === "meta_lead_ads" ? "Facebook / Instagram" : source === "facebook_landing_page" ? "Website" : source === "website_account" ? "Registered prospect" : "Manual";
 const leadDate = (value: Date | string | null | undefined) => value ? new Date(value).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }) : "—";
 
 function AdminLeads() {
   const utils = trpc.useUtils();
-  const leads = trpc.metaLeadAds.listMarketingLeads.useQuery({ limit: 100 }, { refetchOnWindowFocus: true, refetchInterval: 30000 });
+  const leads = trpc.metaLeadAds.adminLeadDirectory.useQuery(undefined, { refetchOnWindowFocus: true, refetchInterval: 30000 });
   const [search, setSearch] = useState("");
   const [stage, setStage] = useState("all");
   const [source, setSource] = useState("all");
   const [campaign, setCampaign] = useState("all");
   const [selected, setSelected] = useState<number | null>(null);
-  const records = (leads.data ?? []).filter(lead => !lead.latestMetaAttribution?.isTestLead && !/@example\.(test|invalid)$/i.test(lead.contactEmail ?? ""));
+  const [page, setPage] = useState(1);
+  const records = leads.data ?? [];
   const campaigns = Array.from(new Set(records.map(lead => lead.latestMetaAttribution?.campaignName || lead.latestMetaAttribution?.campaignId).filter((value): value is string => Boolean(value))));
   const filtered = records.filter(lead => 
     (stage === "all" || (stage === "new" ? ["new", "new_meta_lead"].includes(lead.stage) : lead.stage === stage)) &&
@@ -165,17 +166,25 @@ function AdminLeads() {
     (campaign === "all" || (lead.latestMetaAttribution?.campaignName || lead.latestMetaAttribution?.campaignId) === campaign) &&
     [lead.contactName, lead.contactEmail, lead.contactPhone, lead.interest, lead.latestMetaAttribution?.formName, lead.latestMetaAttribution?.campaignName].some(value => (value ?? "").toLowerCase().includes(search.trim().toLowerCase()))
   );
-  const detail = trpc.metaLeadAds.marketingLeadDetail.useQuery({ marketingLeadId: selected ?? 1 }, { enabled: selected !== null });
+  const totalPages = Math.max(1, Math.ceil(filtered.length / 25));
+  const currentPage = Math.min(page, totalPages);
+  useEffect(() => setPage(1), [search, stage, source, campaign]);
+  const selectedRecord = records.find(lead => lead.id === selected);
+  const detail = trpc.metaLeadAds.marketingLeadDetail.useQuery({ marketingLeadId: selected && selected > 0 ? selected : 1 }, { enabled: selected !== null && selected > 0 });
+  const openRegistered = trpc.metaLeadAds.openRegisteredLead.useMutation({ onSuccess: async result => {
+    await utils.metaLeadAds.adminLeadDirectory.invalidate();
+    setSelected(result.id);
+  } });
   const [nextStage, setNextStage] = useState<LeadStage>("new");
   const [note, setNote] = useState("");
   const save = trpc.metaLeadAds.updateMarketingLead.useMutation({ onSuccess: async () => {
     setNote("");
-    await Promise.all([utils.metaLeadAds.listMarketingLeads.invalidate(), utils.metaLeadAds.marketingLeadDetail.invalidate()]);
+    await Promise.all([utils.metaLeadAds.adminLeadDirectory.invalidate(), utils.metaLeadAds.listMarketingLeads.invalidate(), utils.metaLeadAds.marketingLeadDetail.invalidate(), utils.operations.customerDirectory.invalidate()]);
   } });
   const field = "h-10 min-w-0 border border-gray-200 bg-white px-3 text-sm focus:border-black outline-none";
   return <div className="space-y-6">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <p className="text-sm text-gray-600">Manage advertising prospects and follow-ups in one place.</p>
+      <p className="text-sm text-gray-600">Manage advertising leads, registered prospects and application follow-ups.</p>
       <button type="button" onClick={() => void leads.refetch()} className="flex h-10 items-center gap-2 border border-gray-300 bg-white px-4 text-sm font-semibold"><RefreshCw size={15} className={leads.isFetching ? "animate-spin" : ""} /> Refresh</button>
     </div>
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -185,19 +194,19 @@ function AdminLeads() {
       </button>)}
     </div>
     <section className="border border-[#ded8cf] bg-white p-4 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-lg font-bold">Lead inbox</h3><span className="text-xs text-gray-500">{leads.isSuccess ? `${filtered.length} of ${records.length} recent leads` : ""}</span></div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-lg font-bold">Lead inbox</h3><span className="text-xs text-gray-500">{leads.isSuccess ? `${filtered.length} of ${records.length} leads` : ""}</span></div>
       <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
         <label className="flex items-center gap-2 border border-gray-200 px-3"><Search size={15} className="text-gray-500"/><input aria-label="Search leads" value={search} onChange={e => setSearch(e.target.value)} placeholder="Name, phone, email, interest" className="h-10 min-w-0 flex-1 text-sm outline-none"/></label>
         <select aria-label="Filter by status" value={stage} onChange={e => setStage(e.target.value)} className={field}><option value="all">All statuses</option>{leadStages.filter(key => key !== "new_meta_lead").map(key => <option key={key} value={key}>{stageName(key)}</option>)}</select>
-        <select aria-label="Filter by source" value={source} onChange={e => setSource(e.target.value)} className={field}><option value="all">All sources</option>{["meta_lead_ads", "facebook_landing_page", "manual"].map(key => <option key={key} value={key}>{leadSource(key)}</option>)}</select>
+        <select aria-label="Filter by source" value={source} onChange={e => setSource(e.target.value)} className={field}><option value="all">All sources</option>{["meta_lead_ads", "facebook_landing_page", "website_account", "manual"].map(key => <option key={key} value={key}>{leadSource(key)}</option>)}</select>
         <select aria-label="Filter by campaign" value={campaign} onChange={e => setCampaign(e.target.value)} className={field}><option value="all">All campaigns</option>{campaigns.map(key => <option key={key} value={key}>{key}</option>)}</select>
       </div>
       {leads.isLoading && <p className="py-10 text-center text-sm text-gray-500">Loading leads…</p>}
       {leads.isError && <p role="alert" className="py-6 text-sm text-red-700">{leads.error.message}</p>}
       {leads.isSuccess && <div className="mt-5 overflow-x-auto"><table className="w-full min-w-[850px] text-left text-sm">
         <thead className="bg-[#f4f1eb] text-xs text-gray-600"><tr>{["Prospect","Interest","Source / campaign","Submitted","Status","Actions"].map(label => <th key={label} scope="col" className="p-3 font-semibold">{label}</th>)}</tr></thead>
-        <tbody>{filtered.map(lead => <tr key={lead.id} className="border-b border-gray-100 align-top hover:bg-[#fbfaf7]">
-          <td className="p-3"><p className="font-semibold">{lead.contactName || "Unnamed lead"}</p><p className="mt-1 text-xs break-all text-gray-600">{lead.contactEmail || "No email"}</p><p className="mt-1 text-xs text-gray-600">{lead.contactPhone || "No phone"}</p></td>
+        <tbody>{filtered.slice((currentPage - 1) * 25, currentPage * 25).map(lead => <tr key={lead.id} className="border-b border-gray-100 align-top hover:bg-[#fbfaf7]">
+          <td className="p-3"><p className="font-semibold">{lead.contactName || "Unnamed lead"}</p><p className="mt-1 text-xs break-all text-gray-600">{lead.contactEmail || "No email"}</p><p className="mt-1 text-xs text-gray-600">{lead.contactPhone || "No phone"}</p>{lead.account && <p className="mt-1 text-xs font-medium text-[#8a6513]">Registered account · {lead.account.transactionCount} journeys</p>}</td>
           <td className="p-3">{lead.interest || lead.latestMetaAttribution?.mappedInterest || "—"}</td>
           <td className="p-3"><p>{leadSource(lead.primarySource)}</p><p className="mt-1 max-w-[180px] text-xs text-gray-500">{lead.latestMetaAttribution?.campaignName || lead.latestMetaAttribution?.campaignId || "—"}</p></td>
           <td className="p-3 text-xs">{leadDate(lead.latestMetaAttribution?.submittedAt ?? lead.firstSeenAt)}</td>
@@ -205,14 +214,22 @@ function AdminLeads() {
           <td className="p-3"><div className="flex items-center gap-3">
             {lead.contactPhone && <a href={`tel:${lead.contactPhone.replace(/[^+\d]/g, "")}`} aria-label="Call lead" title="Call lead"><Phone size={16}/></a>}
             {lead.contactEmail && <a href={`mailto:${encodeURIComponent(lead.contactEmail)}`} aria-label="Email lead" title="Email lead"><Mail size={16}/></a>}
-            <button type="button" onClick={() => { setSelected(lead.id); setNextStage(lead.stage); setNote(""); save.reset(); }} className="font-semibold underline underline-offset-4">Open</button>
+            <button type="button" onClick={() => { setSelected(lead.id); setNextStage(lead.stage); setNote(""); save.reset(); openRegistered.reset(); }} className="font-semibold underline underline-offset-4">Open</button>
           </div></td>
         </tr>)}{!filtered.length && <tr><td colSpan={6} className="py-12 text-center text-gray-500">{records.length ? "No leads match your filters." : "No leads received yet."}</td></tr>}</tbody>
       </table></div>}
-      {leads.data?.length === 100 && <p className="mt-4 text-xs text-gray-500">Showing the 100 most recently active records.</p>}
+      {leads.isSuccess && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm"><p className="text-gray-500">Showing {filtered.length ? (currentPage - 1) * 25 + 1 : 0}–{Math.min(currentPage * 25, filtered.length)} of {filtered.length}</p><div className="flex gap-2"><button type="button" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)} className="border border-gray-300 px-3 py-2 disabled:opacity-40">Previous</button><button type="button" disabled={currentPage >= totalPages} onClick={() => setPage(currentPage + 1)} className="border border-gray-300 px-3 py-2 disabled:opacity-40">Next</button></div></div>}
     </section>
     {selected !== null && <section className="border border-[#ded8cf] bg-white p-5 sm:p-6">
-      <div className="flex justify-between gap-3"><h3 className="text-lg font-bold">{detail.data?.lead.contactName || "Lead details"}</h3><button type="button" onClick={() => setSelected(null)} className="text-sm underline">Close</button></div>
+      <div className="flex justify-between gap-3"><h3 className="text-lg font-bold">{detail.data?.lead.contactName || selectedRecord?.contactName || "Lead details"}</h3><button type="button" onClick={() => setSelected(null)} className="text-sm underline">Close</button></div>
+      {selectedRecord?.account && <div className="mt-4 border border-gray-200 bg-[#fbfaf7] p-4 text-sm">
+        <h4 className="font-semibold">Registered DreamCarz profile</h4>
+        <p className="mt-2 text-gray-600">{selectedRecord.account.email || "No email"} · {selectedRecord.account.phone || "No phone"}</p>
+        <p className="mt-1 text-xs text-gray-500">Account created {leadDate(selectedRecord.account.createdAt)} · Last sign-in {leadDate(selectedRecord.account.lastSignedIn)}</p>
+        <h5 className="mt-4 font-semibold">Application and transaction history</h5>
+        {selectedRecord.account.transactions.length ? <div className="mt-2 space-y-2">{selectedRecord.account.transactions.map(transaction => <div key={transaction.reference} className="flex flex-wrap justify-between gap-2 border-t border-gray-200 pt-2"><div><p className="font-medium">{transaction.vehicleName}</p><p className="text-xs text-gray-500">{transaction.reference} · {transaction.transactionType}</p></div><div className="text-xs text-gray-600">{transaction.status.replaceAll("_", " ")} · {leadDate(transaction.updatedAt)}</div></div>)}</div> : <p className="mt-2 text-xs text-gray-500">No vehicle applications or transactions recorded.</p>}
+      </div>}
+      {selected < 0 && <div className="mt-4"><button type="button" disabled={openRegistered.isPending} onClick={() => openRegistered.mutate({ userId: -selected })} className="bg-black px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">{openRegistered.isPending ? "Opening…" : "Start follow-up"}</button>{openRegistered.error && <p role="alert" className="mt-2 text-sm text-red-700">{openRegistered.error.message}</p>}</div>}
       {detail.isLoading && <p className="mt-4 text-sm text-gray-500">Loading details…</p>}
       {detail.isError && <p role="alert" className="mt-4 text-sm text-red-700">{detail.error.message}</p>}
       {detail.data && <div className="mt-4 grid gap-6 lg:grid-cols-2">
