@@ -74,6 +74,7 @@ import {
   transactionAdjustments,
   referralConversionEvents,
   marketingLeads,
+  marketingLeadActivities,
   metaLeadRecords,
   investmentOpportunities,
   investmentInterestIndications,
@@ -3563,6 +3564,32 @@ export const appRouter = router({
         } catch (error) {
           return metaLeadTrpcError(error);
         }
+      }),
+
+    updateMarketingLead: adminProcedure
+      .input(z.object({
+        marketingLeadId: z.number().int().positive(),
+        stage: z.enum(["new", "new_meta_lead", "contacted", "qualified", "converted", "closed"]),
+        note: z.string().trim().max(255).optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Lead management is temporarily unavailable." });
+        await db.transaction(async tx => {
+          const [lead] = await tx.select().from(marketingLeads).where(eq(marketingLeads.id, input.marketingLeadId)).limit(1);
+          if (!lead) throw new TRPCError({ code: "NOT_FOUND", message: "Lead not found." });
+          if (lead.stage === input.stage && !input.note) return;
+          await tx.update(marketingLeads).set({ stage: input.stage, lastActivityAt: new Date() }).where(eq(marketingLeads.id, lead.id));
+          if (lead.stage !== input.stage) await tx.insert(marketingLeadActivities).values({
+            marketingLeadId: lead.id, eventType: "stage_updated", actorType: "administrator",
+            summary: `Stage changed to ${input.stage.replaceAll("_", " ")}`,
+          });
+          if (input.note) await tx.insert(marketingLeadActivities).values({
+            marketingLeadId: lead.id, eventType: "stage_updated", actorType: "administrator",
+            summary: input.note,
+          });
+        });
+        return { success: true };
       }),
 
     marketingLeadDetail: adminProcedure
