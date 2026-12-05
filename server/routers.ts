@@ -296,7 +296,7 @@ function isDirectoryTest(email: string | null | undefined, name: string | null |
   return /@example\.(test|invalid)$/i.test(email ?? "") || /^DreamCarz Auth Smoke Test$/i.test(name ?? "");
 }
 
-async function loadAdminAccountDirectory(db: NonNullable<Awaited<ReturnType<typeof getDb>>>) {
+export async function loadAdminAccountDirectory(db: NonNullable<Awaited<ReturnType<typeof getDb>>>) {
   const [accounts, transactions, leads, staffAssignments] = await Promise.all([
     db.select({
       id: users.id, name: users.name, email: users.email, role: users.role,
@@ -347,6 +347,44 @@ async function loadAdminAccountDirectory(db: NonNullable<Awaited<ReturnType<type
     };
   });
   return { rows, leads, accountForLead };
+}
+
+
+export async function getDreamcarzSmsCampaignRecipients() {
+  const db = await getDb();
+  if (!db) throw new Error("DreamCarz database is unavailable.");
+  const { rows, leads, accountForLead } = await loadAdminAccountDirectory(db);
+  const accounts = new Map(rows.map(account => [account.id, account]));
+  const testMetaRows = leads.length ? await db.select({ marketingLeadId: metaLeadRecords.marketingLeadId })
+    .from(metaLeadRecords)
+    .where(and(inArray(metaLeadRecords.marketingLeadId, leads.map(lead => lead.id)), eq(metaLeadRecords.isTestLead, true))) : [];
+  const testLeadIds = new Set(testMetaRows.map(record => record.marketingLeadId));
+  const recipients: Array<{ name: string; phone: string }> = [];
+  const seenPhones = new Set<string>();
+  const linkedAccountIds = new Set<number | null>();
+
+  const addRecipient = (name: string | null | undefined, rawPhone: string | null | undefined) => {
+    const digits = rawPhone?.replace(/\D/g, "") ?? "";
+    const national = digits.length === 11 && digits.startsWith("1") ? digits.slice(1) : digits;
+    if (national.length !== 10 || seenPhones.has(national)) return;
+    seenPhones.add(national);
+    recipients.push({ name: name?.trim().slice(0, 160) || "DreamCarz lead", phone: `+1${national}` });
+  };
+
+  for (const lead of leads) {
+    const accountId = accountForLead(lead);
+    const account = accountId === null ? null : accounts.get(accountId) ?? null;
+    if (account?.staff || account?.test || testLeadIds.has(lead.id)) continue;
+    linkedAccountIds.add(accountId);
+    addRecipient(lead.contactName || account?.name, lead.contactPhone || account?.phone);
+  }
+
+  for (const account of rows) {
+    if (account.staff || account.test || account.converted || linkedAccountIds.has(account.id)) continue;
+    addRecipient(account.name, account.phone);
+  }
+
+  return recipients;
 }
 
 async function recordVehiclePassportActivity(
