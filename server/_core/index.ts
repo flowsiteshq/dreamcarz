@@ -54,6 +54,25 @@ async function startServer() {
   registerGoogleOAuthRoutes(app);
   registerDreamCarzZoomRoute(app);
   registerMetaLeadAdsRetryRoute(app);
+
+  app.get("/api/integrations/dreamcarz-sms/recipients", async (req, res) => {
+    const expected = process.env.DREAMCARZ_SMS_RELAY_SECRET?.trim() ?? "";
+    const received = /^Bearer\s+(.+)$/i.exec(req.header("authorization") ?? "")?.[1] ?? "";
+    const expectedBytes = Buffer.from(expected);
+    const receivedBytes = Buffer.from(received);
+    const authorized = expectedBytes.length > 0
+      && expectedBytes.length === receivedBytes.length
+      && crypto.timingSafeEqual(expectedBytes, receivedBytes);
+    if (!authorized) return res.status(401).json({ ok: false });
+    try {
+      const recipients = await getDreamcarzSmsCampaignRecipients();
+      return res.json({ ok: true, count: recipients.length, recipients });
+    } catch {
+      console.error("[DreamCarz SMS Relay] Unable to load recipients");
+      return res.status(503).json({ ok: false });
+    }
+  });
+
   // tRPC API
   app.use(
     "/api/trpc",
