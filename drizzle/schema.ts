@@ -53,6 +53,33 @@ export const passwordResetTokens = mysqlTable("password_reset_tokens", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 
+/** Member-requested appointments and their staff-managed scheduling status. */
+export const appointments = mysqlTable("appointments", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  appointmentType: mysqlEnum("appointmentType", ["rental_consultation", "rent_to_own_consultation", "vehicle_viewing", "pickup_or_return", "verification_help", "service_appointment", "account_support"]).notNull(),
+  locationCode: mysqlEnum("locationCode", ["lanham_md", "houston_tx"]).notNull(),
+  appointmentDate: varchar("appointmentDate", { length: 10 }).notNull(),
+  appointmentTime: varchar("appointmentTime", { length: 5 }).notNull(),
+  timezone: varchar("timezone", { length: 64 }).notNull(),
+  durationMinutes: int("durationMinutes").default(30).notNull(),
+  slotKey: varchar("slotKey", { length: 64 }),
+  contactName: varchar("contactName", { length: 160 }).notNull(),
+  contactEmail: varchar("contactEmail", { length: 320 }).notNull(),
+  contactPhone: varchar("contactPhone", { length: 32 }).notNull(),
+  notes: text("notes"),
+  status: mysqlEnum("status", ["requested", "confirmed", "completed", "cancelled", "reschedule_requested", "no_show"]).default("requested").notNull(),
+  adminNote: text("adminNote"),
+  reviewedByUserId: int("reviewedByUserId"),
+  reviewedAt: timestamp("reviewedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [
+  uniqueIndex("appointments_active_slot_unique").on(table.slotKey),
+  index("appointments_user_date_idx").on(table.userId, table.appointmentDate),
+  index("appointments_status_date_idx").on(table.status, table.appointmentDate),
+]);
+
 /** Requests for staff/admin access, reviewed by the super administrator. */
 export const adminAccessRequests = mysqlTable("admin_access_requests", {
   id: int("id").autoincrement().primaryKey(),

@@ -36,6 +36,7 @@ const dashboardActions = [
 ] as const;
 
 const quickActions = [
+  { icon: CalendarDays, label: "Schedule appointment", href: "/dashboard/appointments" },
   { icon: ShieldCheck, label: "Verify identity", href: "/dashboard/dreamcarz-id" },
   { icon: FileText, label: "Upload documents", href: "/dashboard/rental-setup" },
   { icon: CreditCard, label: "Payments", href: "/dashboard/payments" },

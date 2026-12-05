@@ -21,6 +21,7 @@ const TermsConditions = lazy(() => import("./pages/TermsConditions"));
 const CookiePolicy = lazy(() => import("./pages/CookiePolicy"));
 const MyVehicles = lazy(() => import("./pages/dashboard/MyVehicles"));
 const Reservations = lazy(() => import("./pages/dashboard/Reservations"));
+const Appointments = lazy(() => import("./pages/dashboard/Appointments"));
 const MembershipPage = lazy(() => import("./pages/dashboard/MembershipPage"));
 const Payments = lazy(() => import("./pages/dashboard/Payments"));
 const Rewards = lazy(() => import("./pages/dashboard/Rewards"));
@@ -92,6 +93,7 @@ function Router() {
       <Route path="/dashboard/dream-journey" component={DreamJourney} />
       <Route path="/dashboard/vehicles" component={MyVehicles} />
       <Route path="/dashboard/reservations" component={Reservations} />
+      <Route path="/dashboard/appointments" component={Appointments} />
       <Route path="/dashboard/membership" component={MembershipPage} />
       <Route path="/dashboard/payments" component={Payments} />
       <Route path="/dashboard/rewards" component={Rewards} />

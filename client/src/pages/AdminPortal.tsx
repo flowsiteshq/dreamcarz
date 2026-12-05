@@ -2,7 +2,7 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { AdminOperationsContent } from "@/pages/dashboard/AdminOperations";
 import FleetPilot from "@/pages/dashboard/FleetPilot";
-import { AlertTriangle, Bell, Car, ChevronRight, ClipboardCheck, FileText, KeyRound, Loader2, LogOut, Menu, PlugZap, ShieldCheck, Users, UserPlus, Phone, Mail, Search, RefreshCw, Wrench, Handshake } from "lucide-react";
+import { AlertTriangle, Bell, CalendarCheck, Car, ChevronRight, ClipboardCheck, FileText, KeyRound, Loader2, LogOut, Menu, PlugZap, ShieldCheck, Users, UserPlus, Phone, Mail, Search, RefreshCw, Wrench, Handshake } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 
 const adminLinks = [
@@ -11,6 +11,7 @@ const adminLinks = [
   { label: "Fleet funding pilot", id: "admin-fleet-pilot", icon: Car },
   { label: "Tickets", id: "admin-tickets", icon: FileText },
   { label: "Leads", id: "admin-leads", icon: UserPlus },
+  { label: "Appointments", id: "admin-appointments", icon: CalendarCheck },
   { label: "Customers", id: "admin-customers", icon: Users },
   { label: "Partner Directory", id: "admin-partners", icon: Handshake },
   { label: "Rentals & sales", id: "admin-rentals", icon: ClipboardCheck },

@@ -3,7 +3,8 @@
     "preDeployCommand": [
       "node scripts/applyFleetTicketMigration.mjs",
       "node scripts/applyFleetPilotMigration.mjs",
-      "node scripts/applyRentToOwnIntakeMigration.mjs"
+      "node scripts/applyRentToOwnIntakeMigration.mjs",
+      "node scripts/applyAppointmentMigration.mjs"
     ]
   }
 }

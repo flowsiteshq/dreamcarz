@@ -1,0 +1,34 @@
+import mysql from "mysql2/promise";
+
+if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required.");
+
+const connection = await mysql.createConnection(process.env.DATABASE_URL);
+try {
+  await connection.execute(`CREATE TABLE IF NOT EXISTS appointments (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    userId INT NOT NULL,
+    appointmentType ENUM('rental_consultation','rent_to_own_consultation','vehicle_viewing','pickup_or_return','verification_help','service_appointment','account_support') NOT NULL,
+    locationCode ENUM('lanham_md','houston_tx') NOT NULL,
+    appointmentDate VARCHAR(10) NOT NULL,
+    appointmentTime VARCHAR(5) NOT NULL,
+    timezone VARCHAR(64) NOT NULL,
+    durationMinutes INT NOT NULL DEFAULT 30,
+    slotKey VARCHAR(64) NULL,
+    contactName VARCHAR(160) NOT NULL,
+    contactEmail VARCHAR(320) NOT NULL,
+    contactPhone VARCHAR(32) NOT NULL,
+    notes TEXT NULL,
+    status ENUM('requested','confirmed','completed','cancelled','reschedule_requested','no_show') NOT NULL DEFAULT 'requested',
+    adminNote TEXT NULL,
+    reviewedByUserId INT NULL,
+    reviewedAt TIMESTAMP NULL,
+    createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updatedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE INDEX appointments_active_slot_unique (slotKey),
+    INDEX appointments_user_date_idx (userId, appointmentDate),
+    INDEX appointments_status_date_idx (status, appointmentDate)
+  )`);
+  console.log("Appointment scheduling schema ready.");
+} finally {
+  await connection.end();
+}
