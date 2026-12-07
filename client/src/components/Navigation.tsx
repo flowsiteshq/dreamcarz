@@ -7,6 +7,7 @@ const links = [
   { href: "/fleet", label: "Vehicles" },
   { href: "/rent-to-own", label: "Rent to Own" },
   { href: "/pricing", label: "Rental Rates" },
+  { href: "/appointments", label: "Book a Visit" },
 ] as const;
 
 export default function Navigation() {
@@ -22,10 +23,10 @@ export default function Navigation() {
         <img src="/manus-storage/logo-light-mark-crop_649262e4.png" alt="DC" className="h-9 w-auto" />
         <span className="border-l border-white/35 pl-3 text-[15px] font-semibold tracking-[0.28em] text-white">DREAMCARZ</span>
       </Link>
-      <nav className="hidden items-center gap-10 lg:flex" aria-label="Primary navigation">
+      <nav className="hidden items-center gap-6 lg:flex" aria-label="Primary navigation">
         {links.map((link) => <Link key={link.href} href={link.href} className={`text-sm font-medium transition-colors hover:text-[#e0bb65] ${location === link.href ? "text-[#e0bb65]" : "text-white/85"}`}>{link.label}</Link>)}
       </nav>
-      <div className="hidden items-center gap-8 lg:flex">
+      <div className="hidden items-center gap-4 lg:flex">
         {loading ? <span className="h-9 w-20 animate-pulse rounded bg-white/10" /> : isAuthenticated ? <><Link href="/dashboard" className="text-sm font-medium text-white/85 hover:text-white">My Account</Link><button type="button" onClick={() => logout()} className="text-sm font-medium text-white/65 hover:text-white">Sign Out</button></> : <Link href="/login" className="text-sm font-medium text-white/90 hover:text-[#e0bb65]">Sign In</Link>}
         <Link href="/get-started?program=rent-to-own" className="rounded-md bg-[#d7ad52] px-5 py-2.5 text-sm font-bold text-[#171512] transition hover:bg-[#e6c36d]">Apply for a Vehicle</Link>
       </div>

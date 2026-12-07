@@ -53,10 +53,10 @@ export const passwordResetTokens = mysqlTable("password_reset_tokens", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 
-/** Member-requested appointments and their staff-managed scheduling status. */
+/** Guest and member appointments and their staff-managed scheduling status. */
 export const appointments = mysqlTable("appointments", {
   id: int("id").autoincrement().primaryKey(),
-  userId: int("userId").notNull(),
+  userId: int("userId"),
   appointmentType: mysqlEnum("appointmentType", ["rental_consultation", "rent_to_own_consultation", "vehicle_viewing", "pickup_or_return", "verification_help", "service_appointment", "account_support"]).notNull(),
   locationCode: mysqlEnum("locationCode", ["lanham_md", "houston_tx"]).notNull(),
   appointmentDate: varchar("appointmentDate", { length: 10 }).notNull(),

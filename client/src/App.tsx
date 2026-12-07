@@ -85,6 +85,7 @@ function Router() {
       <Route path="/agent" component={Agent} />
       <Route path="/login" component={Login} />
       <Route path="/contact" component={Contact} />
+      <Route path="/appointments"><Appointments guest /></Route>
       <Route path="/privacy-policy" component={PrivacyPolicy} />
       <Route path="/terms" component={TermsConditions} />
       <Route path="/cookie-policy" component={CookiePolicy} />

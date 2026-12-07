@@ -600,12 +600,14 @@ export const appRouter = router({
       appointmentTypes: Object.entries(DREAMCARZ_APPOINTMENT_TYPES).map(([code, label]) => ({ code, label })),
     })),
 
-    availability: protectedProcedure
+    availability: publicProcedure
       .input(z.object({
         locationCode: z.enum(["lanham_md", "houston_tx"]),
         appointmentDate: z.string().trim().length(10),
       }))
-      .query(async ({ input }) => {
+      .query(async ({ ctx, input }) => {
+        const availabilityLimit = consumeRateLimit({ key: rateLimitKey(ctx.req, "appointment_availability", "public"), limit: 120, windowMs: 60_000 });
+        if (!availabilityLimit.allowed) throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Please wait before checking more appointment times." });
         const { location } = validateAppointmentDate(input.locationCode, input.appointmentDate);
         const db = await getDb();
         if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Appointment availability is temporarily unavailable." });
@@ -630,7 +632,7 @@ export const appRouter = router({
       return db.select().from(appointments).where(eq(appointments.userId, ctx.user.id)).orderBy(desc(appointments.appointmentDate), desc(appointments.appointmentTime));
     }),
 
-    create: protectedProcedure
+    create: publicProcedure
       .input(z.object({
         appointmentType: z.enum(["rental_consultation", "rent_to_own_consultation", "vehicle_viewing", "pickup_or_return", "verification_help", "service_appointment", "account_support"]),
         locationCode: z.enum(["lanham_md", "houston_tx"]),
@@ -642,19 +644,25 @@ export const appRouter = router({
         notes: z.string().trim().max(1_500).optional(),
       }))
       .mutation(async ({ ctx, input }) => {
-        const scheduleLimit = consumeRateLimit({ key: rateLimitKey(ctx.req, "appointment_create", String(ctx.user.id)), limit: 8, windowMs: 24 * 60 * 60_000 });
+        const userId = ctx.user?.id ?? null;
+        const phoneDigits = input.contactPhone.replace(/\D/g, "");
+        if (userId === null && !/^(?:1)?[2-9]\d{9}$/.test(phoneDigits)) throw new TRPCError({ code: "BAD_REQUEST", message: "Enter a valid 10-digit US phone number." });
+        const contactPhone = userId === null ? "+1" + phoneDigits.slice(-10) : input.contactPhone;
+        const scheduleLimit = consumeRateLimit({ key: rateLimitKey(ctx.req, "appointment_create", userId === null ? "guest" : String(userId)), limit: 8, windowMs: 24 * 60 * 60_000 });
         if (!scheduleLimit.allowed) throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Too many appointment requests. Please contact DreamCarz if you need immediate help." });
         const location = validateAppointmentSlot(input.locationCode, input.appointmentDate, input.appointmentTime);
         const db = await getDb();
         if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Appointment scheduling is temporarily unavailable." });
         const active = await db.select({ id: appointments.id }).from(appointments).where(and(
-          eq(appointments.userId, ctx.user.id),
+          userId === null
+            ? and(isNull(appointments.userId), or(eq(appointments.contactPhone, contactPhone), eq(appointments.contactEmail, input.contactEmail.toLowerCase())))
+            : eq(appointments.userId, userId),
           inArray(appointments.status, ["requested", "confirmed", "reschedule_requested"]),
         )).limit(5);
         if (active.length >= 3) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "You already have three active appointments. Cancel one or contact DreamCarz for help." });
         try {
           const created = await db.insert(appointments).values({
-            userId: ctx.user.id,
+            userId,
             appointmentType: input.appointmentType,
             locationCode: input.locationCode,
             appointmentDate: input.appointmentDate,
@@ -663,12 +671,12 @@ export const appRouter = router({
             slotKey: appointmentSlotKey(input.locationCode, input.appointmentDate, input.appointmentTime),
             contactName: input.contactName,
             contactEmail: input.contactEmail.toLowerCase(),
-            contactPhone: input.contactPhone,
+            contactPhone,
             notes: input.notes || null,
           });
           const id = Number(created[0].insertId);
-          await db.insert(customerNotifications).values({
-            userId: ctx.user.id,
+          if (userId !== null) await db.insert(customerNotifications).values({
+            userId,
             category: "account",
             title: "Appointment request received",
             body: `Your ${DREAMCARZ_APPOINTMENT_TYPES[input.appointmentType]} request for ${input.appointmentDate} at ${input.appointmentTime} is awaiting confirmation.`,
@@ -740,7 +748,7 @@ export const appRouter = router({
           if (isDuplicateEntry(error)) throw new TRPCError({ code: "CONFLICT", message: "That appointment time is already reserved." });
           throw error;
         }
-        await db.insert(customerNotifications).values({
+        if (record.userId !== null) await db.insert(customerNotifications).values({
           userId: record.userId,
           category: "account",
           title: `Appointment ${input.status.replaceAll("_", " ")}`,

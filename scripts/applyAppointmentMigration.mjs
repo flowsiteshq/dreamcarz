@@ -6,7 +6,7 @@ const connection = await mysql.createConnection(process.env.DATABASE_URL);
 try {
   await connection.execute(`CREATE TABLE IF NOT EXISTS appointments (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    userId INT NOT NULL,
+    userId INT NULL,
     appointmentType ENUM('rental_consultation','rent_to_own_consultation','vehicle_viewing','pickup_or_return','verification_help','service_appointment','account_support') NOT NULL,
     locationCode ENUM('lanham_md','houston_tx') NOT NULL,
     appointmentDate VARCHAR(10) NOT NULL,
@@ -28,6 +28,10 @@ try {
     INDEX appointments_user_date_idx (userId, appointmentDate),
     INDEX appointments_status_date_idx (status, appointmentDate)
   )`);
+  const [columns] = await connection.query("SHOW COLUMNS FROM appointments LIKE 'userId'");
+  if (columns[0]?.Null === "NO") {
+    await connection.execute("ALTER TABLE appointments MODIFY COLUMN userId INT NULL");
+  }
   console.log("Appointment scheduling schema ready.");
 } finally {
   await connection.end();
