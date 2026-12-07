@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("./db", () => ({ getDb: vi.fn() }));
 
 import { getDb } from "./db";
-import { formatStaffLeadContactAlert, getStaffOperationalAlertStatus, queueStaffOperationalAlert } from "./staffSms";
+import { formatStaffAppointmentAlert, formatStaffLeadContactAlert, getStaffOperationalAlertStatus, queueStaffOperationalAlert } from "./staffSms";
 
 const mockedGetDb = vi.mocked(getDb);
 const alertEnvKeys = [
@@ -62,6 +62,22 @@ describe("staff operational alerts", () => {
     expect(message).toContain("Interest: Rent / SUV");
     expect(message).toContain("Source: Facebook / Instagram Instant Form");
     expect(message).not.toContain("payment");
+    expect(message.length).toBeLessThanOrEqual(480);
+  });
+
+  it("formats an appointment alert with the visit time, contact, and staff link", () => {
+    const message = formatStaffAppointmentAlert({
+      contactName: "Appointment Tester",
+      contactPhone: "+12025550100",
+      appointmentType: "Rent-to-own consultation",
+      appointmentDate: "2026-12-07",
+      appointmentTime: "1:00 PM",
+      location: "Lanham, Maryland",
+    });
+    expect(message).toContain("NEW APPOINTMENT REQUEST");
+    expect(message).toContain("2026-12-07 at 1:00 PM");
+    expect(message).toContain("Lanham, Maryland");
+    expect(message).toContain("https://dreamcarz.io/admin?section=appointments");
     expect(message.length).toBeLessThanOrEqual(480);
   });
 

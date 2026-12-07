@@ -805,8 +805,8 @@ export const associateEnrollmentEvents = mysqlTable("associate_enrollment_events
  */
 export const staffSmsNotifications = mysqlTable("staff_sms_notifications", {
   id: int("id").autoincrement().primaryKey(),
-  eventType: mysqlEnum("eventType", ["marketing_opt_in", "associate_opt_in", "associate_enrollment_activated"]).notNull(),
-  sourceRecordType: mysqlEnum("sourceRecordType", ["marketing_lead", "advertising_lead", "associate_lead", "associate_enrollment"]).notNull(),
+  eventType: mysqlEnum("eventType", ["marketing_opt_in", "associate_opt_in", "associate_enrollment_activated", "appointment_requested"]).notNull(),
+  sourceRecordType: mysqlEnum("sourceRecordType", ["marketing_lead", "advertising_lead", "associate_lead", "associate_enrollment", "appointment"]).notNull(),
   sourceRecordId: varchar("sourceRecordId", { length: 160 }).notNull(),
   deliveryKey: varchar("deliveryKey", { length: 255 }).notNull().unique(),
   recipientHash: varchar("recipientHash", { length: 64 }).notNull(),

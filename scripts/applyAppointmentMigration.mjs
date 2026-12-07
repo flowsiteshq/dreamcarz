@@ -49,7 +49,16 @@ try {
       await connection.execute(`ALTER TABLE appointments ADD COLUMN ${name} ${definition}`);
     }
   }
-  console.log("Appointment scheduling and SMS consent schema ready.");
+  const [alertColumns] = await connection.query("SHOW COLUMNS FROM staff_sms_notifications");
+  const eventColumn = alertColumns.find(column => column.Field === "eventType");
+  const recordColumn = alertColumns.find(column => column.Field === "sourceRecordType");
+  if (!eventColumn?.Type.includes("'appointment_requested'")) {
+    await connection.execute("ALTER TABLE staff_sms_notifications MODIFY COLUMN eventType ENUM('marketing_opt_in','associate_opt_in','associate_enrollment_activated','appointment_requested') NOT NULL");
+  }
+  if (!recordColumn?.Type.includes("'appointment'")) {
+    await connection.execute("ALTER TABLE staff_sms_notifications MODIFY COLUMN sourceRecordType ENUM('marketing_lead','advertising_lead','associate_lead','associate_enrollment','appointment') NOT NULL");
+  }
+  console.log("Appointment scheduling, SMS consent, and staff alert schema ready.");
 } finally {
   await connection.end();
 }

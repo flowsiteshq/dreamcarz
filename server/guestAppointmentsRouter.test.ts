@@ -1,10 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./db", () => ({ getDb: vi.fn() }));
+vi.mock("./staffSms", async importOriginal => ({
+  ...await importOriginal<typeof import("./staffSms")>(),
+  queueStaffOperationalAlert: vi.fn().mockResolvedValue({ queued: 1, status: "queued" }),
+}));
 
 import { getDb } from "./db";
 import { appRouter } from "./routers";
 import { appointments } from "../drizzle/schema";
+import { queueStaffOperationalAlert } from "./staffSms";
 import { APPOINTMENT_SMS_CONSENT } from "../shared/appointments";
 import { resetRateLimitsForTests } from "./rateLimit";
 
@@ -25,6 +30,7 @@ describe("guest appointment scheduling", () => {
     vi.setSystemTime(new Date("2026-12-07T15:00:00Z"));
     vi.mocked(getDb).mockReset();
     resetRateLimitsForTests();
+    vi.mocked(queueStaffOperationalAlert).mockClear();
   });
 
   afterEach(() => vi.useRealTimers());
@@ -44,6 +50,13 @@ describe("guest appointment scheduling", () => {
     await expect(appRouter.createCaller(guestContext as never).appointments.create(request)).resolves.toEqual({ success: true, id: 42 });
     expect(insert).toHaveBeenCalledTimes(1);
     expect(insert).toHaveBeenCalledWith(appointments);
+    expect(queueStaffOperationalAlert).toHaveBeenCalledTimes(1);
+    expect(queueStaffOperationalAlert).toHaveBeenCalledWith(expect.objectContaining({
+      eventType: "appointment_requested",
+      sourceRecordType: "appointment",
+      sourceRecordId: 42,
+      message: expect.stringContaining("2026-12-07 at 1:00 PM"),
+    }), { backgroundDelivery: true });
     expect(values).toHaveBeenCalledWith(expect.objectContaining({ userId: null, contactPhone: "+12025550100", slotKey: "lanham_md|2026-12-07|13:00", smsAppointmentConsent: false, smsMarketingConsent: false, smsConsentVersion: null, smsConsentRecordedAt: null }));
   });
 
@@ -57,6 +70,13 @@ describe("guest appointment scheduling", () => {
       smsAppointmentConsent: true, smsMarketingConsent: false,
       smsConsentVersion: APPOINTMENT_SMS_CONSENT.version, smsConsentRecordedAt: new Date("2026-12-07T15:00:00Z"),
     }));
+  });
+
+  it("does not alert staff when a slot was already reserved", async () => {
+    const values = vi.fn().mockRejectedValue({ code: "ER_DUP_ENTRY" });
+    vi.mocked(getDb).mockResolvedValue({ select: () => ({ from: () => ({ where: () => ({ limit: async () => [] }) }) }), insert: () => ({ values }) } as never);
+    await expect(appRouter.createCaller(guestContext as never).appointments.create(request)).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(queueStaffOperationalAlert).not.toHaveBeenCalled();
   });
 
   it("keeps personal bookings and staff management private", async () => {

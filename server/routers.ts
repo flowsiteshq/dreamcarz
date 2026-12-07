@@ -135,13 +135,14 @@ import { findComingSoonVehicle } from "../shared/comingSoonVehicles";
 import { resolveConciergeVehicleRequest } from "../shared/conciergeVehicleRequest";
 import { ASSOCIATE_ENROLLMENT_FEE_CENTS, ASSOCIATE_ENROLLMENT_SKU, ASSOCIATE_MONTHLY_FEE_CENTS, createAssociateMonthlySubscription, ensureAssociateEnrollmentProduct } from "./associateBilling";
 import { MetaLeadProcessingError, getMarketingLeadDetail, getMetaLeadAdminStatus, listMarketingLeads, processConfiguredDueMetaLeadEvents, refreshMetaLeadConnectionStatus, requestMetaLeadTest, retryMetaLeadEvent, subscribeMetaLeadPageLeadgen } from "./metaLeadAds";
-import { formatStaffLeadContactAlert, queueStaffOperationalAlert } from "./staffSms";
+import { formatStaffAppointmentAlert, formatStaffLeadContactAlert, queueStaffOperationalAlert } from "./staffSms";
 import { calculateInvestorProjection, INVESTOR_TARGET_RAISE_CENTS } from "./investorPortal";
 import { ENV } from "./_core/env";
 import { sendPasswordResetEmail } from "./passwordResetEmail";
 import {
   appointmentTimesForDate,
   APPOINTMENT_SMS_CONSENT,
+  formatAppointmentTime,
   DREAMCARZ_APPOINTMENT_LOCATIONS,
   DREAMCARZ_APPOINTMENT_TYPES,
   isRealCalendarDate,
@@ -705,6 +706,24 @@ export const appRouter = router({
             smsConsentRecordedAt: input.smsAppointmentConsent !== undefined || input.smsMarketingConsent !== undefined ? new Date() : null,
           });
           const id = Number(created[0].insertId);
+          try {
+            await queueStaffOperationalAlert({
+              eventType: "appointment_requested",
+              sourceRecordType: "appointment",
+              sourceRecordId: id,
+              deliveryVariant: "contact_details",
+              message: formatStaffAppointmentAlert({
+                contactName: input.contactName,
+                contactPhone,
+                appointmentType: DREAMCARZ_APPOINTMENT_TYPES[input.appointmentType],
+                appointmentDate: input.appointmentDate,
+                appointmentTime: formatAppointmentTime(input.appointmentTime),
+                location: location.name,
+              }),
+            }, { backgroundDelivery: true });
+          } catch {
+            console.error("[Appointments] Could not queue staff alert for appointment " + id);
+          }
           if (userId !== null) await db.insert(customerNotifications).values({
             userId,
             category: "account",

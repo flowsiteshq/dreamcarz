@@ -4,7 +4,7 @@ import { and, eq, inArray, lte, or } from "drizzle-orm";
 import { getDb } from "./db";
 import { staffSmsNotifications } from "../drizzle/schema";
 
-export type StaffAlertEventType = "marketing_opt_in" | "associate_opt_in" | "associate_enrollment_activated";
+export type StaffAlertEventType = "marketing_opt_in" | "associate_opt_in" | "associate_enrollment_activated" | "appointment_requested";
 
 type StaffAlertProvider = "zapier_email" | "gmail_tmobile_gateway";
 
@@ -21,7 +21,7 @@ type StaffAlertDeliveryConfig = {
 
 type StaffAlertQueueInput = {
   eventType: StaffAlertEventType;
-  sourceRecordType: "marketing_lead" | "advertising_lead" | "associate_lead" | "associate_enrollment";
+  sourceRecordType: "marketing_lead" | "advertising_lead" | "associate_lead" | "associate_enrollment" | "appointment";
   sourceRecordId: string | number;
   message: string;
   /** Separates an approved replay from a previous safe-reference-only alert. */
@@ -145,13 +145,33 @@ export function formatStaffLeadContactAlert(lead: StaffLeadContactAlert) {
   return message.slice(0, MESSAGE_MAX_LENGTH);
 }
 
+/** Includes only staff follow-up details, without customer notes or identity information. */
+export function formatStaffAppointmentAlert(appointment: {
+  contactName: string;
+  contactPhone: string;
+  appointmentType: string;
+  appointmentDate: string;
+  appointmentTime: string;
+  location: string;
+}) {
+  return [
+    "DreamCarz: NEW APPOINTMENT REQUEST",
+    "Name: " + leadAlertValue(appointment.contactName).slice(0, 100),
+    "Phone: " + leadAlertValue(appointment.contactPhone).slice(0, 32),
+    "Visit: " + appointment.appointmentType,
+    "When: " + appointment.appointmentDate + " at " + appointment.appointmentTime + " (local time)",
+    "Location: " + appointment.location,
+    "Confirm: https://dreamcarz.io/admin?section=appointments",
+  ].join("\n").slice(0, MESSAGE_MAX_LENGTH);
+}
+
 /**
  * Queues staff-only operational alerts. The user-approved contact-details
  * variant delivers a prospect's name, phone, email, interest, and source only
  * to the configured staff recipients. Payment data, account data, form answers,
  * tokens, and credentials are never placed in the payload.
  */
-export async function queueStaffOperationalAlert(input: StaffAlertQueueInput) {
+export async function queueStaffOperationalAlert(input: StaffAlertQueueInput, options: { backgroundDelivery?: boolean } = {}) {
   const db = await getDb();
   if (!db) return { queued: 0, status: "database_unavailable" as const };
 
@@ -198,7 +218,14 @@ export async function queueStaffOperationalAlert(input: StaffAlertQueueInput) {
     }
   }
 
-  if (targets.some(config => config.ready) && queued > 0) await processDueStaffOperationalAlerts(10);
+  if (targets.some(config => config.ready) && queued > 0) {
+    const delivery = processDueStaffOperationalAlerts(10);
+    if (options.backgroundDelivery) {
+      void delivery.catch(() => console.error("[Staff alerts] Delivery worker failed; queued alerts remain available for retry."));
+    } else {
+      await delivery;
+    }
+  }
   return { queued, status: targets.some(config => config.ready) ? "queued" as const : "disabled" as const };
 }
 
