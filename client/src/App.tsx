@@ -94,7 +94,7 @@ function Router() {
       <Route path="/dashboard/dream-journey" component={DreamJourney} />
       <Route path="/dashboard/vehicles" component={MyVehicles} />
       <Route path="/dashboard/reservations" component={Reservations} />
-      <Route path="/dashboard/appointments" component={Appointments} />
+      <Route path="/dashboard/appointments"><Appointments /></Route>
       <Route path="/dashboard/membership" component={MembershipPage} />
       <Route path="/dashboard/payments" component={Payments} />
       <Route path="/dashboard/rewards" component={Rewards} />
