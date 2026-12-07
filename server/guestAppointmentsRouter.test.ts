@@ -5,6 +5,7 @@ vi.mock("./db", () => ({ getDb: vi.fn() }));
 import { getDb } from "./db";
 import { appRouter } from "./routers";
 import { appointments } from "../drizzle/schema";
+import { APPOINTMENT_SMS_CONSENT } from "../shared/appointments";
 import { resetRateLimitsForTests } from "./rateLimit";
 
 const guestContext = { user: null, req: { headers: {}, ip: "127.0.0.1" }, res: {} };
@@ -43,7 +44,19 @@ describe("guest appointment scheduling", () => {
     await expect(appRouter.createCaller(guestContext as never).appointments.create(request)).resolves.toEqual({ success: true, id: 42 });
     expect(insert).toHaveBeenCalledTimes(1);
     expect(insert).toHaveBeenCalledWith(appointments);
-    expect(values).toHaveBeenCalledWith(expect.objectContaining({ userId: null, contactPhone: "+12025550100", slotKey: "lanham_md|2026-12-07|13:00" }));
+    expect(values).toHaveBeenCalledWith(expect.objectContaining({ userId: null, contactPhone: "+12025550100", slotKey: "lanham_md|2026-12-07|13:00", smsAppointmentConsent: false, smsMarketingConsent: false, smsConsentVersion: null, smsConsentRecordedAt: null }));
+  });
+
+  it("records separate affirmative consent choices and the disclosure version", async () => {
+    const values = vi.fn().mockResolvedValue([{ insertId: 43 }]);
+    vi.mocked(getDb).mockResolvedValue({ select: () => ({ from: () => ({ where: () => ({ limit: async () => [] }) }) }), insert: () => ({ values }) } as never);
+    await expect(appRouter.createCaller(guestContext as never).appointments.create({
+      ...request, smsAppointmentConsent: true, smsMarketingConsent: false,
+    })).resolves.toEqual({ success: true, id: 43 });
+    expect(values).toHaveBeenCalledWith(expect.objectContaining({
+      smsAppointmentConsent: true, smsMarketingConsent: false,
+      smsConsentVersion: APPOINTMENT_SMS_CONSENT.version, smsConsentRecordedAt: new Date("2026-12-07T15:00:00Z"),
+    }));
   });
 
   it("keeps personal bookings and staff management private", async () => {

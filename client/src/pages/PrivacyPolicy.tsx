@@ -5,7 +5,7 @@ import Footer from "@/components/Footer";
 const sections = [
   {
     title: "1. Introduction",
-    content: `DreamCarz Network ("Company," "we," "us," or "our") is committed to protecting your personal information and your right to privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you visit our website at dreamcarz.com and use our membership services.
+    content: `DreamCarz Network ("Company," "we," "us," or "our") is committed to protecting your personal information and your right to privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you visit our website at dreamcarz.io and use our membership services.
 
 Please read this policy carefully. If you disagree with its terms, please discontinue use of our site and services. If you have questions or concerns, contact us at info@dreamcarz.com or call (301) 772-2500.`,
   },
@@ -43,6 +43,14 @@ We also automatically collect certain information when you visit our website, in
 • **Business Partners:** Vehicle hosts and fleet operators who need your information to fulfill your booking.
 • **Legal Requirements:** When required by law, subpoena, or other legal process, or when we believe in good faith that disclosure is necessary to protect our rights, protect your safety or the safety of others, or investigate fraud.
 • **Business Transfers:** In connection with a merger, acquisition, or sale of all or a portion of our assets.`,
+  },
+  {
+    title: "SMS Privacy and Consent",
+    content: `When you choose to receive DreamCarz text messages, we retain your mobile number, your affirmative opt-in choices, the time of your choice and the consent wording version. We use that information to administer your messaging preferences, send the types of messages you selected, and document your consent.
+
+DreamCarz will never sell or share mobile numbers or SMS opt-in information with third parties or affiliates for their marketing or promotional purposes. Text messaging consent records are excluded from other information-sharing categories in this policy. They are used by DreamCarz and its messaging service providers solely to administer and deliver DreamCarz messages, honor opt-outs, and comply with applicable obligations.
+
+SMS consent is optional. You can withdraw it at any time by replying STOP to a DreamCarz text, or contact (301) 772-2500 for assistance.`,
   },
   {
     title: "5. Data Retention",
@@ -101,7 +109,7 @@ export default function PrivacyPolicy() {
               Privacy Policy
             </h1>
             <p className="text-sm text-gray-400" style={{ fontFamily: "var(--font-sans)" }}>
-              Last Updated: August 7, 2026
+              Last Updated: December 7, 2026
             </p>
             <div className="mt-6 p-4 bg-gray-50 rounded-xl border border-gray-100">
               <p className="text-sm text-gray-600 leading-relaxed" style={{ fontFamily: "var(--font-sans)" }}>

@@ -57,3 +57,12 @@ export function formatAppointmentTime(time: string) {
   const displayHour = hour % 12 || 12;
   return `${displayHour}:${String(minute).padStart(2, "0")} ${suffix}`;
 }
+
+
+/** Versioned wording shown at the point of SMS consent. Keep prior records intact. */
+export const APPOINTMENT_SMS_CONSENT = {
+  version: "2026-12-07-v1",
+  appointment: "I agree to receive recurring text messages from DreamCarz about my appointment, including confirmations, reminders and scheduling updates, at the phone number I provided.",
+  marketing: "I agree to receive recurring promotional and marketing text messages from DreamCarz, including vehicle availability, rental and rent-to-own offers, at the phone number I provided. Messages may be sent using automated technology.",
+  disclosure: "Message frequency varies. Message and data rates may apply. Reply STOP to opt out or HELP for help. Consent is optional and is not a condition of booking or purchasing. Carriers are not liable for delayed or undelivered messages.",
+} as const;

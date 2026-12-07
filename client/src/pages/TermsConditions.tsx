@@ -77,6 +77,14 @@ We reserve the right to suspend or terminate your membership immediately, withou
     content: `We reserve the right to modify these Terms at any time. We will provide notice of material changes by posting the updated Terms on our website and updating the "Last Updated" date. Your continued use of the Services after the effective date constitutes your acceptance of the revised Terms.`,
   },
   {
+    title: "DreamCarz SMS Terms",
+    content: `DreamCarz offers an optional text messaging program. Customers may separately opt in to appointment confirmations, reminders and scheduling updates, and to promotional messages about vehicle availability, rental and rent-to-own offers. Messages may be sent using automated technology.
+
+Message frequency varies. Message and data rates may apply. Reply STOP to opt out or HELP for help. For additional assistance, call (301) 772-2500. Carriers are not liable for delayed or undelivered messages.
+
+Consent to receive SMS messages is voluntary and is not a condition of booking or purchasing. Our Privacy Policy at https://dreamcarz.io/privacy-policy explains how we handle your information and consent.`,
+  },
+  {
     title: "13. Contact Information",
     content: `For questions about these Terms & Conditions, please contact:
 
@@ -100,7 +108,7 @@ export default function TermsConditions() {
               Terms & Conditions
             </h1>
             <p className="text-sm text-gray-400" style={{ fontFamily: "var(--font-sans)" }}>
-              Last Updated: August 7, 2026
+              Last Updated: December 7, 2026
             </p>
             <div className="mt-6 p-4 bg-gray-50 rounded-xl border border-gray-100">
               <p className="text-sm text-gray-600 leading-relaxed" style={{ fontFamily: "var(--font-sans)" }}>

@@ -141,6 +141,7 @@ import { ENV } from "./_core/env";
 import { sendPasswordResetEmail } from "./passwordResetEmail";
 import {
   appointmentTimesForDate,
+  APPOINTMENT_SMS_CONSENT,
   DREAMCARZ_APPOINTMENT_LOCATIONS,
   DREAMCARZ_APPOINTMENT_TYPES,
   isRealCalendarDate,
@@ -664,12 +665,15 @@ export const appRouter = router({
         contactEmail: z.string().trim().email().max(320),
         contactPhone: z.string().trim().min(7).max(32),
         notes: z.string().trim().max(1_500).optional(),
+        smsAppointmentConsent: z.boolean().optional(),
+        smsMarketingConsent: z.boolean().optional(),
       }))
       .mutation(async ({ ctx, input }) => {
         const userId = ctx.user?.id ?? null;
         const phoneDigits = input.contactPhone.replace(/\D/g, "");
-        if (userId === null && !/^(?:1)?[2-9]\d{9}$/.test(phoneDigits)) throw new TRPCError({ code: "BAD_REQUEST", message: "Enter a valid 10-digit US phone number." });
-        const contactPhone = userId === null ? "+1" + phoneDigits.slice(-10) : input.contactPhone;
+        const requiresSmsNumber = input.smsAppointmentConsent === true || input.smsMarketingConsent === true;
+        if ((userId === null || requiresSmsNumber) && !/^(?:1)?[2-9]\d{2}[2-9]\d{6}$/.test(phoneDigits)) throw new TRPCError({ code: "BAD_REQUEST", message: "Enter a valid 10-digit US phone number." });
+        const contactPhone = userId === null || requiresSmsNumber ? "+1" + phoneDigits.slice(-10) : input.contactPhone;
         const scheduleLimit = consumeRateLimit({ key: rateLimitKey(ctx.req, "appointment_create", userId === null ? "guest" : String(userId)), limit: 8, windowMs: 24 * 60 * 60_000 });
         if (!scheduleLimit.allowed) throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Too many appointment requests. Please contact DreamCarz if you need immediate help." });
         const location = validateAppointmentSlot(input.locationCode, input.appointmentDate, input.appointmentTime);
@@ -695,6 +699,10 @@ export const appRouter = router({
             contactEmail: input.contactEmail.toLowerCase(),
             contactPhone,
             notes: input.notes || null,
+            smsAppointmentConsent: input.smsAppointmentConsent === true,
+            smsMarketingConsent: input.smsMarketingConsent === true,
+            smsConsentVersion: input.smsAppointmentConsent !== undefined || input.smsMarketingConsent !== undefined ? APPOINTMENT_SMS_CONSENT.version : null,
+            smsConsentRecordedAt: input.smsAppointmentConsent !== undefined || input.smsMarketingConsent !== undefined ? new Date() : null,
           });
           const id = Number(created[0].insertId);
           if (userId !== null) await db.insert(customerNotifications).values({

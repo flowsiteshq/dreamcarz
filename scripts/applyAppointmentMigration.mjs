@@ -18,6 +18,10 @@ try {
     contactEmail VARCHAR(320) NOT NULL,
     contactPhone VARCHAR(32) NOT NULL,
     notes TEXT NULL,
+    smsAppointmentConsent BOOLEAN NOT NULL DEFAULT FALSE,
+    smsMarketingConsent BOOLEAN NOT NULL DEFAULT FALSE,
+    smsConsentVersion VARCHAR(32) NULL,
+    smsConsentRecordedAt TIMESTAMP NULL,
     status ENUM('requested','confirmed','completed','cancelled','reschedule_requested','no_show') NOT NULL DEFAULT 'requested',
     adminNote TEXT NULL,
     reviewedByUserId INT NULL,
@@ -32,7 +36,20 @@ try {
   if (columns[0]?.Null === "NO") {
     await connection.execute("ALTER TABLE appointments MODIFY COLUMN userId INT NULL");
   }
-  console.log("Appointment scheduling schema ready.");
+  const [appointmentColumns] = await connection.query("SHOW COLUMNS FROM appointments");
+  const existingColumns = new Set(appointmentColumns.map(column => column.Field));
+  const additions = {
+    smsAppointmentConsent: "BOOLEAN NOT NULL DEFAULT FALSE",
+    smsMarketingConsent: "BOOLEAN NOT NULL DEFAULT FALSE",
+    smsConsentVersion: "VARCHAR(32) NULL",
+    smsConsentRecordedAt: "TIMESTAMP NULL",
+  };
+  for (const [name, definition] of Object.entries(additions)) {
+    if (!existingColumns.has(name)) {
+      await connection.execute(`ALTER TABLE appointments ADD COLUMN ${name} ${definition}`);
+    }
+  }
+  console.log("Appointment scheduling and SMS consent schema ready.");
 } finally {
   await connection.end();
 }
