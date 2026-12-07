@@ -417,12 +417,34 @@ export async function getDreamcarzSmsCampaignRecipients() {
   const testLeadIds = new Set(testMetaRows.map(record => record.marketingLeadId));
   const recipients: Array<{ name: string; phone: string }> = [];
   const seenPhones = new Set<string>();
-  const linkedAccountIds = new Set<number | null>();
+  const blockedPhones = new Set<string>();
+  const linkedAccountIds = new Set<number>();
 
-  const addRecipient = (name: string | null | undefined, rawPhone: string | null | undefined) => {
+  const normalizeRecipientPhone = (rawPhone: string | null | undefined) => {
     const digits = rawPhone?.replace(/\D/g, "") ?? "";
     const national = digits.length === 11 && digits.startsWith("1") ? digits.slice(1) : digits;
-    if (national.length !== 10 || seenPhones.has(national)) return;
+    return /^[2-9]\d{2}[2-9]\d{6}$/.test(national) ? national : null;
+  };
+  const blockPhone = (phone: string | null | undefined) => {
+    const national = normalizeRecipientPhone(phone);
+    if (national) blockedPhones.add(national);
+  };
+
+  for (const account of rows) {
+    if (account.staff || account.test || account.converted) blockPhone(account.phone);
+  }
+  for (const lead of leads) {
+    const accountId = accountForLead(lead);
+    if (accountId !== null) linkedAccountIds.add(accountId);
+    if (lead.contactConsentStatus === "revoked" || lead.stage === "converted" || lead.stage === "closed") {
+      blockPhone(lead.contactPhone);
+      if (accountId !== null) blockPhone(accounts.get(accountId)?.phone);
+    }
+  }
+
+  const addRecipient = (name: string | null | undefined, rawPhone: string | null | undefined) => {
+    const national = normalizeRecipientPhone(rawPhone);
+    if (!national || blockedPhones.has(national) || seenPhones.has(national)) return;
     seenPhones.add(national);
     recipients.push({ name: name?.trim().slice(0, 160) || "DreamCarz lead", phone: `+1${national}` });
   };
@@ -430,8 +452,8 @@ export async function getDreamcarzSmsCampaignRecipients() {
   for (const lead of leads) {
     const accountId = accountForLead(lead);
     const account = accountId === null ? null : accounts.get(accountId) ?? null;
-    if (account?.staff || account?.test || testLeadIds.has(lead.id)) continue;
-    linkedAccountIds.add(accountId);
+    if (account?.staff || account?.test || account?.converted || testLeadIds.has(lead.id) ||
+        lead.contactConsentStatus === "revoked" || lead.stage === "converted" || lead.stage === "closed") continue;
     addRecipient(lead.contactName || account?.name, lead.contactPhone || account?.phone);
   }
 
