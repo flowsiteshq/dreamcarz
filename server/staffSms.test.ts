@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("./db", () => ({ getDb: vi.fn() }));
 
 import { getDb } from "./db";
-import { formatStaffAppointmentAlert, formatStaffLeadContactAlert, getStaffOperationalAlertStatus, queueStaffOperationalAlert } from "./staffSms";
+import nodemailer from "nodemailer";
+import { formatStaffAppointmentAlert, formatStaffLeadContactAlert, getStaffOperationalAlertStatus, getStaffAppointmentTextStatus, queueStaffOperationalAlert, sendStaffAppointmentTextTest } from "./staffSms";
 
 const mockedGetDb = vi.mocked(getDb);
 const alertEnvKeys = [
@@ -88,6 +89,31 @@ describe("staff operational alerts", () => {
     process.env.STAFF_SMS_T_MOBILE_GATEWAYS = "2818189288@tmomail.net, invalid@example.test";
 
     expect(getStaffOperationalAlertStatus()).toEqual({ enabled: true, ready: true, provider: "gmail_tmobile_gateway" });
+  });
+
+  it("masks configured destinations and sends a test only to the selected number", async () => {
+    process.env.STAFF_SMS_EMAIL_GATEWAY_ENABLED = "true";
+    process.env.STAFF_SMS_SMTP_USER = "staff@example.test";
+    process.env.STAFF_SMS_SMTP_APP_PASSWORD = "test-password";
+    process.env.STAFF_SMS_T_MOBILE_GATEWAYS = "2025550100@tmomail.net, 2025550101@tmomail.net";
+    const sendMail = vi.fn().mockResolvedValue({ messageId: "test" });
+    const transport = vi.spyOn(nodemailer, "createTransport").mockReturnValue({ sendMail } as never);
+    try {
+      expect(getStaffAppointmentTextStatus()).toEqual([
+        { lastFour: "0100", enabled: true, ready: true },
+        { lastFour: "0101", enabled: true, ready: true },
+      ]);
+      expect(await sendStaffAppointmentTextTest("9999")).toEqual({ accepted: false });
+      expect(sendMail).not.toHaveBeenCalled();
+      expect(await sendStaffAppointmentTextTest("0101")).toEqual({ accepted: true });
+      expect(sendMail).toHaveBeenCalledTimes(1);
+      expect(sendMail).toHaveBeenCalledWith(expect.objectContaining({
+        to: "2025550101@tmomail.net",
+        text: expect.stringContaining("TEST"),
+      }));
+    } finally {
+      transport.mockRestore();
+    }
   });
 
   it("surfaces an unconfigured direct email-to-text route without storing a phone number in the outbox", async () => {

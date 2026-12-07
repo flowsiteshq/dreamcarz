@@ -259,7 +259,7 @@ async function sendViaZapierEmail(notification: typeof staffSmsNotifications.$in
   }
 }
 
-async function sendViaGmailTMobileGateway(notification: typeof staffSmsNotifications.$inferSelect, config: StaffAlertDeliveryConfig) {
+async function sendViaGmailTMobileGateway(notification: Pick<typeof staffSmsNotifications.$inferSelect, "message">, config: StaffAlertDeliveryConfig) {
   if (!config.recipient || !config.smtpUser || !config.smtpAppPassword) throw new Error("staff_sms_email_gateway_not_configured");
   const transporter = nodemailer.createTransport({
     service: "gmail",
@@ -272,6 +272,28 @@ async function sendViaGmailTMobileGateway(notification: typeof staffSmsNotificat
     text: notification.message,
   });
   return result.messageId?.slice(0, 191) || "gmail_tmobile_gateway";
+}
+
+export function getStaffAppointmentTextStatus() {
+  return getStaffAlertDeliveryConfigs()
+    .filter(config => config.provider === "gmail_tmobile_gateway" && config.recipient)
+    .map(config => ({
+      lastFour: config.recipient!.split("@")[0].slice(-4),
+      enabled: config.enabled,
+      ready: config.ready,
+    }));
+}
+
+export async function sendStaffAppointmentTextTest(lastFour: string) {
+  const matches = getStaffAlertDeliveryConfigs().filter(config =>
+    config.provider === "gmail_tmobile_gateway" &&
+    config.recipient?.split("@")[0].slice(-4) === lastFour
+  );
+  if (matches.length !== 1 || !matches[0].ready) return { accepted: false };
+  await sendViaGmailTMobileGateway({
+    message: "DreamCarz TEST: Appointment text alert. No real appointment was created.",
+  }, matches[0]);
+  return { accepted: true };
 }
 
 async function sendQueuedStaffOperationalAlert(notification: typeof staffSmsNotifications.$inferSelect) {
