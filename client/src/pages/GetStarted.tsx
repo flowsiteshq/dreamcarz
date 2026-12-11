@@ -81,7 +81,7 @@ export default function GetStarted() {
               </section> : <>
               <h2 className="mt-3 font-display text-3xl font-bold tracking-[-0.04em]">{rentToOwn ? "Start your application" : "Meet your concierge."}</h2>
               <p className="mt-3 text-sm leading-6 text-[#625e58]">{rentToOwn ? "Enter your details to ask about a car for rideshare, commuting, or everyday use." : "Enter your contact details first. Then choose to call DreamCarz or continue into the AI concierge."}</p>
-              {rentToOwn && <p className="mt-3 text-sm font-semibold">25% of the vehicle’s value down. No credit check.</p>}
+              {rentToOwn && <p className="mt-3 text-sm font-semibold">Deposit Required. No credit check.</p>}
               <form onSubmit={saveLeadAndChooseNextStep} className="mt-7 space-y-4" noValidate>
                 <div><label htmlFor="ad-lead-name" className="text-sm font-semibold">Full name</label><input id="ad-lead-name" value={name} onChange={event => setName(event.target.value)} required maxLength={160} autoComplete="name" placeholder="Your name" className="mt-2 h-12 w-full border border-black/15 bg-white px-4 text-base outline-none transition-colors placeholder:text-[#9a958d] focus:border-[#ad8630]" /></div>
                 <div><label htmlFor="ad-lead-phone" className="text-sm font-semibold">Mobile number</label><input id="ad-lead-phone" value={phone} onChange={event => setPhone(event.target.value)} required minLength={7} maxLength={48} autoComplete="tel" inputMode="tel" type="tel" placeholder="(000) 000-0000" className="mt-2 h-12 w-full border border-black/15 bg-white px-4 text-base outline-none transition-colors placeholder:text-[#9a958d] focus:border-[#ad8630]" /></div>
