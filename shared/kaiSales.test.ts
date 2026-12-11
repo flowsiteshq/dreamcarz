@@ -10,5 +10,5 @@ describe("Kai test mode", () => {
   it("offers a link without claiming confirmation", () => {
     const r=kaiPreviewReply("Book tomorrow");expect(r.disposition).toBe("booking");expect(r.text).toContain(KAI_BOOKING_URL);expect(r.text).toContain("subject to confirmation");
   });
-  it("answers program FAQ", () => expect(kaiPreviewReply("How much down?").text).toContain("25%"));
+  it("answers program FAQ", () => expect(kaiPreviewReply("How much down?").text).toContain("Deposit Required"));
 });

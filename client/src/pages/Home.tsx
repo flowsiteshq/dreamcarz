@@ -119,7 +119,7 @@ export default function Home() {
                 <p className="mt-2 text-xs font-medium text-[#4f3b15]">Credit amount and eligibility are confirmed in your program agreement.</p>
               </div>
               <div className="flex gap-3 md:flex-col md:items-end">
-                <span className="rounded-full bg-[#171512] px-4 py-2 text-sm font-bold text-white">25% down</span>
+                <span className="rounded-full bg-[#171512] px-4 py-2 text-sm font-bold text-white">Deposit Required</span>
                 <span className="rounded-full border border-[#171512]/50 px-4 py-2 text-sm font-bold">No credit check</span>
               </div>
             </div>

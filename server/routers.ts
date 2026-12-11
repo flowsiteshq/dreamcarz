@@ -906,7 +906,7 @@ export const appRouter = router({
         const vehicleIds = inventory.map(vehicle => vehicle.vehicleId);
         if (/\brent[ -]+to[ -]+own\b|\bride[ -]?share\b/i.test(input.question)) {
           return {
-            answer: "DreamCarz offers rent-to-own vehicles for rideshare, commuting, and everyday driving. Rent-to-own requires 25% of the vehicle’s value down and no credit check. Ask about availability, insurance, payment terms, and the conditions for title transfer before signing.",
+            answer: "DreamCarz offers rent-to-own vehicles for rideshare, commuting, and everyday driving. Deposit Required. No credit check. Our team will confirm the deposit amount for your selected vehicle. Ask about availability, insurance, payment terms, and the conditions for title transfer before signing.",
             intent: "explore" as const,
             vehicleClass: null,
             nextPrompt: "Review the Rent to Own page to learn how to apply.",

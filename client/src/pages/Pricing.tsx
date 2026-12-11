@@ -9,7 +9,7 @@ const rules = [
   { title: "Weekly total", description: "Seven times the selected daily rate." },
   { title: "Mileage", description: "Select a plan at booking and prepay estimated mileage. The 100-mile/day plan adds $5 per day and unlimited adds $10 per day. The 0-mile/day plan includes no mileage allowance." },
   { title: "Renewal", description: "Renew 0-mile and 100-mile/day contracts weekly or at the end of the contract so miles driven can be recorded." },
-  { title: "Deposit", description: "Regular rental deposits are refundable. If the customer chooses Rent-to-Own, the deposit is nonrefundable and the customer begins building credit toward ownership." },
+  { title: "Deposit Required", description: "Regular rental deposits are refundable. If the customer chooses Rent-to-Own, the deposit is nonrefundable and the customer begins building credit toward ownership." },
 ];
 
 export default function Pricing() {
@@ -29,7 +29,7 @@ export default function Pricing() {
         </section>
         <section className="mx-auto max-w-7xl px-4 py-10 sm:px-10 sm:py-14">
           <h2 className="font-display text-3xl font-bold tracking-tight">Choose your vehicle class and mileage plan</h2>
-          <p className="mt-3 text-sm leading-6 text-gray-600">Rates are listed by class. DreamCarz confirms the class, availability and final rental agreement for your selected vehicle.</p>
+          <p className="mt-3 text-sm leading-6 text-gray-600">Rates are listed by class. DreamCarz confirms the class, availability, deposit amount and final rental agreement for your selected vehicle.</p>
           <div className="mt-6 space-y-5">
             {vehicleClasses.map(vehicle => (
               <article key={vehicle.name} className="overflow-hidden rounded-xl border border-[#ded6c9] bg-white">
@@ -47,7 +47,7 @@ export default function Pricing() {
                           <td className="px-4 py-4 font-bold">{dollars(daily)}</td>
                           <td className="px-4 py-4">{dollars(3 * (daily + 3000))}</td>
                           <td className="px-4 py-4">{dollars(7 * daily)}</td>
-                          <td className="px-4 py-4">{dollars(plan.depositCents)}</td>
+                          <td className="px-4 py-4">Deposit Required</td>
                         </tr>;
                       })}
                     </tbody>

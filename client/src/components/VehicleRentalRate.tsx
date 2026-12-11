@@ -7,7 +7,7 @@ export function VehicleRentalRate({ vehicle, dark = false }: { vehicle: { make: 
     <div className={`mt-4 rounded-lg border p-3 ${dark ? "border-white/20 bg-white/5 text-white" : "border-[#e1d6bd] bg-[#fbf8f0] text-[#171614]"}`}>
       <p className="text-xs font-semibold">{rate.name} · estimated class</p>
       <p className="mt-1 text-xl font-bold">From {dollars(rate.baseCents)}<span className="text-sm font-medium">/day</span></p>
-      <p className="mt-1 text-xs">0 miles/day · {dollars(mileagePlans[0].depositCents)} deposit</p>
+      <p className="mt-1 text-xs">0 miles/day · Deposit Required</p>
       <div className="mt-2 grid gap-1 text-xs">
         {mileagePlans.slice(1).map(plan => <p key={plan.name} className="flex flex-wrap justify-between gap-x-2"><span>{plan.name}</span><span className="font-semibold">{dollars(rate.baseCents + plan.supplementCents)}/day</span></p>)}
       </div>

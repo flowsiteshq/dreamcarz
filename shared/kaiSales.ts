@@ -17,7 +17,7 @@ export function kaiPreviewReply(input: string): KaiReply {
   if (/\b(appointment|book|schedule|visit|tomorrow|today|reschedule)\b/.test(text))
     return { text: "Choose a location and available time at " + KAI_BOOKING_URL + ". An appointment request is subject to confirmation.", disposition: "booking" };
   if (/\b(credit|down|deposit)\b/.test(text))
-    return { text: "DreamCarz's rent-to-own program does not require a credit check. The stated down payment is 25% of the vehicle's value. Exact terms are reviewed with our team before signing.", disposition: "continue" };
+    return { text: "DreamCarz's rent-to-own program does not require a credit check. Deposit Required. Our team will confirm the amount for your selected vehicle and review the exact terms before signing.", disposition: "continue" };
   if (/\b(address|where|location|hours)\b/.test(text))
     return { text: "Our Maryland office is at 4500 Forbes Blvd, Lanham, MD 20706. Hours: Monday–Friday 9 AM–6 PM, Saturday 9 AM–3 PM, Sunday closed.", disposition: "continue" };
   if (/\b(uber|lyft|rideshare)\b/.test(text))
