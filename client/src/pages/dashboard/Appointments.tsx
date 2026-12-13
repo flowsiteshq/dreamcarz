@@ -101,7 +101,7 @@ export default function Appointments({ guest = false }: { guest?: boolean }) {
           <CalendarCheck className="relative h-8 w-8 text-[#d8b55b]" />
           <p className="relative mt-10 text-[10px] font-bold uppercase tracking-[0.2em] text-[#d8b55b]">DreamCarz appointments</p>
           <h1 className="relative mt-3 max-w-md font-display text-4xl font-bold tracking-[-0.05em] sm:text-5xl">{guest ? "Schedule your DreamCarz visit." : "Choose a time that works for you."}</h1>
-          <p className="relative mt-5 max-w-md text-sm leading-6 text-white/65">{guest ? "See our vehicles and explore rent-to-own options with no credit check. Choose a time to visit our team. No account or sign-in required." : "Schedule a consultation, vehicle viewing, verification session, pickup, return, or service visit. Your request stays pending until DreamCarz confirms it."}</p>
+          <p className="relative mt-5 max-w-md text-sm leading-6 text-white/65">{guest ? "See our vehicles and explore rent-to-own options with no personal credit check. Choose a time to visit our team. No account or sign-in required." : "Schedule a consultation, vehicle viewing, verification session, pickup, return, or service visit. Your request stays pending until DreamCarz confirms it."}</p>
           <a href="tel:+13017722500" className="relative mt-7 inline-flex h-11 items-center gap-2 border border-white/25 px-4 text-xs font-semibold text-white hover:border-[#d8b55b]"><Phone size={15} /> Call (301) 772-2500</a>
         </div>
         <form onSubmit={submit} className="p-6 sm:p-8">
