@@ -10,7 +10,7 @@ const rules = [
   { title: "Weekly total", description: "Seven times the selected daily rate." },
   { title: "Mileage", description: "Select a plan at booking and prepay estimated mileage. The 100-mile/day plan adds $5 per day and unlimited adds $10 per day. The 0-mile/day plan includes no mileage allowance." },
   { title: "Renewal", description: "Renew 0-mile and 100-mile/day contracts weekly or at the end of the contract so miles driven can be recorded." },
-  { title: "Deposit", description: "Regular rental deposits are refundable. If the customer chooses Rent-to-Own, the deposit is nonrefundable. Deposit treatment and ownership terms are explained in the applicable written agreement." },
+  { title: "Deposit required", description: "Regular rental deposits are refundable. If the customer chooses Rent-to-Own, the deposit is nonrefundable. Deposit treatment and ownership terms are explained in the applicable written agreement." },
 ];
 
 export default function Pricing() {
@@ -49,7 +49,7 @@ export default function Pricing() {
                           <td className="px-4 py-4 font-bold">{dollars(daily)}</td>
                           <td className="px-4 py-4">{dollars(3 * (daily + 3000))}</td>
                           <td className="px-4 py-4">{dollars(7 * daily)}</td>
-                          <td className="px-4 py-4">{dollars(plan.depositCents)}</td>
+                          <td className="px-4 py-4">Deposit required</td>
                         </tr>;
                       })}
                     </tbody>
@@ -63,7 +63,7 @@ export default function Pricing() {
             <dl className="mt-5 grid gap-6 sm:grid-cols-2">
               {rules.map(rule => <div key={rule.title}><dt className="font-bold">{rule.title}</dt><dd className="mt-1 leading-6 text-gray-600">{rule.description}</dd></div>)}
             </dl>
-            <p className="mt-6 border-t border-gray-200 pt-5 text-sm leading-6 text-gray-600">See the rent-to-own program for its vehicle-value down payment and ownership terms.</p>
+            <p className="mt-6 border-t border-gray-200 pt-5 text-sm leading-6 text-gray-600">See the rent-to-own program for its payment and ownership terms.</p>
             <Link href="/rent-to-own" className="mt-3 inline-flex font-semibold text-[#876317] underline underline-offset-4">Explore rent-to-own</Link>
           </section>
         </section>
