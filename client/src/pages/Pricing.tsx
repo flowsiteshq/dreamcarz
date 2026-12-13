@@ -1,5 +1,6 @@
 import Footer from "@/components/Footer";
 import Navigation from "@/components/Navigation";
+import { RentalCreditCallout } from "@/components/RentalCreditCallout";
 import { Link } from "wouter";
 
 import { vehicleClasses, mileagePlans, dollars } from "@/lib/rentalRates";
@@ -9,7 +10,7 @@ const rules = [
   { title: "Weekly total", description: "Seven times the selected daily rate." },
   { title: "Mileage", description: "Select a plan at booking and prepay estimated mileage. The 100-mile/day plan adds $5 per day and unlimited adds $10 per day. The 0-mile/day plan includes no mileage allowance." },
   { title: "Renewal", description: "Renew 0-mile and 100-mile/day contracts weekly or at the end of the contract so miles driven can be recorded." },
-  { title: "Deposit", description: "Regular rental deposits are refundable. If the customer chooses Rent-to-Own, the deposit is nonrefundable and the customer begins building credit toward ownership." },
+  { title: "Deposit", description: "Regular rental deposits are refundable. If the customer chooses Rent-to-Own, the deposit is nonrefundable. Deposit treatment and ownership terms are explained in the applicable written agreement." },
 ];
 
 export default function Pricing() {
@@ -28,6 +29,7 @@ export default function Pricing() {
           </div>
         </section>
         <section className="mx-auto max-w-7xl px-4 py-10 sm:px-10 sm:py-14">
+          <RentalCreditCallout className="mb-10" />
           <h2 className="font-display text-3xl font-bold tracking-tight">Choose your vehicle class and mileage plan</h2>
           <p className="mt-3 text-sm leading-6 text-gray-600">Rates are listed by class. DreamCarz confirms the class, availability and final rental agreement for your selected vehicle.</p>
           <div className="mt-6 space-y-5">

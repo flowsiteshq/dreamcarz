@@ -40,7 +40,8 @@ DreamCarz does not guarantee any future DCP value, redemption rate, vehicle outc
 • Use vehicles only for lawful purposes
 • Comply with all applicable traffic laws and regulations
 • Not operate a vehicle while impaired by alcohol, drugs, or any substance
-• Not use vehicles for commercial purposes, racing, or off-road driving
+• Use vehicles for work or commercial purposes only when expressly approved in your written vehicle agreement and permitted by the applicable insurance
+• Not use vehicles for racing or off-road driving
 • Return vehicles in the same condition as received, normal wear and tear excepted
 • Report any accidents, damage, or theft immediately to DreamCarz Network and applicable authorities
 

@@ -45,6 +45,38 @@ describe("public DreamCarz concierge", () => {
     expect(invokeLLM).toHaveBeenCalledWith(expect.objectContaining({ model: "gpt-5-mini" }));
   });
 
+  it.each([
+    "How does rent-to-own program credit work?",
+    "Does the 50% credit go toward a down payment?",
+    "Can eligible rental payments earn credit?",
+  ])("answers rental-credit questions before generic financing or rental routing: %s", async question => {
+    const result = await appRouter.createCaller(guestContext as never).concierge.publicGuide({ question });
+    expect(result).toMatchObject({ source: "rental_credit_program", intent: "rental", recommendedVehicleIds: [] });
+    expect(result.answer).toContain("Eligible rental payments may earn up to 50%");
+    expect(result.answer).toContain("when ready to lease");
+    expect(result.answer).toContain("written agreement");
+    expect(result.answer).toContain("not a promise to improve your personal credit score");
+    expect(result.answer.length).toBeLessThanOrEqual(420);
+    expect(result.answer).not.toContain("25%");
+    expect(invokeLLM).not.toHaveBeenCalled();
+  });
+
+  it.each(["Do you run a credit check for a rental?", "Do you check my credit for a rental?", "Is there a rental credit check?"])("distinguishes a rental credit-check question from program credit: %s", async question => {
+    const result = await appRouter.createCaller(guestContext as never).concierge.publicGuide({ question });
+    expect(result.source).toBe("credit_policy_referral");
+    expect(result.answer).toContain("personal credit check for rent-to-own");
+    expect(result.answer).not.toContain("50%");
+    expect(invokeLLM).not.toHaveBeenCalled();
+  });
+
+  it("preserves the public payment-information guard before rental-credit routing", async () => {
+    await expect(appRouter.createCaller(guestContext as never).concierge.publicGuide({ question: "Can I use a credit card?" })).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: expect.stringContaining("protected onboarding steps"),
+    });
+    expect(invokeLLM).not.toHaveBeenCalled();
+  });
+
   it("answers direct inventory questions without falling back to a generic prompt or requiring the model", async () => {
     const result = await appRouter.createCaller(guestContext as never).concierge.publicGuide({ question: "What do you have in your inventory?" });
 
