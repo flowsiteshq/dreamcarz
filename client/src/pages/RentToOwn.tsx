@@ -1,3 +1,4 @@
+import { RentalCreditCallout } from "@/components/RentalCreditCallout";
 import Footer from "@/components/Footer";
 import Navigation from "@/components/Navigation";
 import { CarFront, ClipboardCheck, KeyRound } from "lucide-react";
@@ -20,11 +21,12 @@ export default function RentToOwn() {
           <div className="mx-auto max-w-7xl">
             <h1 className="max-w-2xl font-display text-5xl font-bold leading-[.95] tracking-[-.06em] sm:text-7xl">Rent to own a car for everyday life.</h1>
             <p className="mt-6 max-w-lg text-lg leading-relaxed text-white/85">Whether you drive for rideshare, commute to work, or need a car for family trips and errands, rent-to-own gives you a path to ownership with payment terms you can review before signing.</p>
-            <p className="mt-4 font-semibold text-[#e0bb65]">25% of the vehicle’s value down. No credit check.</p>
+            <p className="mt-4 font-semibold text-[#e0bb65]">25% of the vehicle’s value down. No personal credit check.</p>
             <Link href="/get-started?program=rent-to-own" className="mt-8 inline-flex rounded-lg bg-[#d7ad52] px-6 py-3 font-bold text-[#171512] hover:bg-[#e6c36d]">Apply for a vehicle</Link>
           </div>
         </section>
         <section className="mx-auto max-w-7xl px-6 py-16 sm:px-10">
+          <RentalCreditCallout className="mb-10" />
           <h2 className="font-display text-4xl font-bold tracking-tight">How rent-to-own works</h2>
           <div className="mt-8 grid gap-4 md:grid-cols-3">
             {steps.map(({ icon: Icon, title, copy }) => (
@@ -42,7 +44,7 @@ export default function RentToOwn() {
             <dl className="mt-6 space-y-6">
               <div><dt className="font-bold">Can I use the car for Uber or Lyft?</dt><dd className="mt-1 text-[#59544c]">Confirm that the agreement and insurance permit rideshare use and that your chosen platform accepts the vehicle and rental arrangement in your market.</dd></div>
               <div><dt className="font-bold">How much will I pay?</dt><dd className="mt-1 text-[#59544c]">The down payment is 25% of the vehicle’s value. For example, a vehicle valued at $10,000 requires $2,500 down. Review the recurring payments, total cost to own, and any final payment or fees before signing.</dd></div>
-              <div><dt className="font-bold">Is there a credit check?</dt><dd className="mt-1 text-[#59544c]">DreamCarz does not run a credit check for rent-to-own.</dd></div>
+              <div><dt className="font-bold">Is there a credit check?</dt><dd className="mt-1 text-[#59544c]">DreamCarz does not run a personal credit check for rent-to-own.</dd></div>
               <div><dt className="font-bold">What if I want to return the car early?</dt><dd className="mt-1 text-[#59544c]">Review the early-return terms, any charges, and what happens to payments you’ve already made before signing.</dd></div>
             </dl>
             <Link href="/get-started?program=rent-to-own" className="mt-8 inline-flex rounded-lg bg-[#171614] px-6 py-3 font-bold text-white hover:bg-[#34302a]">Apply for a vehicle</Link>
