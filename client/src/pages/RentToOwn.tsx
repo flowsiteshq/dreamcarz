@@ -42,6 +42,8 @@ export default function RentToOwn() {
           <div className="mx-auto max-w-4xl">
             <h2 className="font-display text-4xl font-bold tracking-tight">Before you apply</h2>
             <dl className="mt-6 space-y-6">
+              <div><dt className="font-bold">Can my rental payments earn DreamCarz credit?</dt><dd className="mt-1 text-[#59544c]">Eligible rental payments may earn up to 50% DreamCarz program credit toward a vehicle you choose when ready to lease. This is the maximum potential credit; actual credit can vary. Your written agreement governs eligibility, qualifying payments, the amount, permitted use, vehicle availability and lease terms.</dd></div>
+              <div><dt className="font-bold">Does program credit improve my personal credit score?</dt><dd className="mt-1 text-[#59544c]">DreamCarz program credit is credit toward a vehicle under the program terms. It is not a promise to raise your personal credit score.</dd></div>
               <div><dt className="font-bold">Can I use the car for Uber or Lyft?</dt><dd className="mt-1 text-[#59544c]">Confirm that the agreement and insurance permit rideshare use and that your chosen platform accepts the vehicle and rental arrangement in your market.</dd></div>
               <div><dt className="font-bold">How much will I pay?</dt><dd className="mt-1 text-[#59544c]">The down payment is 25% of the vehicle’s value. For example, a vehicle valued at $10,000 requires $2,500 down. Review the recurring payments, total cost to own, and any final payment or fees before signing.</dd></div>
               <div><dt className="font-bold">Is there a credit check?</dt><dd className="mt-1 text-[#59544c]">DreamCarz does not run a personal credit check for rent-to-own.</dd></div>
