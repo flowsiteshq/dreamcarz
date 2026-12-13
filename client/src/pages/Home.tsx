@@ -93,43 +93,34 @@ export default function Home() {
       <Navigation />
       <main>
         <section className="bg-[#131617] pt-[72px] text-white">
-          <div className="mx-auto max-w-7xl px-4 pb-5 pt-5 sm:px-8 lg:px-12">
+          <div className="relative isolate mx-auto max-w-[1600px] overflow-hidden">
+            <div className="relative h-44 sm:h-60 lg:absolute lg:inset-y-0 lg:right-0 lg:h-full lg:w-[60%]">
+              <img src="/dreamcarz-editorial/skyline-suv.webp" alt="Graphite SUV against the Houston skyline at dusk" fetchPriority="high" className="h-full w-full object-cover object-center" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#131617] via-transparent to-transparent lg:bg-gradient-to-r lg:via-[#131617]/10" />
+            </div>
+            <div className="relative mx-auto max-w-7xl px-5 pb-6 sm:px-8 lg:px-12 lg:py-12">
+              <div className="max-w-xl lg:max-w-[44%]">
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#e4bf72]">Why choose DreamCarz?</p>
+                <h1 className="mt-3 font-display text-4xl font-extrabold leading-none tracking-[-0.05em] sm:text-6xl">Rent with a purpose.</h1>
+                <p className="mt-4 text-lg leading-snug sm:text-xl">You may earn <strong className="text-[#f1cb7b]">up to 50%</strong> of eligible rental payments as DreamCarz credit toward a future lease.</p>
+                <p className="mt-2 text-sm leading-5 text-white/80">Your written agreement sets eligibility, qualifying payments, credit amount and lease terms.</p>
+                <Link href={applicationPath} className="mt-5 inline-flex rounded-lg bg-[#d7ad52] px-5 py-3 text-sm font-bold text-[#171512] hover:bg-[#edc873]">Apply for a vehicle</Link>
+              </div>
+            </div>
+          </div>
+          <div className="relative mx-auto max-w-7xl px-4 pb-6 sm:px-8 lg:px-12">
             <SearchPanel />
           </div>
-          <div className="overflow-hidden">
-            <img src="/dreamcarz-editorial/skyline-suv.webp" alt="Graphite SUV against the Houston skyline at dusk" fetchPriority="high" className="block aspect-[1.9] w-full object-cover object-center sm:aspect-[2.45] lg:aspect-[2.85]" />
-            <div className="mx-auto flex max-w-7xl flex-wrap items-end justify-between gap-4 px-5 py-6 sm:px-8 sm:py-8 lg:px-12">
-              <div>
-              <h1 className="font-display text-[clamp(1.7rem,3.5vw,3.5rem)] font-extrabold leading-[.98] tracking-[-.06em]">Rent to own your next car.</h1>
-              <p className="mt-3 max-w-xl text-base text-white/95 sm:text-lg">For rideshare, your daily commute, and everyday driving.</p>
-              </div>
-              <Link href={applicationPath} className="mt-4 inline-flex rounded-lg bg-[#d7ad52] px-5 py-3 text-sm font-bold text-[#171512] hover:bg-[#edc873]">Apply for a vehicle</Link>
-            </div>
-          </div>
         </section>
-
-        <section aria-label="Rent-to-own benefits" className="bg-[#d7ad52] text-[#171512]">
-          <div className="mx-auto max-w-7xl px-5 py-7 sm:px-8 sm:py-9 lg:px-12">
-            <div className="grid gap-5 md:grid-cols-[1fr_auto] md:items-center">
-              <div>
-                <p className="text-xs font-extrabold uppercase tracking-[0.18em]">Why choose DreamCarz?</p>
-                <h2 className="mt-1 font-display text-3xl font-extrabold tracking-[-0.04em] sm:text-5xl">Rent with a purpose.</h2>
-                <p className="mt-3 max-w-3xl text-base font-semibold leading-6 sm:text-lg">Get competitive rental rates today. You may earn up to 50% of eligible rental payments as DreamCarz credit toward a future lease.</p>
-                <p className="mt-2 text-xs font-medium text-[#4f3b15]">Your written agreement sets eligibility, qualifying payments, credit amount and lease terms.</p>
-              </div>
-              <div className="flex flex-wrap gap-3 md:max-w-64 md:flex-col md:items-end">
-                <span className="rounded-full bg-[#171512] px-4 py-2 text-sm font-bold text-white">Rent-to-own · 25% down</span>
-                <span className="rounded-full border border-[#171512]/50 px-4 py-2 text-sm font-bold">No personal credit check for rent-to-own</span>
-              </div>
-            </div>
-          </div>
+        <section aria-label="Rent-to-own terms" className="bg-[#d7ad52] px-5 py-4 text-center font-bold text-[#171512]">
+          Rent-to-own · 25% down <span className="hidden sm:inline"> · </span><span className="block sm:inline">No personal credit check for rent-to-own</span>
         </section>
 
         <section className="mx-auto max-w-7xl px-5 py-11 sm:px-8 sm:py-14 lg:px-12">
           <h2 className="mb-7 font-display text-3xl font-bold tracking-tight">How rental credit works</h2>
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {[
-              { icon: CarFront, title: "1. Rent", copy: "Compare available cars and rates, then choose a rental that fits your plans." },
+              { icon: CarFront, title: "1. Rent", copy: "Compare available cars and competitive rental rates, then choose a rental that fits your plans." },
               { icon: Route, title: "2. Drive", copy: "Use the car for errands, commuting or work approved under your agreement." },
               { icon: BadgeDollarSign, title: "3. Earn", copy: "Eligible payments may earn program credit. There’s no guarantee your personal credit score will change." },
               { icon: KeyRound, title: "4. Choose", copy: "When you’re ready to lease, you may use your credit toward a different vehicle, subject to availability and your agreement." },
