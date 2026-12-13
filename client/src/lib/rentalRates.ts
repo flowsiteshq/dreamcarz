@@ -9,9 +9,9 @@ export const vehicleClasses = [
 ] as const;
 
 export const mileagePlans = [
-  { name: "0 miles/day", supplementCents: 0, depositCents: 40000 },
-  { name: "100 miles/day", supplementCents: 500, depositCents: 30000 },
-  { name: "Unlimited", supplementCents: 1000, depositCents: 20000 },
+  { name: "0 miles/day", supplementCents: 0 },
+  { name: "100 miles/day", supplementCents: 500 },
+  { name: "Unlimited", supplementCents: 1000 },
 ];
 
 const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });

@@ -43,6 +43,18 @@ describe("public DreamCarz concierge", () => {
 
     await expect(appRouter.createCaller(guestContext as never).concierge.publicGuide({ question: "I need a sedan this week" })).resolves.toMatchObject({ intent: "rental", vehicleClass: "sedan", recommendedVehicleIds: ["2024-chevrolet-malibu-gray", "2024-ford-fusion-gray"], source: "live_guidance" });
     expect(invokeLLM).toHaveBeenCalledWith(expect.objectContaining({ model: "gpt-5-mini" }));
+    expect(invokeLLM).toHaveBeenCalledWith(expect.objectContaining({ messages: expect.arrayContaining([
+      expect.objectContaining({ role: "system", content: expect.stringContaining("Never publish, infer, repeat, or calculate a deposit or down-payment amount or percentage") }),
+    ]) }));
+  });
+
+  it.each(["How much down?", "What is the deposit?", "Is the down payment 25% for rent-to-own?", "Is there a 50% deposit for a rental?"])("answers deposit questions with the requirement and no advertised amount: %s", async question => {
+    const result = await appRouter.createCaller(guestContext as never).concierge.publicGuide({ question });
+    expect(result.source).toBe("deposit_policy_referral");
+    expect(result.answer).toContain("Deposit required");
+    expect(result.answer).toContain("confirm the final terms");
+    expect(result.answer).not.toMatch(/\d|\$|%/);
+    expect(invokeLLM).not.toHaveBeenCalled();
   });
 
   it.each([

@@ -6,7 +6,7 @@ import { Link } from "wouter";
 
 const steps = [
   { icon: CarFront, title: "Tell us what you need", copy: "Start with your contact details. A DreamCarz team member can discuss where you drive, how you plan to use the car, and which vehicles are available." },
-  { icon: ClipboardCheck, title: "Review the offer", copy: "Put down 25% of the vehicle’s value. Review the payment schedule, total cost, insurance, mileage and maintenance responsibilities, and the conditions for ownership." },
+  { icon: ClipboardCheck, title: "Review the offer", copy: "Deposit required. A DreamCarz team member will confirm the final terms. Review the payment schedule, total cost, insurance, mileage and maintenance responsibilities, and the conditions for ownership." },
   { icon: KeyRound, title: "Work toward ownership", copy: "Follow the payment schedule and other terms in your agreement. The agreement explains when you qualify for title transfer and whether any final payment or fees apply." },
 ];
 
@@ -21,7 +21,7 @@ export default function RentToOwn() {
           <div className="mx-auto max-w-7xl">
             <h1 className="max-w-2xl font-display text-5xl font-bold leading-[.95] tracking-[-.06em] sm:text-7xl">Rent to own a car for everyday life.</h1>
             <p className="mt-6 max-w-lg text-lg leading-relaxed text-white/85">Whether you drive for rideshare, commute to work, or need a car for family trips and errands, rent-to-own gives you a path to ownership with payment terms you can review before signing.</p>
-            <p className="mt-4 font-semibold text-[#e0bb65]">25% of the vehicle’s value down. No personal credit check.</p>
+            <p className="mt-4 font-semibold text-[#e0bb65]">Deposit required. No personal credit check.</p>
             <Link href="/get-started?program=rent-to-own" className="mt-8 inline-flex rounded-lg bg-[#d7ad52] px-6 py-3 font-bold text-[#171512] hover:bg-[#e6c36d]">Apply for a vehicle</Link>
           </div>
         </section>
@@ -45,7 +45,7 @@ export default function RentToOwn() {
               <div><dt className="font-bold">Can my rental payments earn DreamCarz credit?</dt><dd className="mt-1 text-[#59544c]">Eligible rental payments may earn up to 50% DreamCarz program credit toward a vehicle you choose when ready to lease. This is the maximum potential credit; actual credit can vary. Your written agreement governs eligibility, qualifying payments, the amount, permitted use, vehicle availability and lease terms.</dd></div>
               <div><dt className="font-bold">Does program credit improve my personal credit score?</dt><dd className="mt-1 text-[#59544c]">DreamCarz program credit is credit toward a vehicle under the program terms. It is not a promise to raise your personal credit score.</dd></div>
               <div><dt className="font-bold">Can I use the car for Uber or Lyft?</dt><dd className="mt-1 text-[#59544c]">Confirm that the agreement and insurance permit rideshare use and that your chosen platform accepts the vehicle and rental arrangement in your market.</dd></div>
-              <div><dt className="font-bold">How much will I pay?</dt><dd className="mt-1 text-[#59544c]">The down payment is 25% of the vehicle’s value. For example, a vehicle valued at $10,000 requires $2,500 down. Review the recurring payments, total cost to own, and any final payment or fees before signing.</dd></div>
+              <div><dt className="font-bold">How much will I pay?</dt><dd className="mt-1 text-[#59544c]">Deposit required. A DreamCarz team member will confirm the final terms. Review the recurring payments, total cost to own, and any final payment or fees before signing.</dd></div>
               <div><dt className="font-bold">Is there a credit check?</dt><dd className="mt-1 text-[#59544c]">DreamCarz does not run a personal credit check for rent-to-own.</dd></div>
               <div><dt className="font-bold">What if I want to return the car early?</dt><dd className="mt-1 text-[#59544c]">Review the early-return terms, any charges, and what happens to payments you’ve already made before signing.</dd></div>
             </dl>
