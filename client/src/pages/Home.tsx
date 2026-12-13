@@ -1,9 +1,8 @@
 import { VehicleRentalRate } from "@/components/VehicleRentalRate";
 import Footer from "@/components/Footer";
 import Navigation from "@/components/Navigation";
-import { RentalCreditCallout } from "@/components/RentalCreditCallout";
 import { confirmedInventory } from "@/lib/confirmedFleet";
-import { CalendarDays, CarFront, ClipboardCheck, KeyRound, MapPin } from "lucide-react";
+import { CalendarDays, BadgeDollarSign, CarFront, KeyRound, Route, MapPin } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Link, useLocation } from "wouter";
 
@@ -113,27 +112,27 @@ export default function Home() {
           <div className="mx-auto max-w-7xl px-5 py-7 sm:px-8 sm:py-9 lg:px-12">
             <div className="grid gap-5 md:grid-cols-[1fr_auto] md:items-center">
               <div>
-                <p className="text-xs font-extrabold uppercase tracking-[0.18em]">DreamCarz rental credit</p>
-                <h2 className="mt-1 font-display text-3xl font-extrabold tracking-[-0.04em] sm:text-5xl">Rent now. Build your down payment.</h2>
-                <p className="mt-3 max-w-3xl text-base font-semibold leading-6 sm:text-lg">Eligible rental payments build credit toward the down payment on any eligible DreamCarz vehicle—not only the car you rent.</p>
-                <p className="mt-2 text-xs font-medium text-[#4f3b15]">Credit amount and eligibility are confirmed in your program agreement.</p>
+                <p className="text-xs font-extrabold uppercase tracking-[0.18em]">Why choose DreamCarz?</p>
+                <h2 className="mt-1 font-display text-3xl font-extrabold tracking-[-0.04em] sm:text-5xl">Rent with a purpose.</h2>
+                <p className="mt-3 max-w-3xl text-base font-semibold leading-6 sm:text-lg">Get competitive rental rates today. You may earn up to 50% of eligible rental payments as DreamCarz credit toward a future lease.</p>
+                <p className="mt-2 text-xs font-medium text-[#4f3b15]">Your written agreement sets eligibility, qualifying payments, credit amount and lease terms.</p>
               </div>
-              <div className="flex gap-3 md:flex-col md:items-end">
-                <span className="rounded-full bg-[#171512] px-4 py-2 text-sm font-bold text-white">25% down</span>
-                <span className="rounded-full border border-[#171512]/50 px-4 py-2 text-sm font-bold">No credit check</span>
+              <div className="flex flex-wrap gap-3 md:max-w-64 md:flex-col md:items-end">
+                <span className="rounded-full bg-[#171512] px-4 py-2 text-sm font-bold text-white">Rent-to-own · 25% down</span>
+                <span className="rounded-full border border-[#171512]/50 px-4 py-2 text-sm font-bold">No personal credit check for rent-to-own</span>
               </div>
             </div>
           </div>
         </section>
 
         <section className="mx-auto max-w-7xl px-5 py-11 sm:px-8 sm:py-14 lg:px-12">
-          <RentalCreditCallout className="mb-10" />
-          <h2 className="sr-only">From vehicle search to ownership</h2>
-          <div className="grid gap-6 md:grid-cols-3">
+          <h2 className="mb-7 font-display text-3xl font-bold tracking-tight">How rental credit works</h2>
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {[
-              { icon: CarFront, title: "Find a vehicle", copy: "Browse sedans and SUVs for work and everyday driving." },
-              { icon: ClipboardCheck, title: "Review your agreement", copy: "Check the payment schedule, total cost, and insurance terms." },
-              { icon: KeyRound, title: "Work toward ownership", copy: "Follow your agreement’s terms to qualify for title transfer." },
+              { icon: CarFront, title: "1. Rent", copy: "Compare available cars and rates, then choose a rental that fits your plans." },
+              { icon: Route, title: "2. Drive", copy: "Use the car for errands, commuting or work approved under your agreement." },
+              { icon: BadgeDollarSign, title: "3. Earn", copy: "Eligible payments may earn program credit. There’s no guarantee your personal credit score will change." },
+              { icon: KeyRound, title: "4. Choose", copy: "When you’re ready to lease, you may use your credit toward a different vehicle, subject to availability and your agreement." },
             ].map(({ icon: Icon, title, copy }) => (
               <div key={title} className="flex gap-3 border-b border-[#dfdacd] pb-5 md:border-b-0 md:pb-0">
                 <Icon aria-hidden="true" className="mt-0.5 shrink-0 text-[#896322]" size={23} />
@@ -141,6 +140,7 @@ export default function Home() {
               </div>
             ))}
           </div>
+          <Link href={applicationPath} className="mt-7 inline-flex rounded-lg bg-[#171512] px-5 py-3 text-sm font-bold text-white hover:bg-[#42392b]">Get started with DreamCarz</Link>
         </section>
 
         <section aria-label="Ways to drive with DreamCarz" className="mx-auto max-w-7xl space-y-5 px-5 pb-14 sm:px-8 sm:pb-20 lg:px-12">
