@@ -6,6 +6,7 @@ import Footer from "@/components/Footer";
 import { useScrollReveal } from "@/hooks/useScrollReveal";
 import { MapPin, Phone, Clock, Mail, ArrowRight } from "lucide-react";
 import { useState } from "react";
+import { trpc } from "@/lib/trpc";
 
 const hours = [
   { day: "Monday – Friday", time: "9:00 am – 6:00 pm", open: true },
@@ -17,10 +18,15 @@ export default function Contact() {
   useScrollReveal();
   const [form, setForm] = useState({ name: "", email: "", phone: "", message: "" });
   const [submitted, setSubmitted] = useState(false);
+  const [reference, setReference] = useState("");
+  const [error, setError] = useState("");
+  const sendContact = trpc.supportRequests.contact.useMutation();
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitted(true);
+    setError("");
+    if (sendContact.isPending) return;
+    try { const result = await sendContact.mutateAsync(form); setReference(result.reference); setSubmitted(true); setForm({name:"",email:"",phone:"",message:""}); } catch (err) { setError(err instanceof Error ? err.message : "Unable to save your message. Please try again."); }
   };
 
   return (
@@ -139,7 +145,7 @@ export default function Contact() {
                     </div>
                     <h3 className="font-display text-xl font-bold text-black mb-2" style={{ fontFamily: "var(--font-display)" }}>Message Sent!</h3>
                     <p className="text-sm text-gray-500" style={{ fontFamily: "var(--font-sans)" }}>
-                      Thank you for reaching out. We'll be in touch within 1 business day.
+                      Your message was recorded for the DreamCarz team. Reference: {reference}.
                     </p>
                     <button onClick={() => setSubmitted(false)} className="btn-outline mt-6 text-sm">Send Another</button>
                   </div>
@@ -187,6 +193,8 @@ export default function Contact() {
                       <textarea
                         required
                         rows={5}
+                        minLength={10}
+                        maxLength={3000}
                         value={form.message}
                         onChange={e => setForm({ ...form, message: e.target.value })}
                         placeholder="Tell us about your driving needs, vehicle questions, or anything else..."
@@ -194,8 +202,10 @@ export default function Contact() {
                         style={{ fontFamily: "var(--font-sans)" }}
                       />
                     </div>
-                    <button type="submit" className="btn-primary w-full justify-center py-3">
-                      Send Message <ArrowRight size={16} />
+                    {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+                    <p className="text-xs text-gray-500">Please do not include payment information, driver’s license details, or passwords.</p>
+                    <button type="submit" disabled={sendContact.isPending} className="btn-primary w-full justify-center py-3 disabled:opacity-50">
+                      {sendContact.isPending ? "Sending…" : "Send Message"} <ArrowRight size={16} />
                     </button>
                   </form>
                 )}

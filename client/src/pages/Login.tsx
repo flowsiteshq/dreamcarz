@@ -1,3 +1,4 @@
+import { accountReturnPath } from "@shared/returnPath";
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { ArrowRight, CheckCircle2, Chrome, Eye, EyeOff, Loader2, LockKeyhole, Mail, UserRound } from "lucide-react";
@@ -14,7 +15,7 @@ export default function Login() {
   const queryParams = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search);
   const requestedNext = queryParams.get("next");
   const referralCode = queryParams.get("ref")?.trim().toUpperCase() || undefined;
-  const safeNext = requestedNext?.startsWith("/") && !requestedNext.startsWith("//") ? requestedNext : "/dashboard";
+  const safeNext = accountReturnPath(requestedNext);
   const utils = trpc.useUtils();
   const [mode, setMode] = useState<AuthMode>("signin");
   const [name, setName] = useState("");

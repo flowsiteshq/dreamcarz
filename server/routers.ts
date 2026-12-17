@@ -1,3 +1,4 @@
+import { fleetTicketsRouter } from "./fleetTickets";
 import { COOKIE_NAME, DIRECT_SESSION_COOKIE, DIRECT_SESSION_MAX_AGE_MS } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
@@ -511,6 +512,7 @@ async function hasReviewedRentalAdditionalDrivers(
 }
 
 export const appRouter = router({
+  fleetTickets: fleetTicketsRouter,
   fleetPilot: fleetPilotRouter,
   system: systemRouter,
   auth: router({
@@ -4276,6 +4278,32 @@ export const appRouter = router({
   }),
 
   supportRequests: router({
+    contact: publicProcedure.input(z.object({
+      name: z.string().trim().min(2).max(120).refine(value => !/[\r\n]/.test(value)),
+      email: z.string().trim().email().max(254),
+      phone: z.string().trim().max(35).regex(/^[0-9+(). -]*$/).optional(),
+      message: z.string().trim().min(10).max(3000),
+    }).strict()).mutation(async ({ ctx, input }) => {
+      assertSafeSupportContent(input.message);
+      const limit = consumeRateLimit({ key: rateLimitKey(ctx.req, "public_contact", "guest"), limit: 5, windowMs: 60 * 60_000 });
+      if (!limit.allowed) throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Please wait before sending another message." });
+      const db = await getDb();
+      const reference = `WEB-${new Date().getFullYear()}-${nanoid(9).toUpperCase()}`;
+      if (!db) throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "We could not save this message. Please call (301) 772-2500." });
+      try {
+        await db.transaction(async tx => {
+          const inserted = await tx.insert(supportRequests).values({
+            reference, userId: ctx.user?.id ?? 0, category: "general", urgency: "standard",
+            subject: "Website contact inquiry",
+            description: `Name: ${input.name}\nEmail: ${input.email}\n${input.phone ? "Phone: "+input.phone+"\n" : ""}\n${input.message}`,
+          });
+          await tx.insert(supportRequestEvents).values({supportRequestId: Number(inserted[0].insertId), actorUserId: ctx.user?.id ?? 0, eventType: "support_request.submitted", toStatus: "submitted"});
+        });
+      } catch {
+        throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "We could not save this message. Please call (301) 772-2500 or try again later." });
+      }
+      return { success: true, reference } as const;
+    }),
     listMine: protectedProcedure.query(async ({ ctx }) => {
       const db = await getDb();
       if (!db) return [];

@@ -1,3 +1,4 @@
+import { accountReturnPath } from "../shared/returnPath";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { OAuth2Client } from "google-auth-library";
 import { parse as parseCookieHeader } from "cookie";
@@ -29,7 +30,7 @@ export function getGoogleOAuthConfig(): GoogleOAuthConfig | null {
 }
 
 export function safeGoogleReturnTo(value: unknown): string {
-  return typeof value === "string" && value.startsWith("/") && !value.startsWith("//") ? value : "/dashboard";
+  return accountReturnPath(value);
 }
 
 function encodeStateCookie(state: string, returnTo: string) {
