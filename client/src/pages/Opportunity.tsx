@@ -1,20 +1,196 @@
 import { Link } from "wouter";
-import { ArrowRight, Building2, Car, CheckCircle2, FileText, ShieldCheck, Users } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowRight,
+  Building2,
+  Car,
+  CheckCircle2,
+  FileText,
+  ShieldCheck,
+  Users,
+} from "lucide-react";
 import Navigation from "@/components/Navigation";
 import Footer from "@/components/Footer";
+import "./partnership.css";
 
 const paths = [
-  { icon: Car, kicker: "Drive", title: "Driver", statement: "I want a better way to drive.", description: "Create an account, explore rent-to-own, review vehicle requirements, and start a request.", href: "/rent-to-own", cta: "Explore rent-to-own" },
-  { icon: Users, kicker: "Build", title: "Associate", statement: "I want to help build customers.", description: "Share approved information, support verified customer activity, and follow the official qualification and recognition rules for the Associate pathway.", href: "/login", cta: "Create an account" },
-  { icon: Building2, kicker: "Participate", title: "Fleet Partner", statement: "I want to support fleet growth.", description: "Explore fleet opportunities that are governed by defined operating standards, disclosures, participation terms, and written agreements.", href: "/contact", cta: "Speak with the team" },
+  {
+    icon: Car,
+    title: "Driver",
+    description:
+      "Create an account, explore rent-to-own, review vehicle requirements and start a request.",
+    href: "/rent-to-own",
+    cta: "Explore rent-to-own",
+  },
+  {
+    icon: Users,
+    title: "Associate",
+    description:
+      "Share approved information with drivers and support verified customer activity under the Associate program rules.",
+    href: "/login",
+    cta: "Create an account",
+  },
+  {
+    icon: Building2,
+    title: "Fleet Partner",
+    description:
+      "Explore the operating standards, disclosures and written agreements that govern fleet participation.",
+    href: "/contact",
+    cta: "Speak with the team",
+  },
+];
+
+const stages = [
+  [
+    "Introduce drivers",
+    "Share approved DreamCarz information and explain the options clearly.",
+  ],
+  [
+    "Verify activity",
+    "Qualifying customer activity may be recognized under the written program rules.",
+  ],
+  [
+    "Review your access",
+    "As you qualify, your access and opportunities can expand under the applicable terms.",
+  ],
+];
+
+const fleetTerms = [
+  {
+    icon: FileText,
+    title: "Vehicle plan",
+    description:
+      "Document the vehicle model, ownership or operating approach, and availability process.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Operating standards",
+    description:
+      "Set expectations for maintenance, insurance, safety, customer care and platform requirements.",
+  },
+  {
+    icon: CheckCircle2,
+    title: "Participation terms",
+    description:
+      "Document roles, responsibilities, disclosures, risk allocations and financial terms in writing.",
+  },
+  {
+    icon: Building2,
+    title: "Renewal and exit",
+    description:
+      "Agree on renewal, exit, reinvestment and other end-of-cycle choices.",
+  },
 ];
 
 export default function Opportunity() {
-  return <div className="min-h-screen bg-white text-black"><Navigation /><main>
-    <section className="bg-[#f7f5f0] px-6 pb-20 pt-32 lg:px-10"><div className="mx-auto max-w-7xl"><p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#a8832d]">DreamCarz pathways</p><div className="mt-6 grid grid-cols-1 gap-10 lg:grid-cols-[0.95fr_1.05fr]"><div><h1 className="font-display text-5xl font-bold leading-[0.94] tracking-[-0.055em] md:text-7xl">One brand.<br />Three ways in.</h1><p className="mt-6 max-w-xl text-base leading-relaxed text-gray-600">DreamCarz connects members, customer builders, and fleet participants through one transportation ecosystem. Choose the relationship that fits your objective.</p><div className="mt-8 flex flex-wrap gap-3"><Link href="/login" className="inline-flex items-center gap-2 rounded-full bg-black px-6 py-3 text-sm font-semibold text-white">Create an account<ArrowRight size={15} /></Link><a href="#paths" className="rounded-full border border-black px-6 py-3 text-sm font-semibold">View the pathways</a></div></div><div className="flex min-h-[290px] items-center justify-center bg-[#ebe7de] p-6"><img src="/manus-storage/car-card-1_8dfc0a4a.png" alt="DreamCarz premium sports car" className="h-[265px] w-full object-contain" /></div></div></div></section>
-    <section id="paths" className="mx-auto max-w-7xl px-6 py-20 lg:px-10"><div className="grid grid-cols-1 border-t border-gray-200 md:grid-cols-3">{paths.map(({ icon: Icon, kicker, title, statement, description, href, cta }) => <article key={title} className="border-b border-gray-200 py-8 md:border-b-0 md:border-r md:px-8 md:first:pl-0 md:last:border-r-0"><span className="flex h-10 w-10 items-center justify-center rounded-full bg-black text-white"><Icon size={17} /></span><p className="mt-6 text-[11px] font-bold uppercase tracking-[0.18em] text-[#a8832d]">{kicker}</p><h2 className="mt-2 font-display text-4xl font-bold tracking-[-0.045em]">{title}</h2><p className="mt-4 text-lg leading-snug">“{statement}”</p><p className="mt-5 text-sm leading-relaxed text-gray-600">{description}</p><Link href={href} className="mt-7 inline-flex items-center gap-2 text-sm font-semibold underline underline-offset-4">{cta}<ArrowRight size={14} /></Link></article>)}</div></section>
-    <section className="bg-[#f7f5f0] px-6 py-20 lg:px-10"><div className="mx-auto grid max-w-7xl grid-cols-1 gap-12 lg:grid-cols-2"><div><p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#a8832d]">Associate process</p><h2 className="mt-4 font-display text-4xl font-bold tracking-[-0.045em]">Build customers. Create progress.</h2><p className="mt-5 max-w-lg text-sm leading-relaxed text-gray-600">The Associate pathway is customer-centered. Recognition, qualification, timing, and any compensation treatment are governed by the current official documentation.</p><p className="mt-6 text-sm font-semibold">Recruiting alone does not create recognized activity. Verified customer participation does.</p></div><div className="border-t border-[#d8d1c4]">{[["01", "Build", "Share approved DreamCarz information and support a transparent member experience."], ["02", "Recognize", "Qualifying customer activity may be recognized under the written program rules."], ["03", "Unlock", "As a participant qualifies, access and pathway opportunities can expand under the applicable terms."]].map(([number, title, description]) => <div key={number} className="grid grid-cols-[64px_1fr] border-b border-[#d8d1c4] py-6"><p className="font-display text-4xl text-[#a8832d]">{number}</p><div><h3 className="text-sm font-bold uppercase tracking-[0.14em]">{title}</h3><p className="mt-2 text-sm leading-relaxed text-gray-600">{description}</p></div></div>)}</div></div></section>
-    <section id="fleet-partner" className="mx-auto max-w-7xl px-6 py-20 lg:px-10"><div className="grid grid-cols-1 gap-12 lg:grid-cols-[0.9fr_1.1fr]"><div><p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#a8832d]">Fleet Partner process</p><h2 className="mt-4 font-display text-4xl font-bold tracking-[-0.045em]">Build the fleet with intent.</h2><p className="mt-5 text-sm leading-relaxed text-gray-600">Fleet participation should begin with clarity: the vehicle plan, operating standards, participation terms, and any renewal or exit mechanics must be defined before commitment.</p><Link href="/contact" className="mt-7 inline-flex items-center gap-2 rounded-full bg-black px-5 py-3 text-sm font-semibold text-white">Talk with the team<ArrowRight size={14} /></Link></div><div className="grid grid-cols-1 divide-y divide-gray-200 border-y border-gray-200">{[[FileText, "Vehicle plan", "Document the vehicle model, ownership or operating approach, and availability process."], [ShieldCheck, "Operating standards", "Set expectations for maintenance, insurance, safety, customer care, and platform requirements."], [CheckCircle2, "Participation terms", "Document roles, responsibilities, disclosures, risk allocations, and economics in writing."], [Building2, "Cycle mechanics", "Address renewal, exit, reinvestment, or other end-of-cycle choices through the agreement."]].map(([Icon, title, description]) => { const FeatureIcon = Icon as typeof FileText; return <div key={title as string} className="flex gap-4 py-5"><FeatureIcon size={19} className="mt-0.5 shrink-0 text-[#a8832d]" /><div><h3 className="font-semibold">{title as string}</h3><p className="mt-1 text-sm leading-relaxed text-gray-600">{description as string}</p></div></div>; })}</div></div></section>
-    <section className="border-t border-gray-200 px-6 py-20 lg:px-10"><div className="mx-auto max-w-3xl text-center"><h2 className="font-display text-4xl font-bold tracking-[-0.045em]">Choose the relationship that fits your objective.</h2><p className="mt-4 text-sm leading-relaxed text-gray-500">Membership, Associate, and Fleet Partner pathways have different responsibilities. Final eligibility, participation, compensation, vehicle, and program terms are governed by the applicable agreements and official documentation.</p><Link href="/login" className="mt-8 inline-flex items-center gap-2 rounded-full bg-black px-6 py-3 text-sm font-semibold text-white">Create your DreamCarz account<ArrowRight size={14} /></Link></div></section>
-  </main><Footer /></div>;
+  return (
+    <div className="dc-site dc-partners">
+      <Navigation />
+      <main>
+        <section className="dp-paths">
+          <div className="dc-wrap">
+            <p className="dc-eyebrow">Drive Network</p>
+            <h1 className="dc-title">
+              Three ways to join <em>DreamCarz.</em>
+            </h1>
+            <div className="dp-actions">
+              <Link href="/login" className="dc-btn">
+                Create an account <ArrowRight size={16} />
+              </Link>
+              <a href="#paths" className="dp-link">
+                View the pathways <ArrowDown size={16} />
+              </a>
+            </div>
+          </div>
+          <img
+            src="/drives/holiday-collection.webp"
+            alt="Three white cars with red bows framed by snowy evergreens"
+          />
+        </section>
+        <section id="paths" className="dc-wrap dp-section">
+          <div className="dp-grid">
+            {paths.map(({ icon: Icon, title, description, href, cta }) => (
+              <article key={title}>
+                <div className="dp-symbol">
+                  <Icon size={23} aria-hidden />
+                </div>
+                <h2>{title}</h2>
+                <p>{description}</p>
+                <Link href={href} className="dp-link">
+                  {cta}
+                  <ArrowRight size={15} />
+                </Link>
+              </article>
+            ))}
+          </div>
+        </section>
+        <section className="dp-frost">
+          <div className="dc-wrap dp-section dp-details">
+            <div>
+              <p className="dc-eyebrow">Associate process</p>
+              <h2 className="dp-heading">Help drivers find their next car.</h2>
+              <p>
+                The official program documents govern recognition,
+                qualification, timing and any compensation. Only verified
+                customer participation counts toward recognized activity.
+                Recruiting alone does not qualify.
+              </p>
+            </div>
+            <ol>
+              {stages.map(([title, description], i) => (
+                <li key={title}>
+                  <span>{i + 1}</span>
+                  <div>
+                    <h3>{title}</h3>
+                    <p>{description}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+        <section id="fleet-partner" className="dc-wrap dp-section dp-details">
+          <div>
+            <p className="dc-eyebrow">Fleet Partner process</p>
+            <h2 className="dp-heading">Plan your fleet partnership.</h2>
+            <p>
+              Before you commit, review the vehicle plan, operating standards
+              and participation terms, including how to renew or exit the
+              agreement.
+            </p>
+            <Link href="/contact" className="dc-btn dc-dark">
+              Talk with the team
+              <ArrowRight size={16} />
+            </Link>
+          </div>
+          <ul>
+            {fleetTerms.map(({ icon: Icon, title, description }) => (
+              <li key={title}>
+                <span>
+                  <Icon size={18} aria-hidden />
+                </span>
+                <div>
+                  <h3>{title}</h3>
+                  <p>{description}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section className="dc-wrap dp-section dp-close">
+          <h2 className="dp-heading">Get started with DreamCarz.</h2>
+          <p>
+            Membership, Associate and Fleet Partner roles have different
+            responsibilities. The applicable agreements and official
+            documentation govern final eligibility, participation, compensation,
+            vehicle and program terms.
+          </p>
+          <Link href="/login" className="dc-btn">
+            Create your DreamCarz account <ArrowRight size={16} />
+          </Link>
+        </section>
+      </main>
+      <Footer />
+    </div>
+  );
 }

@@ -1,77 +1,433 @@
-import { vehiclePreferences, withVehiclePreferences } from "@/lib/vehiclePreferences";
-import { VehicleRentalRate } from "@/components/VehicleRentalRate";
-import { ComingSoonPhoto } from "@/components/ComingSoonPhoto";
-import { ArrowRight, BookmarkPlus, Filter } from "lucide-react";
-import { Link } from "wouter";
+import { useState } from "react";
+import { Link, useSearchParams } from "wouter";
+import {
+  ArrowDown,
+  ArrowRight,
+  ArrowUpRight,
+  BookmarkPlus,
+  ChevronDown,
+  Search,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
 import Footer from "@/components/Footer";
 import Navigation from "@/components/Navigation";
+import { ComingSoonPhoto } from "@/components/ComingSoonPhoto";
 import { RentalCreditCallout } from "@/components/RentalCreditCallout";
-import { VehicleExperienceDialog, type InventoryVehicle } from "@/components/VehicleExperienceDialog";
-import { useState } from "react";
-import { COMING_SOON_CATEGORY_VISUALS, COMING_SOON_VEHICLE_CATEGORIES, comingSoonVehicleCatalog } from "@shared/comingSoonVehicles";
-
+import {
+  VehicleExperienceDialog,
+  type InventoryVehicle,
+} from "@/components/VehicleExperienceDialog";
+import {
+  vehiclePreferences,
+  withVehiclePreferences,
+} from "@/lib/vehiclePreferences";
 import { confirmedInventory } from "@/lib/confirmedFleet";
+import {
+  dollars,
+  getVehicleRentalRate,
+  mileagePlans,
+  vehicleClasses,
+} from "@/lib/rentalRates";
+import {
+  COMING_SOON_CATEGORY_VISUALS,
+  COMING_SOON_VEHICLE_CATEGORIES,
+  comingSoonVehicleCatalog,
+} from "@shared/comingSoonVehicles";
+import "./fleet.css";
 
-const comingSoonVehicles = comingSoonVehicleCatalog;
-const filters = ["All", "Sedan", "SUV", ...COMING_SOON_VEHICLE_CATEGORIES.filter((category) => category !== "Sedan" && category !== "SUV")] as const;
-type FilterType = (typeof filters)[number];
+const filters = ["All", ...COMING_SOON_VEHICLE_CATEGORIES];
 const accessFilters = ["all", "entry", "mid-range", "elite"] as const;
 type AccessFilter = (typeof accessFilters)[number];
-type FleetVehicle = InventoryVehicle & { access: Exclude<AccessFilter, "all">; availability: "confirmed" | "coming-soon" };
+type FleetVehicle = InventoryVehicle & {
+  access: Exclude<AccessFilter, "all">;
+  availability: "confirmed" | "coming-soon";
+};
+type Selection = {
+  vehicle: FleetVehicle;
+  view: "rental" | "purchase" | "reserve";
+};
 
-function accessLabel(access: AccessFilter) { return access === "all" ? "All vehicle access" : access === "mid-range" ? "Mid-Range access" : `${access[0].toUpperCase()}${access.slice(1)} access`; }
+function accessLabel(access: AccessFilter) {
+  return access === "all"
+    ? "All vehicle access"
+    : access === "mid-range"
+      ? "Mid-Range access"
+      : `${access[0].toUpperCase()}${access.slice(1)} access`;
+}
 
-function VehicleCard({ vehicle, onSelect }: { vehicle: FleetVehicle; onSelect: (vehicle: FleetVehicle, view: "overview" | "rental" | "purchase" | "reserve") => void }) {
+function VehicleCard({
+  vehicle,
+  query,
+  onSelect,
+}: {
+  vehicle: FleetVehicle;
+  query: URLSearchParams;
+  onSelect: (selection: Selection) => void;
+}) {
   const comingSoon = vehicle.availability === "coming-soon";
-  return <article className="vehicle-card group !rounded-2xl !border-[#e0e3dd] !bg-white p-5 sm:p-6">
-    <Link href={comingSoon ? `/fleet?reserve=${encodeURIComponent(vehicle.id)}` : `/vehicle?id=${vehicle.id}${window.location.search ? `&${new URLSearchParams(window.location.search).toString()}` : ""}`} onClick={event => {
-      if (!comingSoon || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      event.preventDefault();
-      onSelect(vehicle, "reserve");
-    }} className="block w-full text-left focus:outline-none">
-      <div className="flex aspect-[16/10] items-center justify-center overflow-hidden rounded-xl bg-[#f5f1e9]">
-        {comingSoon ? <ComingSoonPhoto src={Object.values(COMING_SOON_CATEGORY_VISUALS).includes(vehicle.image) ? "" : vehicle.image} name={`${vehicle.year} ${vehicle.make} ${vehicle.model}`} className="h-full w-full object-contain" /> : <img src={vehicle.image} alt={`${vehicle.year} ${vehicle.make} ${vehicle.model} in ${vehicle.color}`} className="h-full w-full object-contain transition-transform duration-200 group-hover:scale-105" />}
-      </div>
-      <p className={`mt-6 text-[11px] font-bold uppercase tracking-[0.15em] ${comingSoon ? "text-[#a8832d]" : "text-gray-500"}`}>{comingSoon ? "Coming Soon" : "Confirmed inventory"} · {vehicle.type}</p>
-      <h2 className="mt-2 font-display text-xl font-bold tracking-[-0.04em] underline-offset-4 group-hover:underline">{vehicle.year} {vehicle.make} {vehicle.model}</h2>
-      <p className="mt-3 text-sm text-gray-500">{comingSoon ? "Exterior to be confirmed" : `Exterior: ${vehicle.color}`}</p>
-      {!comingSoon && <VehicleRentalRate vehicle={vehicle} />}
-      {!comingSoon && <RentalCreditCallout compact className="mt-4" />}
-      <p className="mt-2 text-xs font-semibold text-gray-700">{comingSoon ? "View reserve option" : "View full vehicle"}</p>
-    </Link>
-    {!comingSoon && <Link href="/pricing" className="mt-3 inline-block text-xs font-semibold underline underline-offset-4">Full rental rates & rules</Link>}
-    <div className="mt-5 border-t border-[#e9e2d7] pt-4">
-      <p className="text-[10px] font-bold uppercase tracking-[0.13em] text-gray-400">{comingSoon ? "Future access" : "Choose your path"}</p>
-      {comingSoon ? <button type="button" onClick={() => onSelect(vehicle, "reserve")} className="mt-3 inline-flex items-center gap-2 text-sm font-semibold underline underline-offset-4">Join waiting list <BookmarkPlus size={14} /></button> : <div className="mt-3 flex flex-wrap gap-3"><Link href={withVehiclePreferences(`/get-started?program=rent-to-own&vehicle=${encodeURIComponent(vehicle.id)}`, new URLSearchParams(window.location.search), "rent-to-own")} className="text-sm font-bold underline underline-offset-4">Request rent-to-own</Link><button type="button" onClick={() => onSelect(vehicle, "rental")} className="text-sm font-semibold underline underline-offset-4">Rent this vehicle</button><button type="button" onClick={() => onSelect(vehicle, "purchase")} className="text-sm font-semibold underline underline-offset-4">Buy this vehicle</button></div>}
-    </div>
-  </article>;
+  const rate = !comingSoon && getVehicleRentalRate(vehicle);
+  const name = `${vehicle.year} ${vehicle.make} ${vehicle.model}`;
+  const href = comingSoon
+    ? `/fleet?reserve=${encodeURIComponent(vehicle.id)}`
+    : `/vehicle?id=${vehicle.id}${query.size ? "&" + query : ""}`;
+  return (
+    <article className="vehicle-card dc-fleet-card">
+      <Link
+        href={href}
+        onClick={event => {
+          if (!comingSoon) return;
+          event.preventDefault();
+          onSelect({ vehicle, view: "reserve" });
+        }}
+        className="dc-fleet-open"
+      >
+        <div className="dc-fleet-photo">
+          <span>{vehicle.type}</span>
+          {comingSoon ? (
+            <ComingSoonPhoto
+              src={
+                Object.values(COMING_SOON_CATEGORY_VISUALS).includes(
+                  vehicle.image
+                )
+                  ? ""
+                  : vehicle.image
+              }
+              name={name}
+              className="h-full w-full object-contain"
+            />
+          ) : (
+            <img
+              src={vehicle.image}
+              alt={`${name} in ${vehicle.color}`}
+              loading="lazy"
+            />
+          )}
+        </div>
+        <div className="dc-fleet-description">
+          <div>
+            <h3>{name}</h3>
+            {comingSoon ? (
+              <p>Coming soon · Exterior to be confirmed</p>
+            ) : (
+              <p>
+                {vehicle.color} exterior
+                {rate && (
+                  <>
+                    {" "}
+                    · From <b>{dollars(rate.baseCents)} / day</b>
+                  </>
+                )}
+              </p>
+            )}
+          </div>
+          <span className="dc-fleet-arrow">
+            <span className="sr-only">
+              {comingSoon ? "View reserve option" : "View full vehicle"}
+            </span>
+            <ArrowUpRight size={18} aria-hidden="true" />
+          </span>
+        </div>
+      </Link>
+      {comingSoon ? (
+        <button
+          type="button"
+          onClick={() => onSelect({ vehicle, view: "reserve" })}
+          className="dc-fleet-wait"
+        >
+          <BookmarkPlus size={16} /> Join waiting list
+        </button>
+      ) : (
+        <>
+          <div className="dc-fleet-paths">
+            <Link
+              aria-label="Request rent-to-own"
+              href={withVehiclePreferences(
+                `/get-started?program=rent-to-own&vehicle=${encodeURIComponent(vehicle.id)}`,
+                query,
+                "rent-to-own"
+              )}
+            >
+              Rent to Own
+            </Link>
+            <button
+              type="button"
+              aria-label="Rent this vehicle"
+              onClick={() => onSelect({ vehicle, view: "rental" })}
+            >
+              Rent
+            </button>
+            <button
+              type="button"
+              aria-label="Buy this vehicle"
+              onClick={() => onSelect({ vehicle, view: "purchase" })}
+            >
+              Buy
+            </button>
+          </div>
+          <details className="dc-fleet-rates">
+            <summary>
+              Rates &amp; mileage <ChevronDown size={15} />
+            </summary>
+            {rate && (
+              <>
+                <p>{rate.name} estimate · Deposit required</p>
+                {mileagePlans.map(plan => (
+                  <div className="dc-fleet-row" key={plan.name}>
+                    {plan.name}
+                    <b>{dollars(rate.baseCents + plan.supplementCents)}/day</b>
+                  </div>
+                ))}
+                <p>Class and final terms confirmed at booking.</p>
+              </>
+            )}
+            <Link href="/pricing">Full rental rates &amp; rules</Link>
+            <RentalCreditCallout compact />
+          </details>
+        </>
+      )}
+    </article>
+  );
 }
 
 export default function Fleet() {
-  const requestedType = new URLSearchParams(window.location.search).get("type") ?? new URLSearchParams(window.location.search).get("end");
-  const [filter, setFilter] = useState<FilterType>(filters.includes(requestedType as FilterType) ? requestedType as FilterType : "All");
-  const searchParams = new URLSearchParams(window.location.search);
-  const requestedAccess = searchParams.get("access");
+  const [searchParams, setSearchParams] = useSearchParams();
   const requestedReserveVehicleId = searchParams.get("reserve");
-  const { mode: requestedMode, location: requestedLocation, summary } = vehiclePreferences(searchParams);
-  const [accessFilter, setAccessFilter] = useState<AccessFilter>(accessFilters.includes(requestedAccess as AccessFilter) ? requestedAccess as AccessFilter : "all");
-  const [selectedVehicle, setSelectedVehicle] = useState<{ vehicle: FleetVehicle; view: "overview" | "rental" | "purchase" | "reserve" } | null>(() => {
-    const reserveVehicle = (comingSoonVehicles as readonly FleetVehicle[]).find(vehicle => vehicle.id === requestedReserveVehicleId);
-    return reserveVehicle ? { vehicle: reserveVehicle, view: "reserve" } : null;
+  const [selection, setSelection] = useState<Selection | null>(() => {
+    const vehicle = comingSoonVehicleCatalog.find(
+      v => v.id === requestedReserveVehicleId
+    );
+    return vehicle ? { vehicle, view: "reserve" } : null;
   });
-  const matches = (vehicle: FleetVehicle) => (filter === "All" || vehicle.type === filter) && (accessFilter === "all" || vehicle.access === accessFilter);
-  const currentVehicles = (confirmedInventory as readonly FleetVehicle[]).filter(matches);
-  const reserveVehicles = (comingSoonVehicles as readonly FleetVehicle[]).filter(matches);
+  const { mode, location, summary } = vehiclePreferences(searchParams);
+  const requestedType = searchParams.get("type") ?? searchParams.get("end");
+  const filter = filters.find(item => item === requestedType) ?? "All";
+  const accessFilter =
+    accessFilters.find(item => item === searchParams.get("access")) ?? "all";
+  const search = searchParams.get("q") || "";
+  const terms = search.toLowerCase().trim().split(/\s+/);
+  const matches = (vehicle: FleetVehicle) => {
+    const label =
+      `${vehicle.year} ${vehicle.make} ${vehicle.model} ${vehicle.color}`.toLowerCase();
+    return (
+      (filter === "All" || vehicle.type === filter) &&
+      (accessFilter === "all" || vehicle.access === accessFilter) &&
+      terms.every(term => label.includes(term))
+    );
+  };
+  const currentVehicles = confirmedInventory.filter(matches);
+  const reserveVehicles = comingSoonVehicleCatalog.filter(matches);
+  // Keep the original pickup, dates and purchase timing when filters change or a visitor returns from a listing.
+  const query = new URLSearchParams(searchParams);
+  query.delete("reserve");
+  query.delete("id");
+  function update(changes: Record<string, string>) {
+    const next = new URLSearchParams(query);
+    if (filters.some(item => item === next.get("end"))) next.delete("end");
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    setSearchParams(next, { replace: true });
+  }
+  const clear = () => update({ type: "", access: "", q: "" });
+  const hasFilters = filter !== "All" || accessFilter !== "all" || !!search;
+  const cards = (vehicles: FleetVehicle[]) => (
+    <div className="dc-fleet-grid">
+      {vehicles.map(vehicle => (
+        <VehicleCard
+          key={vehicle.id}
+          vehicle={vehicle}
+          query={query}
+          onSelect={setSelection}
+        />
+      ))}
+    </div>
+  );
 
-  return <div className="min-h-screen bg-[#fbfaf7] text-[#24221f]"><Navigation /><main>
-    <section className="border-b border-[#e9e2d7] bg-[#151918] text-white px-6 pb-14 pt-32 lg:px-10"><div className="mx-auto max-w-7xl"><p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#a8832d]">Browse vehicles</p><div className="mt-5 grid gap-8 lg:grid-cols-[1fr_0.85fr] lg:items-end"><div><h1 className="font-display text-5xl font-bold tracking-[-0.055em] md:text-7xl">Find your next car.</h1><p className="mt-5 max-w-xl text-base leading-relaxed text-white/75">Browse vehicles available to rent, buy, or rent to own. Open any vehicle for details and request options.</p></div><div className="rounded-2xl border border-white/15 bg-white/5 p-6"><p className="text-sm font-semibold">{requestedMode ? `${requestedMode.replaceAll("-", " ")} search` : "Your vehicle search"}{requestedLocation ? ` · ${requestedLocation}` : ""}</p>{summary && <p className="mt-2 text-sm text-white/90">{summary}</p>}<p className="mt-2 text-sm leading-relaxed text-white/75">Availability, pricing, and final terms are reviewed for each vehicle before a request is confirmed.</p></div></div></div></section>
-    <section className="mx-auto max-w-7xl px-6 py-20 lg:px-10 lg:py-24">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#ded6c9] bg-white p-5"><p className="font-semibold">Rental rates from $29.95/day by vehicle class and mileage plan.</p><Link href="/pricing" className="font-bold text-[#876317] underline underline-offset-4">View rental rates and rules</Link></div>
-      <RentalCreditCallout className="mb-10" />
-      <div className="flex flex-col justify-between gap-5 border-b border-[#e9e2d7] pb-7"><div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center"><p className="text-sm text-gray-500">{currentVehicles.length} current vehicle{currentVehicles.length === 1 ? "" : "s"}{accessFilter !== "all" ? ` in the ${accessLabel(accessFilter)}` : ""} · {reserveVehicles.length} Coming Soon waiting-list option{reserveVehicles.length === 1 ? "" : "s"}</p><div className="flex flex-wrap items-center gap-2"><Filter size={15} className="text-gray-400" />{filters.map((item) => <button type="button" key={item} onClick={() => setFilter(item)} className={`rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${filter === item ? "bg-[#1f1e1b] text-white" : "border border-[#ddd5c8] bg-white text-gray-600 hover:border-[#8d6e2a] hover:text-black"}`}>{item}</button>)}</div></div><div className="flex flex-wrap gap-2">{accessFilters.map((access) => <button type="button" key={access} onClick={() => setAccessFilter(access)} className={`rounded-lg px-3 py-2 text-[11px] font-semibold ${accessFilter === access ? "bg-[#b28d3b] text-white" : "border border-[#ddd5c8] bg-white text-gray-600"}`}>{accessLabel(access)}</button>)}</div></div>
-      <div className="pt-12"><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#a8832d]">Available to request now</p><h2 className="mt-2 font-display text-3xl font-bold tracking-[-0.04em]">Confirmed DreamCarz inventory</h2><div className="mt-7 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">{currentVehicles.map((vehicle) => <VehicleCard key={vehicle.id} vehicle={vehicle} onSelect={(selected, view) => setSelectedVehicle({ vehicle: selected, view })} />)}</div></div>
-      {reserveVehicles.length > 0 && <div className="mt-20 border-t border-[#e9e2d7] pt-12"><div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#a8832d]">Expand your path</p><h2 className="mt-2 font-display text-3xl font-bold tracking-[-0.04em]">Coming Soon · join the waiting list</h2></div><p className="max-w-xl text-sm leading-6 text-gray-500">{comingSoonVehicles.length} planned options across {COMING_SOON_VEHICLE_CATEGORIES.length} categories. These are not part of current DreamCarz inventory; photos shown are representative, and every interest request is reviewed before any next step.</p></div><div className="mt-7 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">{reserveVehicles.map((vehicle) => <VehicleCard key={vehicle.id} vehicle={vehicle} onSelect={(selected, view) => setSelectedVehicle({ vehicle: selected, view })} />)}</div></div>}
-      <div className="mt-12 border-t border-[#e9e2d7] pt-8 text-center"><p className="mx-auto max-w-2xl text-sm leading-relaxed text-gray-500">Do not see the vehicle you need? The displayed current inventory is complete as provided, while Coming Soon options can be reserved for future review.</p><Link href="/contact" className="btn-primary mt-5">Contact DreamCarz <ArrowRight size={14} /></Link></div>
-    </section>
-  </main><Footer />{selectedVehicle && <VehicleExperienceDialog vehicle={selectedVehicle.vehicle} open initialView={selectedVehicle.view} onOpenChange={(open) => !open && setSelectedVehicle(null)} />}</div>;
+  return (
+    <div className="dc-site">
+      <Navigation />
+      <main className="dc-fleet">
+        <section className="dc-fleet-banner">
+          <div className="dc-wrap">
+            <h1 className="dc-title">
+              Find your <em>next car.</em>
+            </h1>
+            <p>Rent, buy, or rent to own in Lanham or Houston.</p>
+            <Link href="/pricing">
+              Explore rental rates <ArrowRight size={17} />
+            </Link>
+          </div>
+          <img
+            src="/drives/holiday-collection.webp"
+            alt=""
+            width="1942"
+            height="809"
+            fetchPriority="high"
+          />
+        </section>
+        <div className="dc-wrap">
+          <div
+            className="dc-fleet-tools"
+            role="search"
+            aria-label="Filter vehicles"
+          >
+            <label>
+              <Search size={20} />
+              <input
+                type="search"
+                value={search}
+                aria-label="Search vehicles"
+                placeholder="Search make or model"
+                maxLength={80}
+                onChange={event => update({ q: event.target.value })}
+              />
+            </label>
+            <div
+              className="dc-fleet-types"
+              role="group"
+              aria-label="Vehicle type"
+            >
+              {filters.map(item => (
+                <button
+                  key={item}
+                  type="button"
+                  aria-pressed={item === filter}
+                  onClick={() => update({ type: item === "All" ? "" : item })}
+                >
+                  {item}
+                </button>
+              ))}
+            </div>
+          </div>
+          {(mode || location || summary) && (
+            <div className="dc-fleet-search">
+              <b>
+                {mode ? `${mode.replaceAll("-", " ")} search` : "Your search"}
+              </b>
+              {location && <span>{location}</span>}
+              {summary && <span>{summary}</span>}
+              <button
+                type="button"
+                onClick={() =>
+                  update({ mode: "", location: "", start: "", end: "" })
+                }
+              >
+                <X size={15} /> Clear search preferences
+              </button>
+            </div>
+          )}
+          <section className="dc-fleet-current">
+            <div className="dc-fleet-section-head">
+              <h2>
+                Current vehicles <span>({currentVehicles.length})</span>
+              </h2>
+              <div
+                className="dc-fleet-access"
+                role="group"
+                aria-label="Vehicle access"
+              >
+                <SlidersHorizontal size={15} />
+                {accessFilters.map(access => (
+                  <button
+                    key={access}
+                    type="button"
+                    aria-label={accessLabel(access)}
+                    aria-pressed={accessFilter === access}
+                    onClick={() =>
+                      update({ access: access === "all" ? "" : access })
+                    }
+                  >
+                    {access === "all"
+                      ? "All access"
+                      : accessLabel(access).replace(" access", "")}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="dc-fleet-info">
+              <p>
+                Base rates include 0 miles per day. Deposit required. Confirm
+                availability and terms before booking.
+              </p>
+              {!!reserveVehicles.length && (
+                <a href="#coming-soon">
+                  Coming soon ({reserveVehicles.length}) <ArrowDown size={15} />
+                </a>
+              )}
+            </div>
+            <p className="sr-only" aria-live="polite">
+              {currentVehicles.length} current vehicles and{" "}
+              {reserveVehicles.length} waiting-list options.
+            </p>
+            {currentVehicles.length ? (
+              cards(currentVehicles)
+            ) : (
+              <div className="dc-fleet-empty">
+                <p>
+                  {reserveVehicles.length
+                    ? "These vehicles are only on the waiting list right now."
+                    : "No vehicles match your search."}
+                </p>
+                {hasFilters && (
+                  <button
+                    type="button"
+                    className="dc-btn dc-outline"
+                    onClick={clear}
+                  >
+                    Clear filters
+                  </button>
+                )}
+              </div>
+            )}
+            {!!currentVehicles.length && (
+              <div className="dc-fleet-pricing">
+                <p>
+                  Rental rates from {dollars(vehicleClasses[0].baseCents)}/day
+                  by vehicle class and mileage plan.
+                </p>
+                <Link href="/pricing">
+                  View rental rates and rules <ArrowRight size={16} />
+                </Link>
+              </div>
+            )}
+            <RentalCreditCallout />
+          </section>
+          {!!reserveVehicles.length && (
+            <section className="dc-fleet-soon" id="coming-soon">
+              <h2>Coming Soon · join the waiting list</h2>
+              <p>
+                These planned vehicles are outside our current inventory. Photos
+                are representative. We’ll review your request and follow up
+                about availability.
+              </p>
+              {cards(reserveVehicles)}
+            </section>
+          )}
+          <section className="dc-fleet-help">
+            <h2>Looking for a different vehicle?</h2>
+            <Link href="/contact" className="dc-btn">
+              Contact DreamCarz <ArrowRight size={17} />
+            </Link>
+          </section>
+        </div>
+      </main>
+      <Footer />
+      {selection && (
+        <VehicleExperienceDialog
+          vehicle={selection.vehicle}
+          open
+          initialView={selection.view}
+          onOpenChange={open => {
+            if (!open) {
+              setSelection(null);
+              if (requestedReserveVehicleId)
+                setSearchParams(query, { replace: true });
+            }
+          }}
+        />
+      )}
+    </div>
+  );
 }

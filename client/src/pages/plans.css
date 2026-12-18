@@ -1,0 +1,449 @@
+.dc-plans {
+  --plan-space: clamp(50px, 5.5vw, 90px);
+}
+
+.dc-plan-hero {
+  position: relative;
+  background: #edf5ff;
+  isolation: isolate;
+  display: grid;
+  align-items: center;
+}
+.dc-plan-hero > img {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 62%;
+  height: 100%;
+  object-fit: cover;
+  mask-image: linear-gradient(to right, transparent 5%, #000 26%);
+  z-index: -1;
+}
+.dc-plan-ownership {
+  min-height: clamp(485px, 38vw, 650px);
+}
+.dc-plan-hero .dc-wrap {
+  padding-block: clamp(50px, 5vw, 88px);
+}
+.dc-plan-hero h1 em {
+  display: block;
+}
+.dc-plan-hero .dc-wrap > p {
+  color: #404c5f;
+  max-width: min(40vw, 530px);
+  font-size: clamp(16px, 1.22vw, 19px);
+  line-height: 1.6;
+  margin: 22px 0;
+}
+.dc-plan-hero ul,
+.dc-plan-links,
+.dc-plan-hero li,
+.dc-plan-link {
+  display: flex;
+  align-items: center;
+}
+.dc-plan-hero ul {
+  flex-wrap: wrap;
+  font-size: 14px;
+  font-weight: 650;
+  gap: 8px 22px;
+}
+.dc-plan-hero li {
+  gap: 6px;
+}
+.dc-plan-hero li svg {
+  width: 18px;
+  height: 18px;
+  color: var(--accent);
+  stroke-width: 2.5;
+}
+.dc-plan-links {
+  flex-wrap: wrap;
+  gap: 10px clamp(18px, 2vw, 30px);
+  margin-top: 30px;
+}
+.dc-plan-link {
+  display: inline-flex;
+  font-weight: 680;
+  font-size: 15px;
+  gap: 6px;
+  min-height: 44px;
+}
+.dc-plan-link:hover {
+  color: var(--accent);
+}
+.dc-plan-steps,
+.dc-plan-info,
+.dc-rate-comparison {
+  padding-block: var(--plan-space);
+}
+:is(.dc-plan-steps, .dc-plan-info, .dc-rate-comparison) h2 {
+  font-size: clamp(30px, 3.1vw, 50px);
+  font-weight: 700;
+  letter-spacing: -0.06em;
+  line-height: 1.12;
+}
+.dc-plan-steps ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(24px, 4vw, 75px);
+  margin-top: clamp(26px, 3vw, 44px);
+}
+.dc-plan-steps li > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 670;
+}
+.dc-plan-steps li > div:after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  margin-left: 7px;
+  background: var(--line);
+}
+.dc-plan-steps h3 {
+  font-weight: 690;
+  font-size: clamp(20px, 1.65vw, 26px);
+  letter-spacing: -0.04em;
+  line-height: 1.2;
+  margin: 20px 0 10px;
+}
+.dc-plan-steps p,
+.dc-plan-info p,
+.dc-plan-info dd {
+  line-height: 1.6;
+  color: var(--muted);
+}
+.dc-plan-info {
+  display: grid;
+  grid-template-columns: 1fr 1.85fr;
+  gap: clamp(30px, 5vw, 80px);
+}
+.dc-plan-info h2 {
+  margin-bottom: 24px;
+}
+.dc-plan-info details,
+.dc-plan-info dl div {
+  border-top: 1px solid var(--line);
+}
+.dc-plan-info details:last-child,
+.dc-plan-info dl div:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.dc-plan-info summary,
+.dc-plan-info dt {
+  font-size: clamp(17px, 1.35vw, 21px);
+  line-height: 1.35;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+.dc-plan-info summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  padding-block: 22px;
+}
+.dc-plan-info summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.dc-plan-info summary::-webkit-details-marker {
+  display: none;
+}
+.dc-plan-info summary svg {
+  flex: none;
+  color: var(--accent);
+}
+.dc-plan-info details[open] svg {
+  transform: rotate(45deg);
+}
+.dc-plan-info details p {
+  margin: -6px 26px 24px 0;
+}
+.dc-plan-info dl div {
+  padding-block: 20px;
+}
+.dc-plan-info dd {
+  margin-top: 6px;
+}
+.dc-plan-info .dc-plan-link {
+  margin-top: 12px;
+  color: var(--accent);
+}
+.dc-plan-info .dc-plan-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+
+.dc-plan-pricing {
+  background: linear-gradient(to bottom, #e4f1ff, #c6dff9 28%, #f1f6ff 90%);
+}
+.dc-plan-pricing .dc-wrap {
+  padding-block: clamp(40px, 4vw, 65px);
+}
+.dc-plan-pricing > img {
+  width: 59%;
+  top: 50%;
+  transform: translateY(-50%);
+  object-fit: fill;
+  height: auto;
+  mask-image:
+    linear-gradient(to right, transparent, black 9%),
+    linear-gradient(transparent, black 10%, black 90%, transparent);
+  mask-composite: intersect;
+}
+.dc-plan-pricing .dc-wrap > p {
+  max-width: min(420px, 34vw);
+  margin-block: 18px 22px;
+}
+.dc-rate-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 22px;
+  margin-bottom: 25px;
+}
+.dc-rate-heading fieldset {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 4px;
+  border-radius: 999px;
+  background: #f3f5f9;
+}
+.dc-rate-heading label {
+  cursor: pointer;
+}
+.dc-rate-heading label span {
+  display: block;
+  padding: 12px clamp(12px, 1.6vw, 24px);
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 625;
+  color: var(--muted);
+  border-radius: 999px;
+  text-align: center;
+}
+.dc-rate-heading label:hover span {
+  color: var(--accent);
+}
+.dc-rate-heading input:checked + span {
+  color: #fff;
+  background: var(--accent);
+}
+.dc-rate-heading input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.dc-rates {
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: 0 10px 26px #2a42620b;
+}
+.dc-rates table {
+  width: 100%;
+  text-align: right;
+  font-size: clamp(15px, 1.2vw, 19px);
+  font-variant-numeric: tabular-nums;
+}
+.dc-rates th,
+.dc-rates td {
+  padding: 16px clamp(15px, 2vw, 36px);
+  border-bottom: 1px solid var(--line);
+}
+.dc-rates th:first-child {
+  text-align: left;
+}
+.dc-rates th {
+  font-weight: 640;
+}
+.dc-rates thead {
+  background: #f0f5fb;
+  color: #354256;
+  font-size: 0.87em;
+}
+.dc-rates tbody tr:hover {
+  background: #fafbfd;
+}
+.dc-rates td:nth-child(2) {
+  font-weight: 680;
+  color: var(--accent);
+}
+.dc-rates p {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  line-height: 1.55;
+  padding: 20px clamp(15px, 2vw, 36px);
+  font-size: 14px;
+  color: var(--muted);
+}
+.dc-rates p svg {
+  flex: none;
+  margin-top: 2px;
+}
+.dc-rates p a {
+  color: var(--ink);
+  font-weight: 640;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (min-width: 1850px) {
+  .dc-plan-pricing > img {
+    width: 1040px;
+    right: calc(50% - 916px);
+    mask-image:
+      linear-gradient(to right, transparent, black 9%, black 91%, transparent),
+      linear-gradient(transparent, black 10%, black 90%, transparent);
+  }
+  .dc-plan-ownership > img {
+    width: calc(50% + 160px);
+  }
+}
+@media (max-width: 1010px) {
+  .dc-plan-ownership > img {
+    width: 59%;
+  }
+  .dc-plan-ownership .dc-wrap > p {
+    max-width: 41vw;
+  }
+
+  .dc-plan-links .dc-btn {
+    padding-inline: 16px;
+    font-size: 14px;
+    gap: 8px;
+  }
+  .dc-plan-links .dc-plan-link {
+    font-size: 14px;
+  }
+  .dc-plan-steps p,
+  .dc-plan-info p,
+  .dc-plan-info dd {
+    font-size: 15px;
+  }
+  .dc-rate-heading label span {
+    font-size: 13px;
+  }
+}
+@media (max-width: 950px) {
+  .dc-plan-hero,
+  .dc-plan-pricing {
+    text-align: center;
+    background: #e9f3ff;
+  }
+  .dc-plan-hero .dc-wrap {
+    padding-block: 34px 0;
+    order: -1;
+  }
+  .dc-plan-hero .dc-wrap > p {
+    max-width: 460px;
+    margin: 16px auto 18px;
+    font-size: 15px;
+  }
+  .dc-plan-hero > img {
+    position: relative;
+    inset: auto;
+    transform: none;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1.88;
+    mask-image: linear-gradient(transparent, black 22%);
+    margin-top: 2px;
+  }
+  .dc-plan-pricing > img {
+    aspect-ratio: 1942/809;
+  }
+  .dc-plan-hero h1 {
+    font-size: clamp(40px, 12vw, 54px);
+  }
+  .dc-plan-hero ul {
+    flex-direction: row;
+    font-size: 13px;
+    gap: 4px 14px;
+    justify-content: center;
+  }
+  .dc-plan-hero li {
+    gap: 3px;
+  }
+  .dc-plan-hero li svg {
+    width: 15px;
+  }
+  .dc-plan-links {
+    margin-top: 20px;
+    justify-content: center;
+  }
+}
+@media (max-width: 760px) {
+  .dc-plan-steps ol,
+  .dc-plan-info {
+    grid-template-columns: 1fr;
+    gap: 26px;
+  }
+  .dc-plan-steps h3 {
+    margin: 10px 0 6px;
+  }
+  .dc-plan-info h2 {
+    margin-bottom: 16px;
+  }
+  .dc-plan-info summary {
+    padding-block: 16px;
+  }
+  .dc-plan-info details p {
+    margin: -2px 0 18px;
+  }
+  .dc-rates {
+    border-radius: 16px;
+  }
+  .dc-rates table {
+    font-size: clamp(12px, 3.6vw, 15px);
+    line-height: 1.35;
+    letter-spacing: -0.03em;
+  }
+  .dc-rates td,
+  .dc-rates th {
+    padding: 14px clamp(3px, 1.4vw, 10px);
+  }
+  .dc-rates th:first-child {
+    padding-left: clamp(9px, 3vw, 18px);
+  }
+  .dc-rates :is(td, th):last-child {
+    padding-right: clamp(9px, 3vw, 18px);
+  }
+  .dc-rates thead {
+    font-size: 0.93em;
+  }
+  .dc-rates p {
+    font-size: 13px;
+    padding: 16px 12px;
+  }
+  .dc-rate-heading {
+    margin-bottom: 18px;
+  }
+  .dc-rate-heading fieldset {
+    width: 100%;
+    align-items: stretch;
+  }
+  .dc-rate-heading label {
+    flex: auto;
+  }
+  .dc-rate-heading label span {
+    font-size: clamp(12px, 3.4vw, 14px);
+    padding-inline: 3px;
+    letter-spacing: -0.035em;
+  }
+}
+@media (max-width: 380px) {
+  .dc-plan-links {
+    flex-direction: column;
+    gap: 0;
+  }
+}

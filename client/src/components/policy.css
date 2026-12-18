@@ -1,0 +1,106 @@
+.dc-policy main > header {
+  background: linear-gradient(115deg, #ebf4ff, #f3f7fc 70%, #fff4f5);
+  padding-block: clamp(40px, 5vw, 76px);
+}
+.dc-policy .dc-title {
+  margin: 14px 0 16px;
+}
+.dc-policy main > header p:last-child {
+  color: var(--muted);
+  font-size: 14px;
+}
+.dc-policy-layout {
+  display: grid;
+  grid-template-columns: minmax(220px, 24%) minmax(0, 770px);
+  gap: clamp(38px, 7vw, 104px);
+  padding-block: clamp(40px, 5vw, 78px);
+  align-items: start;
+}
+.dc-policy-layout nav {
+  position: sticky;
+  top: calc(var(--header) + 32px);
+  display: grid;
+  gap: 6px;
+}
+.dc-policy-layout nav a {
+  display: block;
+  border-radius: 14px;
+  padding: 14px 18px;
+  font-weight: 630;
+  font-size: 16px;
+}
+.dc-policy-layout nav a:is(:hover, [aria-current]) {
+  color: var(--accent);
+  background: #fbf0f2;
+}
+.dc-policy-layout article {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dc-policy-layout article p {
+  font-size: 16px;
+  color: #404856;
+  line-height: 1.72;
+  font-weight: 430;
+}
+.dc-policy-layout article > p:first-child {
+  font-size: clamp(18px, 1.6vw, 21px);
+  line-height: 1.55;
+  color: var(--ink);
+  margin-bottom: 40px;
+}
+.dc-policy-layout h2,
+.dc-policy-layout h3 {
+  font-size: clamp(23px, 2.2vw, 32px);
+  letter-spacing: -0.05em;
+  margin-bottom: 16px;
+  line-height: 1.2;
+  font-weight: 680;
+  color: var(--ink);
+}
+.dc-policy-layout article section {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 36px;
+  padding-bottom: 36px;
+}
+.dc-policy-layout p + p {
+  margin-top: 16px;
+}
+.dc-policy-layout aside {
+  display: flex;
+  justify-content: space-between;
+  gap: 22px;
+  align-items: center;
+  background: #eff5fd;
+  border-radius: 24px;
+  padding: clamp(24px, 3.2vw, 42px);
+  flex-wrap: wrap;
+}
+.dc-policy-layout aside h3 {
+  margin: 0;
+  max-width: 360px;
+}
+.dc-policy-layout table {
+  font-size: 13px;
+}
+.dc-policy-layout button[aria-expanded="true"] {
+  background: #f5f8fd;
+}
+@media (max-width: 840px) {
+  .dc-policy-layout {
+    grid-template-columns: 1fr;
+    gap: 28px;
+    padding-top: 26px;
+  }
+  .dc-policy-layout nav {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .dc-policy-layout nav a {
+    font-size: 14px;
+    padding: 9px 10px;
+    border: 1px solid var(--line);
+  }
+}

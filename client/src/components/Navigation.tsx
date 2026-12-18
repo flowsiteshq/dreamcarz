@@ -50,11 +50,7 @@ export default function Navigation() {
       <div className="dc-nav-inner">
         <Link href="/" aria-label="DreamCarz home" className="dc-brand">
           <img
-            src={
-              location === "/"
-                ? "/manus-storage/logo-dark-mark-crop_f052e278.png"
-                : "/manus-storage/logo-light-mark-crop_649262e4.png"
-            }
+            src="/manus-storage/logo-dark-mark-crop_f052e278.png"
             alt=""
           />
           <strong>DreamCarz</strong>
@@ -101,6 +97,7 @@ export default function Navigation() {
               <Link
                 key={link.href}
                 href={link.href}
+                aria-current={location === link.href ? "page" : undefined}
                 onClick={() => setOpen(false)}
               >
                 {link.label}

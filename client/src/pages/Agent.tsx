@@ -1,45 +1,96 @@
 import Navigation from "@/components/Navigation";
 import Footer from "@/components/Footer";
-import { useScrollReveal } from "@/hooks/useScrollReveal";
-import { DollarSign, Users, TrendingUp, Award, Zap, ChevronRight, Car } from "lucide-react";
+import {
+  ArrowRight,
+  BookOpenCheck,
+  Car,
+  ClipboardList,
+  KeyRound,
+  ShieldCheck,
+  Users,
+} from "lucide-react";
 import { Link } from "wouter";
+import "./partnership.css";
 
-const earnings = [
-  { icon:<Car size={20}/>, title:"Vehicle Operations", desc:"Approved Fleet Partner and operations roles use controlled vehicle and transaction workflows." },
-  { icon:<Users size={20}/>, title:"Customer Introductions", desc:"Authorized Associates can share a referral route and manage only consented follow-up contacts." },
-  { icon:<DollarSign size={20}/>, title:"Recorded Activity", desc:"The private Associate workspace shows recorded referral and program activity without estimating compensation." },
-  { icon:<TrendingUp size={20}/>, title:"Role-Based Growth", desc:"Access and responsibilities are reviewed by DreamCarz based on the applicable program terms." },
-  { icon:<Award size={20}/>, title:"Program Review", desc:"DreamCarz confirms role standing and available operating tools before private access is granted." },
-  { icon:<Zap size={20}/>, title:"Training Access", desc:"Any approved training materials are provided inside the authorized Associate workspace." },
+const features = [
+  {
+    icon: Users,
+    title: "Customer introductions",
+    desc: "Authorized Associates can share a referral link and follow up with people who have agreed to be contacted.",
+  },
+  {
+    icon: ClipboardList,
+    title: "Activity records",
+    desc: "See referrals and program activity in your private workspace. These records do not estimate compensation.",
+  },
+  {
+    icon: BookOpenCheck,
+    title: "Training",
+    desc: "Find approved training materials in your Associate workspace once you have access.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Program review",
+    desc: "DreamCarz checks your role and confirms which tools you can use before granting private access.",
+  },
+  {
+    icon: KeyRound,
+    title: "Role changes",
+    desc: "DreamCarz reviews any changes to your access or responsibilities under the applicable program terms.",
+  },
+  {
+    icon: Car,
+    title: "Vehicle operations",
+    desc: "Approved Fleet Partners and operations staff use separate tools for vehicles and transactions.",
+  },
 ];
 
 export default function Agent() {
-  useScrollReveal();
   return (
-    <div className="min-h-screen bg-white">
+    <div className="dc-site dc-partners">
       <Navigation />
-      <section className="pt-28 pb-16 bg-section">
-        <div className="container">
-          <div className="section-label mb-3 reveal">Agent Opportunity</div>
-          <h1 className="font-display text-5xl font-bold text-black mb-4 reveal delay-100" style={{ fontFamily: "var(--font-display)" }}>Build a connected<br />DreamCarz Path.</h1>
-          <p className="text-gray-500 max-w-xl mb-8 reveal delay-200" style={{ fontFamily: "var(--font-sans)" }}>Learn about Associate access, customer introductions, and role-based operating tools. Program terms and role approval are reviewed directly by DreamCarz.</p>
-          <Link href="/contact" className="btn-primary reveal delay-300">Ask about Associate access <ChevronRight size={16} /></Link>
-        </div>
-      </section>
-      <section className="py-16">
-        <div className="container">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {earnings.map((item,i) => (
-              <div key={i} className="bg-white border border-gray-200 rounded-2xl p-6 reveal" style={{ transitionDelay:`${i*80}ms` }}>
-                <div className="w-10 h-10 rounded-xl bg-gray-100 flex items-center justify-center text-black mb-4">{item.icon}</div>
-                <h3 className="font-display text-lg font-bold text-black mb-2" style={{ fontFamily: "var(--font-display)" }}>{item.title}</h3>
-                <p className="text-sm text-gray-500 leading-relaxed" style={{ fontFamily: "var(--font-sans)" }}>{item.desc}</p>
-              </div>
+      <main>
+        <section className="dp-portrait">
+          <div className="dc-wrap">
+            <div className="dp-intro">
+              <p className="dc-eyebrow">Agent opportunity</p>
+              <h1 className="dc-title">
+                Introduce drivers <em>to DreamCarz.</em>
+              </h1>
+              <p>
+                Help drivers explore their options as a DreamCarz Associate.
+                Learn how referrals work, which tools you can use and how we
+                review your application.
+              </p>
+              <Link href="/contact" className="dc-btn">
+                Ask about Associate access <ArrowRight size={17} />
+              </Link>
+            </div>
+            <img
+              src="/drives/holiday-keys.webp"
+              alt="A driver holding her keys beside a white SUV with a holiday bow"
+            />
+          </div>
+        </section>
+        <section className="dc-wrap dp-section">
+          <h2 className="dp-heading">The Associate program</h2>
+          <div className="dp-grid">
+            {features.map(({ icon: Icon, title, desc }) => (
+              <article key={title}>
+                <div className="dp-symbol">
+                  <Icon size={23} aria-hidden />
+                </div>
+                <h3>{title}</h3>
+                <p>{desc}</p>
+              </article>
             ))}
           </div>
-          <p className="text-center text-xs text-gray-400 mt-8" style={{ fontFamily: "var(--font-sans)" }}>Role access, any program terms, and any recorded compensation arrangements are managed and confirmed directly by DreamCarz.</p>
-        </div>
-      </section>
+          <p className="dp-note">
+            DreamCarz confirms role access, program terms and any recorded
+            compensation arrangements directly with you.
+          </p>
+        </section>
+      </main>
       <Footer />
     </div>
   );

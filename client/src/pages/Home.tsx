@@ -179,7 +179,7 @@ function Finder() {
             </button>
           ))}
         </div>
-        <Link href="/concierge" className="dc-assist">
+        <Link href="/concierge" className="dc-finder-assist">
           <Headphones /> Ask our concierge
         </Link>
       </div>

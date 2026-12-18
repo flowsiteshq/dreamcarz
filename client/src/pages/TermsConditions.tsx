@@ -1,6 +1,5 @@
 /* DreamCarz Network — Terms & Conditions Page */
-import Navigation from "@/components/Navigation";
-import Footer from "@/components/Footer";
+import {PolicyLayout, PolicySections} from "@/components/PolicyLayout";
 
 const sections = [
   {
@@ -99,50 +98,15 @@ Email: info@dreamcarz.com`,
 
 export default function TermsConditions() {
   return (
-    <div className="min-h-screen bg-white">
-      <Navigation />
-      <div className="pt-28 pb-20">
-        <div className="max-w-3xl mx-auto px-5">
-          <div className="mb-12">
-            <div className="section-label mb-3">Legal</div>
-            <h1 className="font-display text-4xl lg:text-5xl font-bold text-black mb-4" style={{ fontFamily: "var(--font-display)" }}>
-              Terms & Conditions
-            </h1>
-            <p className="text-sm text-gray-400" style={{ fontFamily: "var(--font-sans)" }}>
-              Last Updated: December 7, 2026
-            </p>
-            <div className="mt-6 p-4 bg-gray-50 rounded-xl border border-gray-100">
-              <p className="text-sm text-gray-600 leading-relaxed" style={{ fontFamily: "var(--font-sans)" }}>
-                Please read these Terms & Conditions carefully before using DreamCarz Network's website or membership services. These Terms govern your use of our Services and constitute a binding legal agreement between you and DreamCarz Network, LLC.
-              </p>
-            </div>
-          </div>
-
-          <div className="space-y-10">
-            {sections.map((section, i) => (
-              <div key={i} className="border-b border-gray-100 pb-10 last:border-0">
-                <h2 className="font-display text-xl font-bold text-black mb-4" style={{ fontFamily: "var(--font-display)" }}>
-                  {section.title}
-                </h2>
-                <div className="text-sm text-gray-600 leading-relaxed" style={{ fontFamily: "var(--font-sans)" }}>
-                  {section.content.split("\n\n").map((para, j) => (
-                    <p key={j} className="whitespace-pre-line mb-3 last:mb-0">{para}</p>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-12 p-6 bg-black rounded-2xl text-white text-center">
-            <h3 className="font-display text-lg font-bold mb-2" style={{ fontFamily: "var(--font-display)" }}>Have Questions About Our Terms?</h3>
-            <p className="text-sm text-gray-400 mb-4" style={{ fontFamily: "var(--font-sans)" }}>We're happy to explain anything in plain language.</p>
-            <a href="tel:+13017722500" className="inline-flex items-center gap-2 bg-white text-black text-sm font-semibold px-5 py-2.5 rounded-full hover:bg-gray-100 transition-colors" style={{ fontFamily: "var(--font-sans)" }}>
-              Call (301) 772-2500
-            </a>
-          </div>
-        </div>
-      </div>
-      <Footer />
-    </div>
+    <PolicyLayout
+      title={<>Terms &amp; <em>Conditions.</em></>}
+      updated="December 7, 2026"
+      introduction="Please read these Terms & Conditions carefully before using DreamCarz Network's website or membership services. These Terms govern your use of our Services and constitute a binding legal agreement between you and DreamCarz Network, LLC."
+      contactTitle="Questions about this agreement?"
+      contactLabel="Call (301) 772-2500"
+      contact="tel:+13017722500"
+    >
+      <PolicySections sections={sections} />
+    </PolicyLayout>
   );
 }

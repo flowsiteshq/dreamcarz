@@ -10,7 +10,17 @@ import {
   type DreamCarzAppointmentLocation,
   type DreamCarzAppointmentType,
 } from "@shared/appointments";
-import { CalendarCheck, CalendarDays, CheckCircle2, Clock3, Loader2, MapPin, Phone, X } from "lucide-react";
+import "../contact.css";
+import {
+  ArrowRight,
+  CalendarDays,
+  CheckCircle2,
+  Clock3,
+  Loader2,
+  MapPin,
+  Phone,
+  X,
+} from "lucide-react";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
 function isoDate(date: Date) {
@@ -21,20 +31,37 @@ function isoDate(date: Date) {
 }
 
 function formatDate(date: string) {
-  return new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+  return new Date(`${date}T12:00:00`).toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 }
 
 function statusLabel(status: string) {
-  return status.replaceAll("_", " ").replace(/\b\w/g, letter => letter.toUpperCase());
+  return status
+    .replaceAll("_", " ")
+    .replace(/\b\w/g, letter => letter.toUpperCase());
 }
 
 export default function Appointments({ guest = false }: { guest?: boolean }) {
   const utils = trpc.useUtils();
-  const profile = trpc.dreamcarzId.overview.useQuery(undefined, { enabled: !guest, staleTime: 30_000 });
-  const appointments = trpc.appointments.mine.useQuery(undefined, { enabled: !guest, refetchOnWindowFocus: false });
-  const [appointmentType, setAppointmentType] = useState<DreamCarzAppointmentType>("rent_to_own_consultation");
-  const [locationCode, setLocationCode] = useState<DreamCarzAppointmentLocation>("lanham_md");
-  const [appointmentDate, setAppointmentDate] = useState(() => guest ? isoDate(new Date()) : "");
+  const profile = trpc.dreamcarzId.overview.useQuery(undefined, {
+    enabled: !guest,
+    staleTime: 30_000,
+  });
+  const appointments = trpc.appointments.mine.useQuery(undefined, {
+    enabled: !guest,
+    refetchOnWindowFocus: false,
+  });
+  const [appointmentType, setAppointmentType] =
+    useState<DreamCarzAppointmentType>("rent_to_own_consultation");
+  const [locationCode, setLocationCode] =
+    useState<DreamCarzAppointmentLocation>("lanham_md");
+  const [appointmentDate, setAppointmentDate] = useState(() =>
+    guest ? isoDate(new Date()) : ""
+  );
   const [appointmentTime, setAppointmentTime] = useState("");
   const [contactName, setContactName] = useState("");
   const [contactEmail, setContactEmail] = useState("");
@@ -51,7 +78,7 @@ export default function Appointments({ guest = false }: { guest?: boolean }) {
   }, []);
   const availability = trpc.appointments.availability.useQuery(
     { locationCode, appointmentDate },
-    { enabled: Boolean(appointmentDate), refetchOnWindowFocus: false },
+    { enabled: Boolean(appointmentDate), refetchOnWindowFocus: false }
   );
   const create = trpc.appointments.create.useMutation({
     onSuccess: async (_result, input) => {
@@ -62,7 +89,15 @@ export default function Appointments({ guest = false }: { guest?: boolean }) {
       setNotes("");
       setSmsAppointmentConsent(false);
       setSmsMarketingConsent(false);
-      setMessage(guest ? "Your appointment request for " + formatDate(input.appointmentDate) + " at " + formatAppointmentTime(input.appointmentTime) + " was received. DreamCarz will contact you to confirm. Call (301) 772-2500 for changes." : "Your appointment request was received. DreamCarz will confirm it in your notifications.");
+      setMessage(
+        guest
+          ? "Your appointment request for " +
+              formatDate(input.appointmentDate) +
+              " at " +
+              formatAppointmentTime(input.appointmentTime) +
+              " was received. DreamCarz will contact you to confirm. Call (301) 772-2500 for changes."
+          : "Your appointment request was received. DreamCarz will confirm it in your notifications."
+      );
     },
   });
   const cancel = trpc.appointments.cancel.useMutation({
@@ -85,66 +120,402 @@ export default function Appointments({ guest = false }: { guest?: boolean }) {
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setMessage("");
-    create.mutate({ appointmentType, locationCode, appointmentDate, appointmentTime, contactName, contactEmail, contactPhone, notes: notes.trim() || undefined, smsAppointmentConsent, smsMarketingConsent });
+    create.mutate({
+      appointmentType,
+      locationCode,
+      appointmentDate,
+      appointmentTime,
+      contactName,
+      contactEmail,
+      contactPhone,
+      notes: notes.trim() || undefined,
+      smsAppointmentConsent,
+      smsMarketingConsent,
+    });
   };
 
-  const activeAppointments = appointments.data?.filter(item => ["requested", "confirmed", "reschedule_requested"].includes(item.status)) ?? [];
-  const pastAppointments = appointments.data?.filter(item => !["requested", "confirmed", "reschedule_requested"].includes(item.status)) ?? [];
-  const inputClass = "mt-2 h-12 w-full border border-[#d8d2c7] bg-white px-3 text-sm text-black outline-none transition focus:border-black";
+  const activeAppointments =
+    appointments.data?.filter(item =>
+      ["requested", "confirmed", "reschedule_requested"].includes(item.status)
+    ) ?? [];
+  const pastAppointments =
+    appointments.data?.filter(
+      item =>
+        !["requested", "confirmed", "reschedule_requested"].includes(
+          item.status
+        )
+    ) ?? [];
   const location = DREAMCARZ_APPOINTMENT_LOCATIONS[locationCode];
-
-  const content = <div className="mx-auto max-w-6xl space-y-7 pb-10">
-      <section className="grid overflow-hidden border border-[#ded8cc] bg-white lg:grid-cols-[0.9fr_1.1fr]">
-        <div className="relative min-h-[300px] overflow-hidden bg-[#101112] p-7 text-white sm:p-10">
-          <div className="absolute -right-20 -top-20 h-64 w-64 rounded-full border border-[#d8b55b]/30" />
-          <div className="absolute -bottom-32 -left-16 h-72 w-72 rounded-full border border-white/10" />
-          <CalendarCheck className="relative h-8 w-8 text-[#d8b55b]" />
-          <p className="relative mt-10 text-[10px] font-bold uppercase tracking-[0.2em] text-[#d8b55b]">DreamCarz appointments</p>
-          <h1 className="relative mt-3 max-w-md font-display text-4xl font-bold tracking-[-0.05em] sm:text-5xl">{guest ? "Schedule your DreamCarz visit." : "Choose a time that works for you."}</h1>
-          <p className="relative mt-5 max-w-md text-sm leading-6 text-white/65">{guest ? "See our vehicles and explore rent-to-own options with no personal credit check. Choose a time to visit our team. No account or sign-in required." : "Schedule a consultation, vehicle viewing, verification session, pickup, return, or service visit. Your request stays pending until DreamCarz confirms it."}</p>
-          <a href="tel:+13017722500" className="relative mt-7 inline-flex h-11 items-center gap-2 border border-white/25 px-4 text-xs font-semibold text-white hover:border-[#d8b55b]"><Phone size={15} /> Call (301) 772-2500</a>
+  const content = (
+    <div className={guest ? "dc-wrap" : "dc-help-member"}>
+      <div className="dc-help-layout dc-visit-layout">
+        <div className="dc-help-intro dc-visit-intro">
+          <h1 className="dc-title">
+            Book a <em>visit.</em>
+          </h1>
+          <p>
+            {guest
+              ? "See a vehicle or ask about rent to own with no personal credit check. You can request a visit without an account."
+              : "Choose a time for a consultation, vehicle viewing, verification, pickup, return, or service. We’ll confirm your appointment in your notifications."}
+          </p>
+          <a href="tel:+13017722500" className="dc-help-link">
+            <span>
+              <Phone size={18} />
+            </span>{" "}
+            (301) 772-2500
+          </a>
+          <img
+            className="dc-visit-photo"
+            src="/drives/winter-visit.webp"
+            width="1536"
+            height="1024"
+            alt="A driver receiving car keys beside a white SUV with a red holiday bow"
+          />
         </div>
-        <form onSubmit={submit} className="p-6 sm:p-8">
-          <div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-full bg-[#fbf4e2] text-[#a8832d]"><CalendarDays size={19} /></span><div><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#a8832d]">Request an appointment</p><h2 className="font-display text-2xl font-bold tracking-[-0.04em]">Select your visit.</h2></div></div>
-          <div className="mt-6 grid gap-4 sm:grid-cols-2">
-            <label className="text-xs font-semibold text-[#38342f]">Appointment type<select value={appointmentType} onChange={event => setAppointmentType(event.target.value as DreamCarzAppointmentType)} className={inputClass}>{Object.entries(DREAMCARZ_APPOINTMENT_TYPES).map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select></label>
-            <label className="text-xs font-semibold text-[#38342f]">Location<select value={locationCode} onChange={event => setLocationCode(event.target.value as DreamCarzAppointmentLocation)} className={inputClass}>{Object.values(DREAMCARZ_APPOINTMENT_LOCATIONS).map(item => <option key={item.code} value={item.code}>{item.name}</option>)}</select></label>
+        <form onSubmit={submit} className="dc-help-card dc-help-fields">
+          <h2>Choose your visit</h2>
+          <div className="dc-help-pair">
+            <label>
+              Appointment type
+              <select
+                aria-label="Appointment type"
+                value={appointmentType}
+                onChange={event =>
+                  setAppointmentType(
+                    event.target.value as DreamCarzAppointmentType
+                  )
+                }
+              >
+                {Object.entries(DREAMCARZ_APPOINTMENT_TYPES).map(
+                  ([code, label]) => (
+                    <option key={code} value={code}>
+                      {label}
+                    </option>
+                  )
+                )}
+              </select>
+            </label>
+            <label>
+              Location
+              <select
+                aria-label="Location"
+                value={locationCode}
+                onChange={event =>
+                  setLocationCode(
+                    event.target.value as DreamCarzAppointmentLocation
+                  )
+                }
+              >
+                {Object.values(DREAMCARZ_APPOINTMENT_LOCATIONS).map(item => (
+                  <option key={item.code} value={item.code}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
-          <div className="mt-4 flex gap-3 border border-[#e7e1d6] bg-[#fbfaf7] p-4"><MapPin size={17} className="mt-0.5 shrink-0 text-[#a8832d]" /><div><p className="text-sm font-semibold text-black">{location.name}</p><p className="mt-1 text-xs leading-5 text-gray-500">{location.address}</p></div></div>
-          <label className="mt-4 block text-xs font-semibold text-[#38342f]">Date<input required type="date" min={today} max={maximumDate} value={appointmentDate} onChange={event => setAppointmentDate(event.target.value)} className={inputClass} /></label>
-          {appointmentDate ? <div className="mt-5"><div className="flex items-center justify-between gap-3"><p className="text-xs font-semibold text-[#38342f]">Available times</p><p className="text-[10px] text-gray-500">Shown in {location.name} local time</p></div>{availability.isLoading ? <div className="mt-3 flex h-20 items-center justify-center gap-2 border border-gray-200 text-xs text-gray-500"><Loader2 size={15} className="animate-spin" /> Checking times…</div> : availability.isError ? <p role="alert" className="mt-3 border border-red-200 bg-red-50 p-3 text-xs text-red-700">{availability.error.message}</p> : availability.data?.some(slot => slot.available) ? <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">{availability.data.map(slot => <button key={slot.time} type="button" disabled={!slot.available} onClick={() => setAppointmentTime(slot.time)} className={`h-10 border text-xs font-semibold transition ${appointmentTime === slot.time ? "border-black bg-black text-white" : slot.available ? "border-[#d8d2c7] bg-white text-black hover:border-black" : "cursor-not-allowed border-gray-100 bg-gray-50 text-gray-300 line-through"}`}>{formatAppointmentTime(slot.time)}</button>)}</div> : <p className="mt-3 border border-[#e5dfd2] bg-[#fbfaf7] p-4 text-xs leading-5 text-gray-600">No appointment times are available on this date. Choose another date or call (301) 772-2500.</p>}</div> : null}
-          <div className="mt-5 grid gap-4 sm:grid-cols-2"><label className="text-xs font-semibold text-[#38342f]">Full name<input required value={contactName} onChange={event => setContactName(event.target.value)} className={inputClass} /></label><label className="text-xs font-semibold text-[#38342f]">Phone<input required type="tel" value={contactPhone} onChange={event => setContactPhone(event.target.value)} className={inputClass} /></label></div>
-          <fieldset className="mt-4 space-y-3 border border-[#ded8cc] bg-[#fbfaf7] p-4">
-            <legend className="px-1 text-xs font-bold text-black">Text message preferences (optional)</legend>
-            <label className="flex items-start gap-3 text-xs leading-5 text-[#38342f]">
-              <input type="checkbox" checked={smsAppointmentConsent} onChange={event => setSmsAppointmentConsent(event.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-black" />
-              <span>{APPOINTMENT_SMS_CONSENT.appointment}</span>
+          <p className="dc-visit-location" aria-live="polite">
+            <MapPin size={16} />
+            {location.address}
+          </p>
+          <label>
+            Date
+            <input
+              required
+              type="date"
+              min={today}
+              max={maximumDate}
+              value={appointmentDate}
+              onChange={event => setAppointmentDate(event.target.value)}
+            />
+          </label>
+          {appointmentDate && (
+            <div aria-live="polite">
+              <div className="dc-visit-location-time">
+                <h3 id="dc-visit-time-label">Available times</h3>
+                <span>{location.name} local time</span>
+              </div>
+              {availability.isLoading ? (
+                <p className="dc-visit-notice">
+                  <Loader2 size={15} className="animate-spin" /> Checking times…
+                </p>
+              ) : availability.isError ? (
+                <p role="alert" className="dc-help-error">
+                  {availability.error.message}
+                </p>
+              ) : availability.data?.some(slot => slot.available) ? (
+                <div
+                  className="dc-visit-times"
+                  role="group"
+                  aria-labelledby="dc-visit-time-label"
+                >
+                  {availability.data.map(slot => (
+                    <button
+                      key={slot.time}
+                      type="button"
+                      disabled={!slot.available}
+                      aria-pressed={appointmentTime === slot.time}
+                      onClick={() => setAppointmentTime(slot.time)}
+                    >
+                      {formatAppointmentTime(slot.time)}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="dc-visit-notice">
+                  No times are available on this date. Choose another date or
+                  call <a href="tel:+13017722500">(301) 772-2500</a>.
+                </p>
+              )}
+            </div>
+          )}
+          <h2 className="dc-visit-details">Your details</h2>
+          <div className="dc-help-pair">
+            <label>
+              Full name
+              <input
+                required
+                minLength={2}
+                maxLength={160}
+                autoComplete="name"
+                value={contactName}
+                onChange={event => setContactName(event.target.value)}
+              />
             </label>
-            <label className="flex items-start gap-3 border-t border-[#e7e1d6] pt-3 text-xs leading-5 text-[#38342f]">
-              <input type="checkbox" checked={smsMarketingConsent} onChange={event => setSmsMarketingConsent(event.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-black" />
-              <span>{APPOINTMENT_SMS_CONSENT.marketing}</span>
+            <label>
+              Phone
+              <input
+                required
+                type="tel"
+                minLength={7}
+                maxLength={32}
+                autoComplete="tel"
+                value={contactPhone}
+                onChange={event => setContactPhone(event.target.value)}
+              />
             </label>
-            <p className="text-xs leading-5 text-gray-600">{APPOINTMENT_SMS_CONSENT.disclosure}</p>
-            <p className="text-xs leading-5"><a href="/privacy-policy" target="_blank" rel="noopener noreferrer" className="font-semibold underline">Privacy Policy</a> · <a href="/terms" target="_blank" rel="noopener noreferrer" className="font-semibold underline">Terms &amp; Conditions</a></p>
+          </div>
+          <label>
+            Email
+            <input
+              required
+              type="email"
+              maxLength={320}
+              autoComplete="email"
+              value={contactEmail}
+              onChange={event => setContactEmail(event.target.value)}
+            />
+          </label>
+          <label>
+            Anything DreamCarz should know? <span>(optional)</span>
+            <textarea
+              value={notes}
+              onChange={event => setNotes(event.target.value)}
+              maxLength={1500}
+              rows={3}
+              placeholder="Vehicle, question, or accessibility need"
+            />
+          </label>
+          <fieldset className="dc-visit-consent">
+            <legend>Text message preferences (optional)</legend>
+            <label>
+              <input
+                type="checkbox"
+                checked={smsAppointmentConsent}
+                onChange={event =>
+                  setSmsAppointmentConsent(event.target.checked)
+                }
+              />
+              {APPOINTMENT_SMS_CONSENT.appointment}
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={smsMarketingConsent}
+                onChange={event => setSmsMarketingConsent(event.target.checked)}
+              />
+              {APPOINTMENT_SMS_CONSENT.marketing}
+            </label>
+            <p>{APPOINTMENT_SMS_CONSENT.disclosure}</p>
+            <p>
+              <a
+                href="/privacy-policy"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Privacy Policy
+              </a>{" "}
+              ·{" "}
+              <a href="/terms" target="_blank" rel="noopener noreferrer">
+                Terms &amp; Conditions
+              </a>
+            </p>
           </fieldset>
-          <label className="mt-4 block text-xs font-semibold text-[#38342f]">Email<input required type="email" value={contactEmail} onChange={event => setContactEmail(event.target.value)} className={inputClass} /></label>
-          <label className="mt-4 block text-xs font-semibold text-[#38342f]">Anything DreamCarz should know?<textarea value={notes} onChange={event => setNotes(event.target.value)} maxLength={1500} rows={3} className="mt-2 w-full border border-[#d8d2c7] bg-white p-3 text-sm font-normal text-black outline-none focus:border-black" placeholder="Vehicle, question, or accessibility need" /></label>
-          {create.error ? <p role="alert" className="mt-4 border border-red-200 bg-red-50 p-3 text-xs text-red-700">{create.error.message}</p> : null}
-          {message ? <p role="status" className="mt-4 flex items-start gap-2 border border-emerald-200 bg-emerald-50 p-3 text-xs leading-5 text-emerald-800"><CheckCircle2 size={16} className="mt-0.5 shrink-0" />{message}</p> : null}
-          {guest && <p className="mt-4 text-xs leading-5 text-gray-600">DreamCarz may follow up by phone or email about your request. Appointments are subject to confirmation.</p>}
-          <button type="submit" disabled={create.isPending || !appointmentDate || !appointmentTime} className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 bg-black px-5 text-sm font-semibold text-white disabled:opacity-45">{create.isPending ? <><Loader2 size={16} className="animate-spin" /> Requesting…</> : "Request appointment"}</button>
+          {create.error && (
+            <p role="alert" className="dc-help-error">
+              {create.error.message}
+            </p>
+          )}
+          {message && (
+            <p role="status" className="dc-visit-success">
+              <CheckCircle2 size={16} />
+              {message}
+            </p>
+          )}
+          {guest && (
+            <p className="dc-help-note">
+              DreamCarz may follow up by phone or email about your request.
+              Appointments are subject to confirmation.
+            </p>
+          )}
+          <button
+            type="submit"
+            className="dc-btn"
+            disabled={create.isPending || !appointmentDate || !appointmentTime}
+          >
+            {create.isPending ? (
+              <>
+                <Loader2 size={16} className="animate-spin" /> Requesting…
+              </>
+            ) : (
+              <>
+                Request appointment <ArrowRight size={17} />
+              </>
+            )}
+          </button>
         </form>
-      </section>
+      </div>
 
-      {!guest && <>
-      <section>
-        <div className="flex items-end justify-between gap-4"><div><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#a8832d]">Your schedule</p><h2 className="mt-2 font-display text-3xl font-bold tracking-[-0.05em]">Upcoming appointments.</h2></div><span className="text-xs text-gray-500">{activeAppointments.length} active</span></div>
-        {appointments.isLoading ? <div className="mt-5 flex min-h-32 items-center justify-center gap-2 border border-gray-200 bg-white text-sm text-gray-500"><Loader2 size={17} className="animate-spin" /> Loading appointments…</div> : activeAppointments.length ? <div className="mt-5 grid gap-4 lg:grid-cols-2">{activeAppointments.map(item => { const itemLocation = DREAMCARZ_APPOINTMENT_LOCATIONS[item.locationCode]; return <article key={item.id} className="border border-[#ddd7cc] bg-white p-5"><div className="flex items-start justify-between gap-4"><div><p className="text-[10px] font-bold uppercase tracking-[0.15em] text-[#a8832d]">{statusLabel(item.status)}</p><h3 className="mt-2 font-display text-xl font-bold">{DREAMCARZ_APPOINTMENT_TYPES[item.appointmentType]}</h3></div><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-black text-[#d8b55b]"><Clock3 size={18} /></span></div><p className="mt-5 text-sm font-semibold text-black">{formatDate(item.appointmentDate)} · {formatAppointmentTime(item.appointmentTime)}</p><p className="mt-2 text-xs leading-5 text-gray-500">{itemLocation.name}<br />{itemLocation.address}</p>{item.adminNote ? <p className="mt-4 border-l-2 border-[#cda542] pl-3 text-xs leading-5 text-gray-600">{item.adminNote}</p> : null}<button type="button" disabled={cancel.isPending} onClick={() => { if (window.confirm("Cancel this DreamCarz appointment?")) cancel.mutate({ id: item.id }); }} className="mt-5 inline-flex h-9 items-center gap-2 border border-gray-300 px-3 text-xs font-semibold text-black hover:border-black disabled:opacity-50"><X size={14} /> Cancel appointment</button></article>; })}</div> : <div className="mt-5 border border-dashed border-[#d8d2c7] bg-[#fbfaf7] p-8 text-center"><CalendarDays className="mx-auto h-6 w-6 text-[#a8832d]" /><p className="mt-3 text-sm font-semibold">No upcoming appointments.</p><p className="mt-1 text-xs text-gray-500">Use the scheduler above to request a time.</p></div>}
-      </section>
+      {!guest && (
+        <>
+          <section>
+            <div className="flex items-end justify-between gap-4">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#ad102b]">
+                  Your schedule
+                </p>
+                <h2 className="mt-2 font-display text-3xl font-bold tracking-[-0.05em]">
+                  Upcoming appointments.
+                </h2>
+              </div>
+              <span className="text-xs text-gray-500">
+                {activeAppointments.length} active
+              </span>
+            </div>
+            {appointments.isLoading ? (
+              <div className="mt-5 flex min-h-32 items-center justify-center gap-2 border border-gray-200 bg-white text-sm text-gray-500">
+                <Loader2 size={17} className="animate-spin" /> Loading
+                appointments…
+              </div>
+            ) : activeAppointments.length ? (
+              <div className="mt-5 grid gap-4 lg:grid-cols-2">
+                {activeAppointments.map(item => {
+                  const itemLocation =
+                    DREAMCARZ_APPOINTMENT_LOCATIONS[item.locationCode];
+                  return (
+                    <article
+                      key={item.id}
+                      className="border rounded-2xl border border-[#e3e6ec] bg-white p-5"
+                    >
+                      <div className="flex items-start justify-between gap-4">
+                        <div>
+                          <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-[#ad102b]">
+                            {statusLabel(item.status)}
+                          </p>
+                          <h3 className="mt-2 font-display text-xl font-bold">
+                            {DREAMCARZ_APPOINTMENT_TYPES[item.appointmentType]}
+                          </h3>
+                        </div>
+                        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#fff0f2] text-[#ad102b]">
+                          <Clock3 size={18} />
+                        </span>
+                      </div>
+                      <p className="mt-5 text-sm font-semibold text-black">
+                        {formatDate(item.appointmentDate)} ·{" "}
+                        {formatAppointmentTime(item.appointmentTime)}
+                      </p>
+                      <p className="mt-2 text-xs leading-5 text-gray-500">
+                        {itemLocation.name}
+                        <br />
+                        {itemLocation.address}
+                      </p>
+                      {item.adminNote ? (
+                        <p className="mt-4 border-l-2 border-[#ad102b] pl-3 text-xs leading-5 text-gray-600">
+                          {item.adminNote}
+                        </p>
+                      ) : null}
+                      <button
+                        type="button"
+                        disabled={cancel.isPending}
+                        onClick={() => {
+                          if (
+                            window.confirm("Cancel this DreamCarz appointment?")
+                          )
+                            cancel.mutate({ id: item.id });
+                        }}
+                        className="mt-5 inline-flex h-9 items-center gap-2 rounded-full border border-gray-300 px-3 text-xs font-semibold text-black hover:border-black disabled:opacity-50"
+                      >
+                        <X size={14} /> Cancel appointment
+                      </button>
+                    </article>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="mt-5 rounded-2xl border border-dashed border-[#e3e6ec] bg-white p-8 text-center">
+                <CalendarDays className="mx-auto h-6 w-6 text-[#ad102b]" />
+                <p className="mt-3 text-sm font-semibold">
+                  No upcoming appointments.
+                </p>
+                <p className="mt-1 text-xs text-gray-500">
+                  Use the scheduler above to request a time.
+                </p>
+              </div>
+            )}
+          </section>
 
-      {pastAppointments.length ? <details className="border-t border-[#ddd7cc] pt-5"><summary className="cursor-pointer text-sm font-semibold text-black">Appointment history ({pastAppointments.length})</summary><div className="mt-4 divide-y divide-gray-200 border border-gray-200 bg-white">{pastAppointments.map(item => <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 p-4 text-xs"><div><p className="font-semibold text-black">{DREAMCARZ_APPOINTMENT_TYPES[item.appointmentType]}</p><p className="mt-1 text-gray-500">{formatDate(item.appointmentDate)} · {formatAppointmentTime(item.appointmentTime)}</p></div><span className="font-semibold text-gray-500">{statusLabel(item.status)}</span></div>)}</div></details> : null}
-      </>}
-    </div>;
+          {pastAppointments.length ? (
+            <details className="border-t border-[#e3e6ec] pt-5">
+              <summary className="cursor-pointer text-sm font-semibold text-black">
+                Appointment history ({pastAppointments.length})
+              </summary>
+              <div className="mt-4 divide-y divide-gray-200 rounded-2xl border border-gray-200 bg-white">
+                {pastAppointments.map(item => (
+                  <div
+                    key={item.id}
+                    className="flex flex-wrap items-center justify-between gap-3 p-4 text-xs"
+                  >
+                    <div>
+                      <p className="font-semibold text-black">
+                        {DREAMCARZ_APPOINTMENT_TYPES[item.appointmentType]}
+                      </p>
+                      <p className="mt-1 text-gray-500">
+                        {formatDate(item.appointmentDate)} ·{" "}
+                        {formatAppointmentTime(item.appointmentTime)}
+                      </p>
+                    </div>
+                    <span className="font-semibold text-gray-500">
+                      {statusLabel(item.status)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </details>
+          ) : null}
+        </>
+      )}
+    </div>
+  );
 
-  return guest ? <div className="min-h-screen bg-[#f7f5f0]"><Navigation /><main className="px-4 pt-24 sm:px-8 sm:pt-28">{content}</main><Footer /></div> : <DashboardShell title="Appointments">{content}</DashboardShell>;
+  return guest ? (
+    <div className="dc-site">
+      <Navigation />
+      <main>
+        <section className="dc-help-scene">{content}</section>
+      </main>
+      <Footer />
+    </div>
+  ) : (
+    <DashboardShell title="Appointments">{content}</DashboardShell>
+  );
 }

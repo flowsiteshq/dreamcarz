@@ -461,7 +461,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
 
   return (
     <DashboardShell title={programTitle}>
-      <div className="max-w-6xl mx-auto pb-12">
+      <div className="dc-account-application max-w-6xl mx-auto pb-12">
         <section className="pt-1 sm:pt-4 mb-6 lg:mb-8">
           <div className="flex items-start justify-between gap-5">
             <div className="max-w-2xl">
@@ -481,8 +481,8 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
           </div>
         </section>
 
-        <div className="grid lg:grid-cols-[1fr_300px] gap-5 lg:gap-8 items-start">
-          <div className="order-2 lg:order-1">
+        <div className="grid lg:grid-cols-[minmax(0,1fr)_258px] xl:grid-cols-[minmax(0,1fr)_300px] gap-5 lg:gap-8 items-start">
+          <div className="min-w-0">
             <div className="bg-white rounded-[28px] border border-gray-100 overflow-hidden shadow-[0_16px_45px_rgba(0,0,0,0.035)]">
               <div className="px-5 sm:px-8 pt-6 sm:pt-8 pb-5 border-b border-gray-100">
                 <div className="flex items-center justify-between gap-4">
@@ -495,7 +495,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
                   <span className="rounded-full bg-black text-white text-[11px] font-bold px-3 py-1.5">{progress}%</span>
                 </div>
                 <div className="mt-5 h-1.5 rounded-full bg-gray-100 overflow-hidden">
-                  <div className="h-full rounded-full bg-black transition-all duration-300" style={{ width: `${progress}%` }} />
+                  <div className="h-full rounded-full bg-[var(--account-red)] transition-all duration-300" style={{ width: `${progress}%` }} />
                 </div>
               </div>
 
@@ -657,21 +657,21 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
             </div>
           </div>
 
-          <aside className="order-1 lg:order-2 lg:sticky lg:top-[94px]">
-            <div className="bg-black text-white rounded-[26px] overflow-hidden">
+          <aside className="lg:sticky lg:top-[94px]">
+            <div className="bg-white text-black border border-gray-100 rounded-[26px] overflow-hidden">
               <div className="p-5 sm:p-6">
-                <p className="text-[10px] uppercase tracking-[0.18em] text-[#e4c46f] font-bold">{rentToOwn ? "Your application" : "Your rental profile"}</p>
+                <p className="text-[10px] uppercase tracking-[0.18em] text-[var(--account-red)] font-bold">{rentToOwn ? "Your application" : "Your rental profile"}</p>
                 <h3 className="mt-3 text-xl font-bold leading-6" style={{ fontFamily: "var(--font-display)" }}>{rentToOwn ? "From application to review" : "One setup. Every rental made easier."}</h3>
-                <p className="mt-3 text-[12px] leading-5 text-white/55">Save your verified profile once, then move from vehicle selection to confirmed reservation with less friction.</p>
+                <p className="mt-3 text-[12px] leading-5 text-gray-600">Save your verified profile once, then move from vehicle selection to confirmed reservation with less friction.</p>
               </div>
-              <div className="border-t border-white/10 px-4 py-3">
+              <div className="border-t border-gray-200 px-4 py-3">
                 {RENTAL_ONBOARDING_STEPS.map(item => {
                   const complete = item.number < step;
                   const active = item.number === step;
-                  return <div key={item.id} className="flex items-center gap-3 py-2"><span className={`h-6 w-6 rounded-full flex items-center justify-center text-[10px] font-bold ${complete ? "bg-[#e4c46f] text-black" : active ? "bg-white text-black" : "bg-white/10 text-white/45"}`}>{complete ? <Check size={12} /> : item.number}</span><span className={`text-[12px] ${active ? "font-semibold text-white" : complete ? "text-white/60" : "text-white/35"}`}>{item.title}</span></div>;
+                  return <div key={item.id} className="flex items-center gap-3 py-2"><span className={`h-6 w-6 rounded-full flex items-center justify-center text-[10px] font-bold ${complete ? "bg-emerald-100 text-emerald-800" : active ? "bg-[var(--account-red)] text-white" : "bg-gray-100 text-gray-600"}`}>{complete ? <Check size={12} /> : item.number}</span><span className={`text-[12px] ${active ? "font-semibold text-[var(--account-red)]" : complete ? "text-gray-700" : "text-gray-500"}`}>{item.title}</span></div>;
                 })}
               </div>
-              <div className="m-4 rounded-2xl bg-white/10 p-4"><div className="flex items-center gap-2 text-[#e4c46f]"><ShieldCheck size={15} /><span className="text-[11px] font-bold uppercase tracking-wider">Privacy first</span></div><p className="mt-2 text-[11px] leading-5 text-white/55">Your identity images are held privately for eligibility review and are never visible to other members.</p></div>
+              <div className="m-4 rounded-2xl bg-[var(--account-sky)] p-4"><div className="flex items-center gap-2 text-[var(--account-red)]"><ShieldCheck size={15} /><span className="text-[11px] font-bold uppercase tracking-wider">Privacy first</span></div><p className="mt-2 text-[11px] leading-5 text-gray-600">Your identity images are held privately for eligibility review and are never visible to other members.</p></div>
             </div>
           </aside>
         </div>

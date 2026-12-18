@@ -1,6 +1,4 @@
-/* DreamCarz — Quiet luxury system
- * Warm ivory surfaces, graphite type, restrained brass accents, generous rhythm.
- */
+/* DreamCarz base styles */
 
 @import "tailwindcss";
 @import "tw-animate-css";
@@ -45,26 +43,26 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  --font-display: 'Syne', 'Inter', system-ui, sans-serif;
-  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-display: 'Drive Sans', system-ui, sans-serif;
+  --font-sans: 'Drive Sans', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
 }
 
 :root {
   /* Deployment revision: forces a fresh versioned stylesheet on mobile browsers. */
-  --dreamcarz-mobile-style-revision: "2026-10-11";
+  --dreamcarz-mobile-style-revision: "2026-12-18";
   --radius: 1rem;
 
   /* Light theme — white/off-white */
-  --background: oklch(0.985 0.008 85);
-  --foreground: oklch(0.17 0.01 70);
-  --card: oklch(0.995 0.004 85);
+  --background: #fff;
+  --foreground: #10151f;
+  --card: #fff;
   --card-foreground: oklch(0.1 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.1 0 0);
-  --primary: oklch(0.17 0.01 70);
-  --primary-foreground: oklch(0.985 0.008 85);
-  --secondary: oklch(0.95 0.01 85);
+  --primary: #10151f;
+  --primary-foreground: #fff;
+  --secondary: #f3f6fb;
   --secondary-foreground: oklch(0.1 0 0);
   --muted: oklch(0.96 0 0);
   --muted-foreground: oklch(0.5 0 0);
@@ -72,9 +70,9 @@
   --accent-foreground: oklch(0.1 0 0);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.88 0.015 85);
-  --input: oklch(0.88 0.015 85);
-  --ring: oklch(0.55 0.08 75 / 0.42);
+  --border: #e3e6ec;
+  --input: #e3e6ec;
+  --ring: #ad102b73;
   --chart-1: oklch(0.1 0 0);
   --chart-2: oklch(0.3 0 0);
   --chart-3: oklch(0.5 0 0);
@@ -100,7 +98,6 @@
   body {
     @apply bg-background text-foreground;
     font-family: var(--font-sans);
-    background-image: radial-gradient(circle at 12% 0%, oklch(0.98 0.02 80 / 0.8), transparent 30rem);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -146,7 +143,7 @@
     align-items: center;
     gap: 0.5rem;
     padding: 0.75rem 1.75rem;
-    background: oklch(0.17 0.01 70);
+    background: #10151f;
     color: oklch(0.99 0 0);
     font-family: var(--font-sans);
     font-size: 0.875rem;
@@ -190,7 +187,7 @@
 
   /* Vehicle card */
   .vehicle-card {
-    background: oklch(0.995 0.004 85);
+    background: #fff;
     border: 1px solid oklch(0.9 0.015 85);
     border-radius: 1.25rem;
     overflow: hidden;

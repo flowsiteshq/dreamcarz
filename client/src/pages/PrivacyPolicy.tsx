@@ -1,6 +1,5 @@
 /* DreamCarz Network — Privacy Policy Page */
-import Navigation from "@/components/Navigation";
-import Footer from "@/components/Footer";
+import {PolicyLayout, PolicySections} from "@/components/PolicyLayout";
 
 const sections = [
   {
@@ -98,53 +97,15 @@ Email: info@dreamcarz.com`,
 
 export default function PrivacyPolicy() {
   return (
-    <div className="min-h-screen bg-white">
-      <Navigation />
-      <div className="pt-28 pb-20">
-        <div className="max-w-3xl mx-auto px-5">
-          {/* Header */}
-          <div className="mb-12">
-            <div className="section-label mb-3">Legal</div>
-            <h1 className="font-display text-4xl lg:text-5xl font-bold text-black mb-4" style={{ fontFamily: "var(--font-display)" }}>
-              Privacy Policy
-            </h1>
-            <p className="text-sm text-gray-400" style={{ fontFamily: "var(--font-sans)" }}>
-              Last Updated: December 7, 2026
-            </p>
-            <div className="mt-6 p-4 bg-gray-50 rounded-xl border border-gray-100">
-              <p className="text-sm text-gray-600 leading-relaxed" style={{ fontFamily: "var(--font-sans)" }}>
-                This Privacy Policy describes how DreamCarz Network collects, uses, and shares information about you when you use our website and membership services. By using our services, you agree to the collection and use of information in accordance with this policy.
-              </p>
-            </div>
-          </div>
-
-          {/* Sections */}
-          <div className="space-y-10">
-            {sections.map((section, i) => (
-              <div key={i} className="border-b border-gray-100 pb-10 last:border-0">
-                <h2 className="font-display text-xl font-bold text-black mb-4" style={{ fontFamily: "var(--font-display)" }}>
-                  {section.title}
-                </h2>
-                <div className="text-sm text-gray-600 leading-relaxed space-y-3" style={{ fontFamily: "var(--font-sans)" }}>
-                  {section.content.split("\n\n").map((para, j) => (
-                    <p key={j} className="whitespace-pre-line">{para}</p>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Contact CTA */}
-          <div className="mt-12 p-6 bg-black rounded-2xl text-white text-center">
-            <h3 className="font-display text-lg font-bold mb-2" style={{ fontFamily: "var(--font-display)" }}>Questions About This Policy?</h3>
-            <p className="text-sm text-gray-400 mb-4" style={{ fontFamily: "var(--font-sans)" }}>Our team is happy to help clarify anything.</p>
-            <a href="mailto:info@dreamcarz.com" className="inline-flex items-center gap-2 bg-white text-black text-sm font-semibold px-5 py-2.5 rounded-full hover:bg-gray-100 transition-colors" style={{ fontFamily: "var(--font-sans)" }}>
-              Contact Us
-            </a>
-          </div>
-        </div>
-      </div>
-      <Footer />
-    </div>
+    <PolicyLayout
+      title={<>Privacy <em>Policy.</em></>}
+      updated="December 7, 2026"
+      introduction="This Privacy Policy describes how DreamCarz Network collects, uses, and shares information about you when you use our website and membership services. By using our services, you agree to the collection and use of information in accordance with this policy."
+      contactTitle="Questions about this policy?"
+      contactLabel="Email us"
+      contact="mailto:info@dreamcarz.com"
+    >
+      <PolicySections sections={sections} />
+    </PolicyLayout>
   );
 }

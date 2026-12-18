@@ -1,0 +1,148 @@
+@font-face {
+  font-family: Drive Sans;
+  src: url("/drives/dm-sans.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 1000;
+  font-display: swap;
+}
+@font-face {
+  font-family: Drive Serif;
+  src: url("/drives/instrument.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+:root {
+  --dc-ink: #10151f;
+  --dc-muted: #545c6e;
+  --dc-cranberry: #ad102b;
+  --dc-line: #e3e6ec;
+  --dc-sans: "Drive Sans", system-ui, sans-serif;
+  --dc-serif: "Drive Serif", "Times New Roman", serif;
+}
+:is(.dc-home, .dc-site) {
+  --ink: var(--dc-ink);
+  --muted: var(--dc-muted);
+  --line: var(--dc-line);
+  --accent: var(--dc-cranberry);
+  --sans: var(--dc-sans);
+  --serif: var(--dc-serif);
+  --inset: 5.6vw;
+  --header: 82px;
+  background: #fff;
+  color: var(--ink);
+  font: 500 16px/1.5 var(--sans);
+  letter-spacing: -0.02em;
+}
+:is(.dc-home, .dc-site) * {
+  box-sizing: border-box;
+}
+:is(.dc-home, .dc-site) :where(button, a, select, input):focus-visible {
+  outline: 3px solid #a5122b;
+  outline-offset: 4px;
+}
+:is(.dc-home, .dc-site) :where(button, a) {
+  touch-action: manipulation;
+}
+
+:is(.dc-home, .dc-site) > main {
+  padding-top: var(--header);
+}
+.dc-site main [id] {
+  scroll-margin-top: calc(var(--header) + 20px);
+}
+.dc-wrap,
+.dc-width,
+.dc-nav-inner {
+  width: min(1400px, 100% - var(--inset) * 2);
+  margin-inline: auto;
+}
+.dc-title {
+  font: 660 clamp(44px, 4.85vw, 84px) / 1.055 var(--sans);
+  letter-spacing: -0.068em;
+  word-spacing: 0.035em;
+  text-wrap: balance;
+}
+.dc-title em {
+  font: italic 400 1.16em/0.96 var(--serif);
+  letter-spacing: -0.035em;
+  color: var(--accent);
+}
+.dc-eyebrow {
+  color: var(--accent);
+  font: 720 12px/1.4 var(--sans);
+  letter-spacing: 0.115em;
+  text-transform: uppercase;
+}
+.dc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 13px 23px;
+  background: var(--accent);
+  color: #fff;
+  border-radius: 999px;
+  font: 655 15px/1.4 var(--sans);
+  letter-spacing: -0.018em;
+  text-align: center;
+  text-decoration: none;
+  transition:
+    background 0.18s,
+    transform 0.18s,
+    color 0.18s;
+}
+.dc-btn.dc-dark {
+  background: var(--ink);
+}
+.dc-btn.dc-outline {
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid #c8ced8;
+}
+.dc-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+@media (hover: hover) {
+  .dc-btn:not(:disabled):hover {
+    background: #880b24;
+    color: white;
+    transform: translateY(-2px);
+  }
+}
+.dc-btn svg {
+  flex: none;
+}
+@media (max-width: 760px) {
+  .dc-title {
+    font-size: clamp(36px, 10.75vw, 55px);
+  }
+  .dc-btn {
+    min-height: 48px;
+    font-size: 14px;
+    padding: 12px 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .dc-btn {
+    transition: none;
+  }
+}
+@media (max-width: 1080px) {
+  :is(.dc-home, .dc-site) {
+    --inset: 4vw;
+    --header: 72px;
+  }
+}
+@media (max-width: 760px) {
+  :is(.dc-home, .dc-site) {
+    --header: 68px;
+    --inset: max(18px, 5vw);
+  }
+}

@@ -1,0 +1,212 @@
+.dc-access-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(392px, 0.9fr);
+  gap: clamp(38px, 6vw, 110px);
+  max-width: 1270px;
+  padding-block: clamp(32px, 4vw, 70px);
+}
+.dc-access-photo {
+  position: relative;
+  overflow: hidden;
+  border-radius: 28px;
+  background: #edf3fb;
+  min-height: clamp(550px, 46vw, 735px);
+}
+.dc-access-photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 54% 33%;
+}
+.dc-access-panel {
+  max-width: 460px;
+  width: 100%;
+  margin: auto;
+  min-width: 0;
+}
+.dc-access-panel .dc-title {
+  font-size: clamp(43px, 4.1vw, 65px);
+}
+.dc-access-lead {
+  color: var(--muted);
+  margin: 14px 0 26px;
+  max-width: 420px;
+  line-height: 1.55;
+  font-size: 16px;
+}
+.dc-access-tabs {
+  display: flex;
+  gap: clamp(22px, 2vw, 36px);
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 24px;
+}
+.dc-access-tabs button {
+  padding: 0 2px 13px;
+  font-size: 15px;
+  font-weight: 675;
+  letter-spacing: -0.025em;
+  color: var(--muted);
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px;
+}
+.dc-access-tabs button[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: currentColor;
+}
+.dc-access-panel .dc-btn {
+  width: 100%;
+}
+.dc-access-or {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+  color: var(--muted);
+  margin-block: 19px;
+}
+.dc-access-or:before,
+.dc-access-or:after {
+  content: "";
+  background: var(--line);
+  height: 1px;
+  flex: 1;
+}
+.dc-access-panel form {
+  display: grid;
+  gap: 18px;
+}
+.dc-access-field {
+  display: grid;
+  gap: 7px;
+  font-weight: 650;
+  font-size: 14px;
+}
+.dc-access-field > span,
+.dc-access-field > input {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 50px;
+  padding: 0 15px;
+  border: 1px solid #cfd5df;
+  border-radius: 14px;
+}
+.dc-access-field svg {
+  color: var(--muted);
+  width: 18px;
+  flex: none;
+}
+.dc-access-field > span:focus-within,
+.dc-access-field > input:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px #ad102b12;
+  outline: none;
+}
+.dc-access-field input {
+  width: 100%;
+  min-width: 0;
+  font: 480 16px/1.4 var(--sans);
+  letter-spacing: -0.018em;
+}
+.dc-access-field input:focus-visible {
+  outline: none;
+}
+.dc-access-field input::placeholder {
+  color: #737c8d;
+}
+.dc-access-field button {
+  display: grid;
+  place-items: center;
+  min-height: 42px;
+  min-width: 42px;
+  margin-right: -10px;
+}
+.dc-access-terms {
+  margin-top: 21px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: center;
+}
+.dc-access-terms a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.dc-access-panel [role="alert"] {
+  color: #971329;
+  background: #fff1f3;
+  padding: 12px 16px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.dc-consent,
+.dc-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.dc-consent input {
+  height: 18px;
+  width: 18px;
+  flex-shrink: 0;
+  margin-top: 2px;
+  accent-color: var(--accent);
+}
+.dc-notice {
+  margin-top: 16px;
+  font-size: 13px;
+}
+.dc-notice svg {
+  color: var(--accent);
+  width: 17px;
+  height: 17px;
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+@media (max-width: 870px) {
+  .dc-access-layout {
+    max-width: 495px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    padding-block: 22px 50px;
+  }
+  .dc-access-photo {
+    width: 100%;
+    height: clamp(119px, 35vw, 175px);
+    min-height: 0;
+    border-radius: 18px;
+  }
+  .dc-access-photo img {
+    object-position: 54% 21%;
+  }
+  .dc-access-panel {
+    max-width: none;
+  }
+  .dc-access-panel .dc-title {
+    font-size: clamp(36px, 9vw, 49px);
+  }
+  .dc-access-lead {
+    font-size: 15px;
+    margin: 9px 0 20px;
+  }
+  .dc-access-tabs {
+    margin-bottom: 18px;
+  }
+  .dc-access-panel form {
+    gap: 14px;
+  }
+  .dc-access-or {
+    margin-block: 14px;
+  }
+}
+.dc-access-panel .dc-title {
+  overflow-wrap: anywhere;
+}

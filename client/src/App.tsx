@@ -53,8 +53,8 @@ const InvestorPortal = lazy(() => import("./pages/InvestorPortal"));
 
 function PageLoading() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#f7f1e9] px-6 text-center text-[#5d584f]">
-      <p className="text-sm">Loading DreamCarz…</p>
+    <div className="flex min-h-screen items-center justify-center bg-white px-6 text-center text-[var(--dc-muted)]">
+      <p role="status" className="text-sm">Loading DreamCarz…</p>
     </div>
   );
 }
@@ -63,7 +63,14 @@ function ScrollToTop() {
   const [location] = useLocation();
 
   useEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+    // Run inside Suspense so anchors can resolve on a lazily loaded page.
+    const fragment = window.location.hash.slice(1);
+    const target = fragment && document.getElementById(fragment);
+    if (target) {
+      target.scrollIntoView({ block: "start", behavior: "instant" });
+    } else {
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    }
   }, [location]);
 
   return null;
@@ -139,8 +146,8 @@ function App() {
       <ThemeProvider defaultTheme="light">
         <TooltipProvider>
           <Toaster />
-          <ScrollToTop />
           <Suspense fallback={<PageLoading />}>
+            <ScrollToTop />
             <Router />
           </Suspense>
         </TooltipProvider>
