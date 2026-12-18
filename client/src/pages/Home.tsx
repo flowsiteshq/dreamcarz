@@ -4,7 +4,6 @@ import { confirmedInventory } from "@/lib/confirmedFleet";
 import { dollars, getVehicleRentalRate } from "@/lib/rentalRates";
 import {
   ArrowDown,
-  ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   CalendarDays,
@@ -17,18 +16,15 @@ import {
   ShoppingBag,
   Timer,
 } from "lucide-react";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { Link, useLocation } from "wouter";
 import "./home.css";
 
-const highlights = [
-  { id: "2024-chevrolet-malibu-gray", image: "/drives/malibu.webp" },
-  { id: "2022-chevrolet-traverse-white", image: "/drives/traverse.webp" },
-  { id: "2020-buick-enclave-black", image: "/drives/enclave.webp" },
-].flatMap(({ id, image }) => {
-  const vehicle = confirmedInventory.find(v => v.id === id);
-  return vehicle ? [{ vehicle, image }] : [];
-});
+const holidayModels = [
+  "2017-buick-lacrosse-white",
+  "2022-chevrolet-traverse-white",
+  "2021-nissan-rogue-white",
+] as const;
 
 const programs = [
   { id: "rent-to-own", label: "Rent to Own", icon: KeyRound },
@@ -36,114 +32,54 @@ const programs = [
   { id: "buy", label: "Buy", icon: ShoppingBag },
 ];
 
-function Showcase() {
-  const [index, setIndex] = useState(0);
-  const touch = useRef<{ x: number; y: number } | null>(null);
-  const move = (distance: number) =>
-    setIndex(i => (i + distance + highlights.length) % highlights.length);
-  if (!highlights.length) return null;
-  const { vehicle } = highlights[index];
-  const title = [vehicle.year, vehicle.make, vehicle.model].join(" ");
-  const url = "/vehicle?id=" + vehicle.id;
-
+function HolidayShowcase() {
   return (
-    <section
-      className="dc-showcase"
-      aria-label="Vehicle highlights"
-      aria-roledescription="carousel"
-    >
-      <div className="dc-hero-shell">
-        <div className="dc-intro">
-          <h1>
-            Your ride.
-            <br />
-            <em>Your terms.</em>
-          </h1>
-          <p>
-            Rent, buy, or rent to own in Houston or Lanham.{" "}
-            <span>No personal credit check for rent-to-own.</span>
-          </p>
-          <div className="dc-actions">
-            <Link className="drive-action" href="/fleet">
-              Explore vehicles <ArrowRight />
-            </Link>
-            <a className="drive-more" href="#why-choose">
-              How it works <ArrowDown />
-            </a>
-          </div>
+    <section className="dc-winter" aria-labelledby="dc-winter-title">
+      <div className="dc-winter-intro">
+        <h1 id="dc-winter-title">
+          Drive home <em>for the holidays.</em>
+        </h1>
+        <div className="dc-winter-actions">
+          <Link className="drive-action" href="/fleet">
+            Explore vehicles <ArrowRight />
+          </Link>
+          <a className="drive-more" href="#why-choose">
+            How it works <ArrowDown />
+          </a>
         </div>
-        <div className="dc-gallery">
-          <div
-            className="dc-art"
-            onTouchStart={e => {
-              const t = e.touches[0];
-              touch.current =
-                e.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null;
-            }}
-            onTouchEnd={e => {
-              if (!touch.current) return;
-              const t = e.changedTouches[0];
-              const delta = t.clientX - touch.current.x;
-              if (
-                Math.abs(delta) > 55 &&
-                Math.abs(delta) > 1.6 * Math.abs(t.clientY - touch.current.y)
-              )
-                move(delta < 0 ? 1 : -1);
-              touch.current = null;
-            }}
-          >
-            {highlights.map(({ vehicle: v, image }, i) => (
-              <img
-                key={v.id}
-                src={image}
-                width="1942"
-                height="809"
-                fetchPriority={i === 0 ? "high" : "low"}
-                alt={v.color + " " + v.make + " " + v.model}
-                aria-hidden={i !== index}
-                className={i === index ? "is-current" : ""}
-              />
-            ))}
+      </div>
+      <div className="dc-winter-scene">
+        <picture>
+          <source
+            media="(max-width: 640px)"
+            srcSet="/drives/holiday-collection-mobile.webp"
+            width="1080"
+            height="1350"
+          />
+          <img
+            src="/drives/holiday-collection.webp"
+            width="1942"
+            height="809"
+            fetchPriority="high"
+            alt="Three white cars with red gift bows in a snowy evergreen forest"
+          />
+        </picture>
+        {holidayModels.map((id, i) => {
+          const car = confirmedInventory.find(vehicle => vehicle.id === id);
+          if (!car) return null;
+          return (
             <Link
-              href={url}
-              aria-label={"View " + title}
-              tabIndex={-1}
-              className="dc-photo-target"
-            />
-          </div>
-          <div className="dc-art-controls">
-            <button
-              type="button"
-              aria-label="Previous vehicle"
-              onClick={() => move(-1)}
+              key={id}
+              href={"/vehicle?id=" + id}
+              aria-label={`View ${car.year} ${car.make} ${car.model}`}
+              className={"dc-winter-model dc-winter-car-" + i}
             >
-              <ArrowLeft />
-            </button>
-            <div aria-live="polite" aria-atomic="true">
-              <Link href={url}>
-                {title} <ArrowUpRight size={16} />
-              </Link>
-              <div className="dc-markers">
-                {highlights.map(({ vehicle: v }, i) => (
-                  <button
-                    type="button"
-                    key={v.id}
-                    aria-pressed={index === i}
-                    aria-label={"Show " + v.make + " " + v.model}
-                    onClick={() => setIndex(i)}
-                  />
-                ))}
-              </div>
-            </div>
-            <button
-              type="button"
-              aria-label="Next vehicle"
-              onClick={() => move(1)}
-            >
-              <ArrowRight />
-            </button>
-          </div>
-        </div>
+              <span>
+                {car.model} <ArrowUpRight size={15} aria-hidden />
+              </span>
+            </Link>
+          );
+        })}
       </div>
     </section>
   );
@@ -342,7 +278,9 @@ function Featured() {
   const items = (
     category
       ? confirmedInventory.filter(v => v.type === category)
-      : highlights.map(h => h.vehicle)
+      : holidayModels.flatMap(id =>
+          confirmedInventory.filter(car => car.id === id)
+        )
   ).slice(0, 3);
   return (
     <section className="dc-picks dc-width" aria-labelledby="picks-title">
@@ -430,9 +368,9 @@ function ProgramGuide() {
   return (
     <section className="dc-guide dc-width" id="why-choose">
       <img
-        src="/drives/driver.webp"
+        src="/drives/holiday-keys.webp"
         loading="lazy"
-        alt="A driver smiling from the front seat of her car"
+        alt="A smiling driver holding her keys beside a white SUV with a red bow"
       />
       <div>
         <h2>How it works</h2>
@@ -440,15 +378,15 @@ function ProgramGuide() {
           <li>
             <h3>Choose your car</h3>
             <p>
-              Compare sedans and SUVs, pick a mileage plan, and tell us where
-              and when you’d like to start driving.
+              Choose a sedan or SUV, a mileage plan, and a pickup date in
+              Houston, TX or Lanham, MD.
             </p>
           </li>
           <li>
             <h3>Review your terms</h3>
             <p>
               We’ll confirm availability, your deposit, payments, and insurance
-              with you before you sign.
+              before you sign. Rent to Own requires no personal credit check.
             </p>
           </li>
           <li>
@@ -473,7 +411,7 @@ export default function Home() {
     <div className="dc-home">
       <Navigation />
       <main>
-        <Showcase />
+        <HolidayShowcase />
         <Finder />
         <Featured />
         <ProgramGuide />
@@ -481,11 +419,7 @@ export default function Home() {
           className="dc-builder dc-width"
           aria-labelledby="dc-builder-title"
         >
-          <img
-            src="/dreamcarz-editorial/city-sedan.webp"
-            alt=""
-            loading="lazy"
-          />
+          <img src="/drives/traverse.webp" alt="" loading="lazy" />
           <div>
             <p>Coming soon · Dream Carz Credit Builder™</p>
             <h2 id="dc-builder-title">
