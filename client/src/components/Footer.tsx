@@ -1,7 +1,7 @@
 import { Phone } from "lucide-react";
 import { Link } from "wouter";
 import "./site-shell.css";
-const groups=[{title:"For drivers",links:[["/fleet","Explore vehicles"],["/rent-to-own","Rent to Own"],["/pricing","Rental rates"],["/concierge","Ask the concierge"],["/faq","FAQs"],["/contact","Contact us"]]},{title:"Partner with us",links:[["/host","Host program"],["/agent","Agent opportunity"],["/opportunity","Drive Network"],["/dealer-marketing","Dealer marketing"]]}];
+const groups=[{title:"For drivers",links:[["/fleet","Explore vehicles"],["/rent-to-own","Rent to Own"],["/credit-builder","Credit Builder · Coming soon"],["/pricing","Rental rates"],["/concierge","Ask the concierge"],["/faq","FAQs"],["/contact","Contact us"]]},{title:"Partner with us",links:[["/host","Host program"],["/agent","Agent opportunity"],["/opportunity","Drive Network"],["/dealer-marketing","Dealer marketing"]]}];
 export default function Footer(){return <footer className="dc-footer"><div className="dc-footer-grid">
 <div><Link href="/" className="dc-brand"><img src="/manus-storage/logo-light-mark-crop_649262e4.png" alt=""/><strong>DreamCarz</strong></Link><p>Vehicle rentals and rent-to-own in Lanham, Maryland and Houston, Texas.</p><a className="inline-flex items-center gap-2" href="tel:+13017722500"><Phone size={15}/> (301) 772-2500</a></div>
 {groups.map(group=><div key={group.title}><h3>{group.title}</h3><ul>{group.links.map(([href,label])=><li key={href}><Link href={href}>{label}</Link></li>)}</ul></div>)}

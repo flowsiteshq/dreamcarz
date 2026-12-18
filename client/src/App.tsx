@@ -7,6 +7,7 @@ import { ThemeProvider } from "./contexts/ThemeContext";
 
 const NotFound = lazy(() => import("@/pages/NotFound"));
 const Home = lazy(() => import("./pages/Home"));
+const CreditBuilder = lazy(() => import("./pages/CreditBuilder"));
 const Concierge = lazy(() => import("./pages/Concierge"));
 const RentToOwn = lazy(() => import("./pages/RentToOwn"));
 const Pricing = lazy(() => import("./pages/Pricing"));
@@ -72,6 +73,7 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={Home} />
+      <Route path="/credit-builder" component={CreditBuilder} />
       <Route path="/concierge" component={Concierge} />
       <Route path="/rent-to-own" component={RentToOwn} />
       <Route path="/membership"><Redirect to="/rent-to-own" /></Route>

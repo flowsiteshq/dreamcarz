@@ -4,7 +4,7 @@ import { Link, useLocation } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
 import "./site-shell.css";
 
-const links = [{href:"/fleet",label:"Vehicles"},{href:"/rent-to-own",label:"Rent to Own"},{href:"/pricing",label:"Rental Rates"},{href:"/appointments",label:"Book a Visit"},{href:"/contact",label:"Contact"}];
+const links = [{href:"/fleet",label:"Vehicles"},{href:"/rent-to-own",label:"Rent to Own"},{href:"/credit-builder",label:"Credit Builder"},{href:"/pricing",label:"Rental Rates"},{href:"/appointments",label:"Book a Visit"},{href:"/contact",label:"Contact"}];
 export default function Navigation(){
  const [open,setOpen]=useState(false);
  const [location]=useLocation();

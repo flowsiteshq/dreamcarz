@@ -1,3 +1,4 @@
+import CreditBuilderCallout from "@/components/CreditBuilderCallout";
 import { RentalCreditCallout } from "@/components/RentalCreditCallout";
 import Footer from "@/components/Footer";
 import Navigation from "@/components/Navigation";
@@ -52,6 +53,7 @@ export default function RentToOwn() {
             <Link href="/get-started?program=rent-to-own" className="mt-8 inline-flex rounded-lg bg-[#171614] px-6 py-3 font-bold text-white hover:bg-[#34302a]">Apply for a vehicle</Link>
           </div>
         </section>
+        <CreditBuilderCallout />
       </main>
       <Footer />
     </div>

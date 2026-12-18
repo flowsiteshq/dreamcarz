@@ -4283,7 +4283,10 @@ export const appRouter = router({
       email: z.string().trim().email().max(254),
       phone: z.string().trim().max(35).regex(/^[0-9+(). -]*$/).optional(),
       message: z.string().trim().min(10).max(3000),
+      topic: z.literal("credit_builder_priority").optional(),
+      consentToContact: z.boolean().optional(),
     }).strict()).mutation(async ({ ctx, input }) => {
+      if (input.topic === "credit_builder_priority" && input.consentToContact !== true) throw new TRPCError({code: "BAD_REQUEST", message: "Please consent to contact about Credit Builder."});
       assertSafeSupportContent(input.message);
       const limit = consumeRateLimit({ key: rateLimitKey(ctx.req, "public_contact", "guest"), limit: 5, windowMs: 60 * 60_000 });
       if (!limit.allowed) throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Please wait before sending another message." });
@@ -4294,8 +4297,8 @@ export const appRouter = router({
         await db.transaction(async tx => {
           const inserted = await tx.insert(supportRequests).values({
             reference, userId: ctx.user?.id ?? 0, category: "general", urgency: "standard",
-            subject: "Website contact inquiry",
-            description: `Name: ${input.name}\nEmail: ${input.email}\n${input.phone ? "Phone: "+input.phone+"\n" : ""}\n${input.message}`,
+            subject: input.topic === "credit_builder_priority" ? "Credit Builder priority list" : "Website contact inquiry",
+            description: `Name: ${input.name}\nEmail: ${input.email}\n${input.phone ? "Phone: "+input.phone+"\n" : ""}\n${input.message}${input.topic === "credit_builder_priority" ? "\n\nConsent: contact about Credit Builder program availability." : ""}`,
           });
           await tx.insert(supportRequestEvents).values({supportRequestId: Number(inserted[0].insertId), actorUserId: ctx.user?.id ?? 0, eventType: "support_request.submitted", toStatus: "submitted"});
         });

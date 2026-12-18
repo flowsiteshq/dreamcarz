@@ -1,3 +1,4 @@
+import CreditBuilderCallout from "@/components/CreditBuilderCallout";
 import Footer from "@/components/Footer";
 import Navigation from "@/components/Navigation";
 import { confirmedInventory } from "@/lib/confirmedFleet";
@@ -64,6 +65,7 @@ export default function Home() {
       </div>
     </section>
     <SearchPanel/>
+    <div className="dc-credit-home"><CreditBuilderCallout /></div>
     <section className="dc-featured dc-width" aria-labelledby="featured-title">
       <div className="dc-section-heading"><h2 id="featured-title">Featured vehicles</h2><Link href="/fleet">View all vehicles <ArrowRight size={18}/></Link></div>
       <div className="dc-featured-grid">
