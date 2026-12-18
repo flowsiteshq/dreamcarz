@@ -1,3 +1,4 @@
+import { withVehiclePreferences } from "@/lib/vehiclePreferences";
 import { saveAdvertisingLeadHandoff } from "@/lib/advertisingLeadHandoff";
 import { trpc } from "@/lib/trpc";
 import { ArrowRight, CheckCircle2, LockKeyhole, PhoneCall, Sparkles } from "lucide-react";
@@ -48,7 +49,7 @@ export default function GetStarted() {
     const destination = selectedVehicle
       ? `/dashboard/rent-to-own-application?vehicle=${encodeURIComponent(selectedVehicle)}`
       : "/dashboard/rent-to-own-application";
-    return <Redirect to={destination} />;
+    return <Redirect to={withVehiclePreferences(destination, query, "rent-to-own")} />;
   }
 
   return (

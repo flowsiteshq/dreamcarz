@@ -1,3 +1,4 @@
+import { vehiclePreferences as readVehiclePreferences, withVehiclePreferences } from "@/lib/vehiclePreferences";
 import DashboardShell from "@/components/DashboardShell";
 import { AwsFaceLivenessCheck } from "@/components/AwsFaceLivenessCheck";
 import type { AwsCredentials } from "@aws-amplify/ui-react-liveness";
@@ -114,9 +115,14 @@ function fieldError(condition: boolean, message: string) {
 export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: boolean }) {
   const { user, loading } = useAuth();
   const applicationType = rentToOwn ? "rent_to_own" as const : "rental" as const;
+  const preferences = useMemo(() => readVehiclePreferences(new URLSearchParams(rentToOwn ? window.location.search : "")), [rentToOwn]);
   const selectedVehicleId = rentToOwn ? new URLSearchParams(window.location.search).get("vehicle") : null;
   const selectedVehicle = confirmedInventory.find(vehicle => vehicle.id === selectedVehicleId);
-  const rentToOwnPath = selectedVehicle ? `/dashboard/rent-to-own-application?vehicle=${encodeURIComponent(selectedVehicle.id)}` : "/dashboard/rent-to-own-application";
+  const rentToOwnPath = withVehiclePreferences(
+    selectedVehicle ? `/dashboard/rent-to-own-application?vehicle=${encodeURIComponent(selectedVehicle.id)}` : "/dashboard/rent-to-own-application",
+    new URLSearchParams(window.location.search),
+    "rent-to-own",
+  );
   const programTitle = rentToOwn ? "Rent-to-Own Application" : "Rental Setup";
   const applicationQueryInput = { applicationType };
   const utils = trpc.useUtils();
@@ -130,7 +136,11 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
   const transactionsQuery = trpc.transactions.list.useQuery(undefined, { enabled: Boolean(user), refetchOnWindowFocus: false });
 
   const [step, setStep] = useState(1);
-  const [form, setForm] = useState<FormState>(blankForm);
+  const [form, setForm] = useState<FormState>(() => ({
+    ...blankForm,
+    pickupLocation: preferences.rentalPickup || blankForm.pickupLocation,
+    requestedStartDate: preferences.start,
+  }));
   const [consents, setConsents] = useState({ identity: false, liveness: false, rentalTerms: false });
   const [livenessCompleted, setLivenessCompleted] = useState(false);
   const [livenessCredentials, setLivenessCredentials] = useState<{ sessionId: string; region: string; credentials: AwsCredentials } | null>(null);
@@ -168,13 +178,13 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
         ? JSON.parse(application.preferredVehicleClasses)
         : [],
       rentalPurpose: application.rentalPurpose || "",
-      pickupLocation: application.pickupLocation || "DreamCarz Maryland · 4500 Forbes Blvd, Lanham, MD 20706",
-      requestedStartDate: application.requestedStartDate || "",
+      pickupLocation: application.pickupLocation || preferences.rentalPickup || blankForm.pickupLocation,
+      requestedStartDate: application.requestedStartDate || preferences.start,
       requestedEndDate: application.requestedEndDate || "",
     });
     setUploadedDocuments(new Set(documents.map(document => document.documentType)));
     setLivenessCompleted(application.verificationProvider === "aws_face_liveness" && application.identityVerificationStatus === "manual_review");
-  }, [application, documents]);
+  }, [application, documents, preferences]);
 
   const progress = useMemo(() => Math.round((step / RENTAL_ONBOARDING_STEPS.length) * 100), [step]);
   const age = calculateAge(form.dateOfBirth);

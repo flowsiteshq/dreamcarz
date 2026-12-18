@@ -1,3 +1,4 @@
+import { vehiclePreferences, withVehiclePreferences } from "@/lib/vehiclePreferences";
 import { VehicleRentalRate } from "@/components/VehicleRentalRate";
 import { ComingSoonPhoto } from "@/components/ComingSoonPhoto";
 import { ArrowRight, BookmarkPlus, Filter } from "lucide-react";
@@ -41,7 +42,7 @@ function VehicleCard({ vehicle, onSelect }: { vehicle: FleetVehicle; onSelect: (
     {!comingSoon && <Link href="/pricing" className="mt-3 inline-block text-xs font-semibold underline underline-offset-4">Full rental rates & rules</Link>}
     <div className="mt-5 border-t border-[#e9e2d7] pt-4">
       <p className="text-[10px] font-bold uppercase tracking-[0.13em] text-gray-400">{comingSoon ? "Future access" : "Choose your path"}</p>
-      {comingSoon ? <button type="button" onClick={() => onSelect(vehicle, "reserve")} className="mt-3 inline-flex items-center gap-2 text-sm font-semibold underline underline-offset-4">Join waiting list <BookmarkPlus size={14} /></button> : <div className="mt-3 flex flex-wrap gap-3"><Link href={`/get-started?program=rent-to-own&vehicle=${encodeURIComponent(vehicle.id)}`} className="text-sm font-bold underline underline-offset-4">Request rent-to-own</Link><button type="button" onClick={() => onSelect(vehicle, "rental")} className="text-sm font-semibold underline underline-offset-4">Rent this vehicle</button><button type="button" onClick={() => onSelect(vehicle, "purchase")} className="text-sm font-semibold underline underline-offset-4">Buy this vehicle</button></div>}
+      {comingSoon ? <button type="button" onClick={() => onSelect(vehicle, "reserve")} className="mt-3 inline-flex items-center gap-2 text-sm font-semibold underline underline-offset-4">Join waiting list <BookmarkPlus size={14} /></button> : <div className="mt-3 flex flex-wrap gap-3"><Link href={withVehiclePreferences(`/get-started?program=rent-to-own&vehicle=${encodeURIComponent(vehicle.id)}`, new URLSearchParams(window.location.search), "rent-to-own")} className="text-sm font-bold underline underline-offset-4">Request rent-to-own</Link><button type="button" onClick={() => onSelect(vehicle, "rental")} className="text-sm font-semibold underline underline-offset-4">Rent this vehicle</button><button type="button" onClick={() => onSelect(vehicle, "purchase")} className="text-sm font-semibold underline underline-offset-4">Buy this vehicle</button></div>}
     </div>
   </article>;
 }
@@ -52,8 +53,7 @@ export default function Fleet() {
   const searchParams = new URLSearchParams(window.location.search);
   const requestedAccess = searchParams.get("access");
   const requestedReserveVehicleId = searchParams.get("reserve");
-  const requestedMode = searchParams.get("mode");
-  const requestedLocation = searchParams.get("location");
+  const { mode: requestedMode, location: requestedLocation, summary } = vehiclePreferences(searchParams);
   const [accessFilter, setAccessFilter] = useState<AccessFilter>(accessFilters.includes(requestedAccess as AccessFilter) ? requestedAccess as AccessFilter : "all");
   const [selectedVehicle, setSelectedVehicle] = useState<{ vehicle: FleetVehicle; view: "overview" | "rental" | "purchase" | "reserve" } | null>(() => {
     const reserveVehicle = (comingSoonVehicles as readonly FleetVehicle[]).find(vehicle => vehicle.id === requestedReserveVehicleId);
@@ -64,7 +64,7 @@ export default function Fleet() {
   const reserveVehicles = (comingSoonVehicles as readonly FleetVehicle[]).filter(matches);
 
   return <div className="min-h-screen bg-[#fbfaf7] text-[#24221f]"><Navigation /><main>
-    <section className="border-b border-[#e9e2d7] bg-[#151918] text-white px-6 pb-14 pt-32 lg:px-10"><div className="mx-auto max-w-7xl"><p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#a8832d]">Browse vehicles</p><div className="mt-5 grid gap-8 lg:grid-cols-[1fr_0.85fr] lg:items-end"><div><h1 className="font-display text-5xl font-bold tracking-[-0.055em] md:text-7xl">Find your next car.</h1><p className="mt-5 max-w-xl text-base leading-relaxed text-white/75">Browse vehicles available to rent, buy, or rent to own. Open any vehicle for details and request options.</p></div><div className="rounded-2xl border border-white/15 bg-white/5 p-6"><p className="text-sm font-semibold">{requestedMode ? `${requestedMode.replaceAll("-", " ")} search` : "Your vehicle search"}{requestedLocation ? ` · ${requestedLocation}` : ""}</p><p className="mt-2 text-sm leading-relaxed text-white/75">Availability, pricing, and final terms are reviewed for each vehicle before a request is confirmed.</p></div></div></div></section>
+    <section className="border-b border-[#e9e2d7] bg-[#151918] text-white px-6 pb-14 pt-32 lg:px-10"><div className="mx-auto max-w-7xl"><p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#a8832d]">Browse vehicles</p><div className="mt-5 grid gap-8 lg:grid-cols-[1fr_0.85fr] lg:items-end"><div><h1 className="font-display text-5xl font-bold tracking-[-0.055em] md:text-7xl">Find your next car.</h1><p className="mt-5 max-w-xl text-base leading-relaxed text-white/75">Browse vehicles available to rent, buy, or rent to own. Open any vehicle for details and request options.</p></div><div className="rounded-2xl border border-white/15 bg-white/5 p-6"><p className="text-sm font-semibold">{requestedMode ? `${requestedMode.replaceAll("-", " ")} search` : "Your vehicle search"}{requestedLocation ? ` · ${requestedLocation}` : ""}</p>{summary && <p className="mt-2 text-sm text-white/90">{summary}</p>}<p className="mt-2 text-sm leading-relaxed text-white/75">Availability, pricing, and final terms are reviewed for each vehicle before a request is confirmed.</p></div></div></div></section>
     <section className="mx-auto max-w-7xl px-6 py-20 lg:px-10 lg:py-24">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#ded6c9] bg-white p-5"><p className="font-semibold">Rental rates from $29.95/day by vehicle class and mileage plan.</p><Link href="/pricing" className="font-bold text-[#876317] underline underline-offset-4">View rental rates and rules</Link></div>
       <RentalCreditCallout className="mb-10" />

@@ -1,3 +1,4 @@
+import { withVehiclePreferences } from "@/lib/vehiclePreferences";
 import { ComingSoonPhoto } from "@/components/ComingSoonPhoto";
 import { COMING_SOON_CATEGORY_VISUALS } from "@shared/comingSoonVehicles";
 import { trpc } from "@/lib/trpc";
@@ -71,7 +72,11 @@ export function VehicleExperienceDialog({ vehicle, membershipPlan, open, onOpenC
 
   const beginTransaction = (transactionType: "rental" | "purchase") => {
     const plan = membershipPlan?.name.toLowerCase();
-    const destination = `/dashboard/transactions?intent=${transactionType}&vehicle=${encodeURIComponent(vehicle.id)}${plan ? `&plan=${encodeURIComponent(plan)}` : ""}`;
+    const destination = withVehiclePreferences(
+      `/dashboard/transactions?intent=${transactionType}&vehicle=${encodeURIComponent(vehicle.id)}${plan ? `&plan=${encodeURIComponent(plan)}` : ""}`,
+      new URLSearchParams(window.location.search),
+      transactionType === "purchase" ? "buy" : "rent",
+    );
     onOpenChange(false);
     navigate(isAuthenticated ? destination : `/login?next=${encodeURIComponent(destination)}`);
   };
