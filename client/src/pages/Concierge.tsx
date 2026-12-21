@@ -48,7 +48,40 @@ const welcome = (name: string | null | undefined, signedIn: boolean, intent: Int
       : signedIn ? `Hi ${firstName(name)}. How can I help?` : "Hi. How can I help?",
 });
 
-export default function Concierge() {
+const questions = ["How does Rent-to-Own work?", "How do I build my TrustScore?", "How can I build personal credit?", "What goes toward ownership?", "What are the rental rates?", "Which vehicle is right for me?", "Do I need good credit to rent?", "How much of my payments can go toward ownership?", "Is TrustScore my personal credit bureau score?", "Does reaching a certain score guarantee ownership?", "Where can I get started?"];
+const selected = new URLSearchParams(location.search).get("ask") || "";
+const starter = questions.includes(selected) ? selected : "";
+const topics = ["Vehicle options","Rent to Own","TrustScore","Credit Builder","Rates","Appointment","Other"] as const;
+export default function Concierge(){
+ const status=trpc.concierge.inquiryStatus.useQuery(undefined,{refetchOnWindowFocus:false,staleTime:0,retry:false});
+ const intake=trpc.concierge.intake.useMutation();
+ const {user}=useAuth();
+ const [token]=useState(()=>crypto.randomUUID());
+ const initial=/trustscore/i.test(starter)?"TrustScore":/personal credit/i.test(starter)?"Credit Builder":/rent|ownership/i.test(starter)&&!/rates/i.test(starter)?"Rent to Own":/rates/i.test(starter)?"Rates":"Vehicle options";
+ if(status.data||intake.isSuccess)return <Conversation/>;
+ if(status.isLoading)return <p className="p-10">Opening Concierge…</p>;
+ return <main className="min-h-screen bg-zinc-100 px-4 py-10 text-zinc-900">
+ <form className="mx-auto max-w-lg space-y-4 rounded-3xl bg-white p-7 shadow-lg" onSubmit={e=>{
+ e.preventDefault();
+ const data=new FormData(e.currentTarget);
+ const field=(name:string)=>String(data.get(name)||"").trim();
+ const ref=document.referrer?new URL(document.referrer):null;
+ const source=ref?.origin===location.origin&&/^\/[a-zA-Z0-9/-]{0,99}$/.test(ref.pathname)?ref.pathname:"/concierge";
+ intake.mutate({name:field("name"),email:field("email"),phone:field("phone"),topic:topics.find(t=>t===field("topic"))||"Other",token,source,consent:true});
+ }}>
+ <a href="/" className="font-bold text-rose-800">← Dream Carz</a>
+ <h1 className="text-3xl font-bold">Meet your AI Concierge</h1>
+ {starter&&<p className="font-medium">{starter}</p>}
+ <p>Tell us who you are so we can save your question and follow up. Keep private financial information and ID numbers out of chat.</p>
+ {(["name","email","phone"] as const).map(k=><label key={k} className="block">{k==="name"?"Full name":k==="email"?"Email":"Phone (optional)"}<input className="mt-1 block w-full rounded-xl border p-3" name={k} required={k!=="phone"} minLength={k==="phone"?7:2} maxLength={k==="phone"?30:k==="name"?160:254} type={k==="email"?"email":k==="phone"?"tel":"text"} defaultValue={k==="name"?user?.name||"":k==="email"?user?.email||"":""}/></label>)}
+ <label className="block">What can we help with?<select name="topic" defaultValue={initial} className="mt-1 block w-full rounded-xl border p-3">{topics.map(t=><option key={t}>{t}</option>)}</select></label>
+ <label className="block text-sm"><input required type="checkbox"/> I agree that Dream Carz may email me about this inquiry. <a className="underline" href="/privacy-policy" target="_blank" rel="noreferrer">Privacy policy</a></label>
+ {intake.isError&&<p role="alert">We couldn’t save your inquiry. Check your details and try again, or <a href="/contact">contact our team</a>.</p>}
+ <button disabled={intake.isPending} className="w-full rounded-xl bg-rose-800 p-3 font-bold text-white">{intake.isPending?"Saving…":"Continue to Concierge"}</button>
+ </form></main>
+}
+function Conversation() {
+
   const { user, isAuthenticated } = useAuth();
   const [, navigate] = useLocation();
   const vehicles = trpc.concierge.confirmedVehicles.useQuery(undefined, { staleTime: 300_000 });
@@ -311,7 +344,7 @@ export default function Concierge() {
   useEffect(() => {
     if (homepagePromptConsumedRef.current) return;
     homepagePromptConsumedRef.current = true;
-    const prompt = takeHomepageConciergePrompt();
+    const prompt = starter || takeHomepageConciergePrompt();
     if (prompt) void ask(prompt);
   }, [ask]);
   const stopVoiceInput = () => {
@@ -633,3 +666,4 @@ export default function Concierge() {
     </ConciergeWorkspace>
   );
 }
+

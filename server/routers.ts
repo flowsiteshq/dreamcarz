@@ -1,3 +1,4 @@
+import {intake,inquiryStatus,gatedGuide} from "./intake";
 import { fleetTicketsRouter } from "./fleetTickets";
 import { COOKIE_NAME, DIRECT_SESSION_COOKIE, DIRECT_SESSION_MAX_AGE_MS } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
@@ -829,6 +830,7 @@ export const appRouter = router({
   }),
 
   concierge: router({
+    intake, inquiryStatus,
     confirmedVehicles: publicProcedure.query(() => Object.entries(APPROVED_TRANSACTION_VEHICLES).map(([vehicleId, vehicle]) => ({
       vehicleId,
       vehicleName: vehicle.vehicleName,
@@ -836,7 +838,7 @@ export const appRouter = router({
       vehicleClass: /traverse|equinox|rogue|acadia|enclave|tahoe/.test(vehicleId) ? "suv" as const : "sedan" as const,
     }))),
 
-    transcribeVoice: publicProcedure
+    transcribeVoice: gatedGuide
       .input(z.object({ audioData: z.string().min(24).max(900_000) }))
       .mutation(async ({ ctx, input }) => {
         const voiceLimit = consumeRateLimit({ key: rateLimitKey(ctx.req, "public_concierge_voice", "guest"), limit: 8, windowMs: 60 * 60_000 });
@@ -853,7 +855,7 @@ export const appRouter = router({
         }
       }),
 
-    startVoiceAgentSession: publicProcedure
+    startVoiceAgentSession: gatedGuide
       .mutation(async ({ ctx }) => {
         const voiceSessionLimit = consumeRateLimit({ key: rateLimitKey(ctx.req, "public_concierge_live_voice", "guest"), limit: 6, windowMs: 60 * 60_000 });
         if (!voiceSessionLimit.allowed) throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Please wait before starting DreamCarz live voice again." });
@@ -864,7 +866,7 @@ export const appRouter = router({
         }
       }),
 
-    publicGuide: publicProcedure
+    publicGuide: gatedGuide
       .input(z.object({
         question: z.string().trim().min(2).max(240),
         conversation: z.array(z.object({
@@ -917,6 +919,14 @@ export const appRouter = router({
           marketEstimate: null,
           waitlistVehicleId: null,
         };
+        if (/trust[ -]?score|credit builder|personal credit|guarantee ownership|ownership credits|toward ownership/i.test(input.question) && !/rent.to.own/i.test(input.question)) {
+          const answer=/credit builder|build personal credit/i.test(input.question)
+            ? "Credit Builder is separate from renting. Only qualifying activity on an enrolled account may be reported. A score increase is never guaranteed. Contact our team to confirm eligibility and terms."
+            : /toward ownership|ownership credits/i.test(input.question)
+            ? "Up to 50% of eligible rental payments may count toward a future lease under your written agreement. Credits are separate from cash and do not guarantee approval."
+            : "TrustScore reflects verified on-time payments, consistency, paid rental history and account standing with Dream Carz. It is separate from personal credit scores. Ownership requires individual review and is never guaranteed.";
+          return {...depositGuidance,answer,source:"rental_credit_program" as const,nextPrompt:"Would you like to book a visit to review your options?"};
+        }
         const rentalCreditAnswer = rentalCreditProgramAnswer(input.question);
         if (rentalCreditAnswer) {
           return {

@@ -11,7 +11,7 @@ export default function CreditBuilderCallout() {
       <div className="dc-wrap dc-credit-promo-grid">
         <div>
           <p className="dc-eyebrow">
-            Coming soon · Dream Carz Credit Builder™
+            Dream Carz Credit Builder™
           </p>
           <h2 id="dc-credit-promo-title">
             Drive today. Build credit.
@@ -19,11 +19,11 @@ export default function CreditBuilderCallout() {
             <em>Own tomorrow.™</em>
           </h2>
           <p>
-            Our planned program can help you build personal credit history
+            Our program can help you build personal credit history
             through qualifying accounts as you work toward your next vehicle.
           </p>
           <Link href="/credit-builder" className="dc-btn dc-dark">
-            Join the priority list <ArrowUpRight size={19} />
+            Request details <ArrowUpRight size={19} />
           </Link>
         </div>
         <div className="dc-credit-promo-benefits">
@@ -32,8 +32,7 @@ export default function CreditBuilderCallout() {
             <div>
               <h3>Build your credit</h3>
               <p>
-                Personal credit history through eligible account reporting, once
-                available.
+                Personal credit history through eligible account reporting.
               </p>
             </div>
           </article>
@@ -58,3 +57,4 @@ export default function CreditBuilderCallout() {
     </section>
   );
 }
+

@@ -5,6 +5,7 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import "./site-shell.css";
 
 const links = [
+  { href: "/concierge", label: "AI Concierge" },
   { href: "/fleet", label: "Vehicles" },
   { href: "/rent-to-own", label: "Rent to Own" },
   { href: "/credit-builder", label: "Credit Builder" },
@@ -113,3 +114,4 @@ export default function Navigation() {
     </header>
   );
 }
+

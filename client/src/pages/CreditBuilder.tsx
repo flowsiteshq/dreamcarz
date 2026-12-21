@@ -35,7 +35,7 @@ export default function CreditBuilder() {
         email,
         phone,
         message:
-          "Please add me to the Dream Carz Credit Builder priority list.",
+          "Please contact me about Credit Builder eligibility.",
         topic: "credit_builder_priority",
         consentToContact: true,
       });
@@ -62,18 +62,18 @@ export default function CreditBuilder() {
           <div className="dc-wrap dc-credit-hero-grid">
             <div className="dc-credit-hero-copy">
               <p className="dc-eyebrow">
-                Coming soon · Dream Carz Credit Builder™
+                Dream Carz Credit Builder™
               </p>
               <h1 className="dc-title">
                 Your past doesn't have to <em>define your future.</em>
               </h1>
               <p>
-                Our planned Credit Builder program aims to help you build
+                Our Credit Builder program aims to help you build
                 personal credit history through qualifying accounts as you work
                 toward owning a vehicle.
               </p>
               <a className="dc-credit-skip" href="#priority-list">
-                Join the priority list <ArrowDown size={17} aria-hidden />
+                Request details <ArrowDown size={17} aria-hidden />
               </a>
               <img
                 src="/drives/holiday-keys.webp"
@@ -82,23 +82,22 @@ export default function CreditBuilder() {
                 alt="A smiling driver holding her keys beside a white SUV with a red bow"
               />
               <p className="dc-credit-disclosure">
-                <strong>Credit reporting is not available yet.</strong> Pricing,
+                <strong>This form does not enroll you in credit reporting.</strong> Pricing,
                 eligibility, credit bureau participation and program benefits
                 are subject to final confirmation. Credit score improvements are
                 not guaranteed.
               </p>
             </div>
             <div className="dc-credit-form" id="priority-list">
-              <h2>Join the priority list</h2>
+              <h2>Request details</h2>
               <p>
-                Be among the first to hear about Dream Carz Credit Builder when
-                details are confirmed. No payment or credit check is required to
+                Ask about qualifying accounts, terms and reporting. No payment or credit check is required to
                 register interest.
               </p>
               {reference ? (
                 <div role="status">
                   <CheckCircle2 size={25} className="mb-2 text-green-700" />
-                  <strong>You're on the priority list.</strong>
+                  <strong>We received your request.</strong>
                   <p>
                     We have recorded your interest. Our team can contact you
                     with program updates.
@@ -167,7 +166,7 @@ export default function CreditBuilder() {
                     className="dc-btn dc-credit-cta"
                     disabled={join.isPending}
                   >
-                    {join.isPending ? "Joining…" : "Join the priority list"}{" "}
+                    {join.isPending ? "Sending…" : "Request details"}{" "}
                     <ArrowRight size={18} />
                   </button>
                   <p className="text-xs text-gray-500">
@@ -181,7 +180,7 @@ export default function CreditBuilder() {
             </div>
           </div>
         </section>
-        <section className="dc-wrap dc-credit-details">
+        <section className="dc-wrap dc-credit-details"><Link className="dc-btn dc-dark" href="/concierge?ask=How can I build personal credit?">Ask our AI Concierge</Link>
           <h2>
             Drive today. Build credit. <em>Own tomorrow.™</em>
           </h2>
@@ -190,7 +189,7 @@ export default function CreditBuilder() {
               <ChartNoAxesCombined aria-hidden />
               <h3>Personal credit</h3>
               <p>
-                Once reporting becomes available, the planned program would help
+                Qualifying reported payments may help
                 you establish a personal credit history through qualifying
                 accounts and track your payment progress.
               </p>
@@ -216,3 +215,4 @@ export default function CreditBuilder() {
     </div>
   );
 }
+

@@ -139,9 +139,10 @@ export default function RentToOwn() {
             </div>
           </section>
         </div>
-        <CreditBuilderCallout />
+        <a className="dc-btn dc-dark" href="/concierge?ask=How does Rent-to-Own work?">Ask our AI Concierge</a><CreditBuilderCallout />
       </main>
       <Footer />
     </div>
   );
 }
+

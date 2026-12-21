@@ -281,3 +281,5 @@
     gap: 4px;
   }
 }
+
+@media(min-width:1081px){.dc-nav .dc-nav-links{gap:1vw;font-size:clamp(12px,1vw,14px)}}
