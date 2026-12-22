@@ -16,6 +16,11 @@ try {
     insuranceCarrier: "VARCHAR(120) NULL",
     insurancePolicyLastFour: "VARCHAR(4) NULL",
     insuranceExpiry: "VARCHAR(10) NULL",
+    softCreditConsentAt: "TIMESTAMP NULL",
+    depositConsentAt: "TIMESTAMP NULL",
+    depositCheckoutSku: "VARCHAR(96) NULL",
+    depositHoldVerifiedAt: "TIMESTAMP NULL",
+    depositGatewayTransactionId: "VARCHAR(160) NULL",
   };
   for (const [name, definition] of Object.entries(additions)) {
     if (!columns.some(column => column.Field === name)) {

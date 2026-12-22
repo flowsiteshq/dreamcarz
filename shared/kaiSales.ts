@@ -33,7 +33,7 @@ export function kaiPreviewReply(input: string): KaiReply {
   if (/\b(appointment|book|schedule|visit|tomorrow|today|reschedule)\b/.test(text))
     return { text: "Choose a location and available time at " + KAI_BOOKING_URL + ". An appointment request is subject to confirmation.", disposition: "booking" };
   if (/\b(credit|down|deposit)\b/.test(text))
-    return { text: "Deposit required. DreamCarz does not run a personal credit check for rent-to-own. A team member will confirm the final terms before you sign.", disposition: "continue" };
+    return { text: "Deposit required. DreamCarz requires authorization for a soft credit inquiry for rent-to-own. A soft inquiry does not affect your credit score. A team member will confirm the final terms before you sign.", disposition: "continue" };
   if (/\b(address|where|location|hours)\b/.test(text))
     return { text: "Our Maryland office is at 4500 Forbes Blvd, Lanham, MD 20706. Hours: Monday–Friday 9 AM–6 PM, Saturday 9 AM–3 PM, Sunday closed.", disposition: "continue" };
   if (/\b(uber|lyft|rideshare)\b/.test(text))

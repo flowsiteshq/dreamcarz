@@ -55,7 +55,7 @@ const questions = [
   },
   {
     question: "Is there a credit check?",
-    answer: "DreamCarz does not run a personal credit check for rent-to-own.",
+    answer: "DreamCarz requires authorization for a soft credit inquiry for rent-to-own. A soft inquiry does not affect your credit score.",
   },
   {
     question: "What if I want to return the car early?",
@@ -83,7 +83,7 @@ export default function RentToOwn() {
             <ul>
               <li>
                 <Check aria-hidden />
-                No personal credit check
+                No hard credit check
               </li>
               <li>
                 <Check aria-hidden />

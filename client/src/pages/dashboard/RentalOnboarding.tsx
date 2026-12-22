@@ -1,5 +1,5 @@
 import { vehiclePreferences as readVehiclePreferences, withVehiclePreferences } from "@/lib/vehiclePreferences";
-import DashboardShell from "@/components/DashboardShell";
+import DashboardShell, { loadCoCardCheckout } from "@/components/DashboardShell";
 import { AwsFaceLivenessCheck } from "@/components/AwsFaceLivenessCheck";
 import type { AwsCredentials } from "@aws-amplify/ui-react-liveness";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -37,6 +37,9 @@ import {
   RENTAL_ONBOARDING_REQUIREMENTS,
   RENTAL_ONBOARDING_STEPS,
   RENT_TO_OWN_INSURANCE_DAILY_CENTS,
+  RTO_DEPOSIT_CENTS,
+  RTO_SOFT_CREDIT_CONSENT,
+  RTO_DEPOSIT_CONSENT,
   validateRentToOwnInsurance,
   type RentToOwnInsuranceChoice,
   type RentalDocumentType,
@@ -142,6 +145,13 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
     refetchOnWindowFocus: false,
   });
   const saveDraft = trpc.rentalOnboarding.saveDraft.useMutation();
+  const depositProvider = trpc.rentalOnboarding.depositProviderStatus.useQuery(undefined, { enabled: rentToOwn && Boolean(user) });
+  const requestDeposit = trpc.rentalOnboarding.requestSecurityDeposit.useMutation();
+  const verifyDeposit = trpc.rentalOnboarding.verifySecurityDeposit.useMutation();
+  const [softCreditConsent, setSoftCreditConsent] = useState(false);
+  const [depositConsent, setDepositConsent] = useState(false);
+  const [depositMessage, setDepositMessage] = useState("");
+  const depositReturnAttempt = useRef("");
   const uploadDocument = trpc.rentalOnboarding.uploadDocument.useMutation();
   const submitApplication = trpc.rentalOnboarding.submitApplication.useMutation();
   const transactionsQuery = trpc.transactions.list.useQuery(undefined, { enabled: Boolean(user), refetchOnWindowFocus: false });
@@ -173,7 +183,9 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
   useEffect(() => {
     if (!application) return;
     const savedStep = Math.min(5, Math.max(1, application.currentStep || 1));
-    setStep(rentToOwn && savedStep > 2 && validateRentToOwnInsurance(application) ? 2 : savedStep);
+    setStep(rentToOwn && savedStep > 2 && (validateRentToOwnInsurance(application) || !application.softCreditConsentAt) ? 2 : savedStep);
+    setSoftCreditConsent(Boolean(application.softCreditConsentAt));
+    setDepositConsent(Boolean(application.depositConsentAt));
     setForm({
       phone: application.phone || "",
       addressLine1: application.addressLine1 || "",
@@ -202,6 +214,48 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
     setLivenessCompleted(application.verificationProvider === "aws_face_liveness" && application.identityVerificationStatus === "manual_review");
   }, [application, documents, preferences, rentToOwn]);
 
+  useEffect(() => {
+    if (!rentToOwn || !user || applicationQuery.isLoading) return;
+    const params = new URLSearchParams(window.location.search);
+    const gatewayTransactionId = params.get("deposit_transaction");
+    if (params.has("deposit_cancelled")) {
+      setDepositMessage("Checkout was cancelled. No authorization was confirmed; contact DreamCarz before attempting another hold.");
+      params.delete("deposit_cancelled");
+      window.history.replaceState(null, "", window.location.pathname + (params.size ? "?" + params.toString() : ""));
+    }
+    if (!gatewayTransactionId || depositReturnAttempt.current === gatewayTransactionId) return;
+    depositReturnAttempt.current = gatewayTransactionId;
+    void verifyDeposit.mutateAsync({ gatewayTransactionId }).then(result => {
+      setDepositMessage(result.verified ? "$300 authorization verified by CoCard." : "The authorization has not been verified. DreamCarz will follow up; do not attempt another hold.");
+      if (result.verified) {
+        params.delete("deposit_transaction");
+        window.history.replaceState(null, "", window.location.pathname + (params.size ? "?" + params.toString() : ""));
+      }
+      void utils.rentalOnboarding.getApplication.invalidate(applicationQueryInput);
+    }).catch(() => setDepositMessage("The gateway result is pending verification. Please contact DreamCarz before attempting another hold."));
+  }, [rentToOwn, user, applicationQuery.isLoading]);
+
+  const startDeposit = async () => {
+    if (!depositConsent) return;
+    try {
+      setDepositMessage("");
+      const response = await requestDeposit.mutateAsync({ authorizeHold: true });
+      await utils.rentalOnboarding.getApplication.invalidate(applicationQueryInput);
+      if (!response.started) { setDepositMessage(response.message); return; }
+      await loadCoCardCheckout(response.scriptUrl, response.checkoutKey);
+      if (!window.CollectCheckout) throw new Error("Secure checkout unavailable.");
+      await window.CollectCheckout.redirectToCheckout({
+        lineItems: [{sku: response.sku, quantity: 1, lineItemType: "purchase"}],
+        type: "auth", collectShippingInfo: false, customerVault: {addCustomer: false},
+        successUrl: response.successUrl, cancelUrl: response.cancelUrl,
+        receipt: {showReceipt: false, redirectToSuccessUrl: false},
+      });
+    } catch {
+      setDepositMessage("Unable to confirm a hold. DreamCarz will review this request before another attempt.");
+      void utils.rentalOnboarding.getApplication.invalidate(applicationQueryInput);
+    }
+  };
+
   const progress = useMemo(() => Math.round((step / RENTAL_ONBOARDING_STEPS.length) * 100), [step]);
   const age = calculateAge(form.dateOfBirth);
 
@@ -211,7 +265,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
   };
 
   const persistDraft = async (currentStep: number) => {
-    await saveDraft.mutateAsync({ ...form, insuranceChoice: form.insuranceChoice || undefined, currentStep, applicationType });
+    await saveDraft.mutateAsync({ ...form, insuranceChoice: form.insuranceChoice || undefined, softCreditConsent: rentToOwn ? softCreditConsent : undefined, currentStep, applicationType });
     await utils.rentalOnboarding.getApplication.invalidate(applicationQueryInput);
   };
 
@@ -229,7 +283,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
         fieldError(Boolean(form.licenseState && form.licenseExpiresOn), "Add your license jurisdiction and expiration date.") ||
         fieldError(new Date(`${form.licenseExpiresOn}T00:00:00`) > new Date(), "Your driver's license must be current to apply.") ||
         fieldError(Boolean(form.drivingExperience), "Tell us about your driving experience.") ||
-        (rentToOwn ? validateRentToOwnInsurance({ ...form, insuranceChoice: form.insuranceChoice || undefined }) : null)
+        (rentToOwn ? validateRentToOwnInsurance({ ...form, insuranceChoice: form.insuranceChoice || undefined }) || fieldError(softCreditConsent, "Authorize the soft credit inquiry before continuing.") : null)
       );
     }
     if (step === 3) {
@@ -359,6 +413,10 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
     const error = stepValidation();
     if (error) {
       setPageError(error);
+      return;
+    }
+    if (rentToOwn && (!application?.softCreditConsentAt || !application?.depositConsentAt)) {
+      setPageError("Complete the security deposit request before submitting.");
       return;
     }
     if (!consents.identity || !consents.rentalTerms) {
@@ -576,14 +634,19 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
                       <div><h4 className="text-base font-bold text-black">Do you have auto insurance?</h4><p className="mt-1 text-xs leading-5 text-gray-600">Your coverage must be reviewed for the vehicle and intended use, including rideshare if applicable.</p></div>
                       <div className="grid gap-3 sm:grid-cols-2">
                         <label className="flex gap-3 rounded-xl border border-gray-200 p-4 text-sm font-semibold"><input type="radio" name="insuranceChoice" checked={form.insuranceChoice === "own_insurance"} onChange={() => updateForm("insuranceChoice", "own_insurance")} />Yes, I have insurance</label>
-                        <label className="flex gap-3 rounded-xl border border-gray-200 p-4 text-sm font-semibold"><input type="radio" name="insuranceChoice" checked={form.insuranceChoice === "needs_insurance"} onChange={() => updateForm("insuranceChoice", "needs_insurance")} />No, I need insurance</label>
+                        <label className="flex gap-3 rounded-xl border border-gray-200 p-4 text-sm font-semibold"><input type="radio" name="insuranceChoice" checked={form.insuranceChoice === "needs_insurance"} onChange={() => updateForm("insuranceChoice", "needs_insurance")} />No, I need insurance ($25/day)</label>
                       </div>
                       {form.insuranceChoice === "own_insurance" && <div className="grid gap-4 sm:grid-cols-2">
                         <div className="sm:col-span-2"><label className={labelClass} htmlFor="rto-insurer">Insurance carrier</label><input id="rto-insurer" className={inputClass} value={form.insuranceCarrier} maxLength={120} onChange={event => updateForm("insuranceCarrier", event.target.value)} /></div>
                         <div><label className={labelClass} htmlFor="rto-policy">Last four characters of policy number</label><input id="rto-policy" className={inputClass} value={form.insurancePolicyLastFour} maxLength={4} onChange={event => updateForm("insurancePolicyLastFour", event.target.value)} /></div>
                         <div><label className={labelClass} htmlFor="rto-insurance-expiry">Policy expiration</label><input id="rto-insurance-expiry" className={inputClass} type="date" min={new Date().toISOString().slice(0, 10)} value={form.insuranceExpiry} onChange={event => updateForm("insuranceExpiry", event.target.value)} /></div>
                       </div>}
-                      {form.insuranceChoice === "needs_insurance" && <div className="rounded-xl bg-gray-50 p-4"><p className="font-semibold text-black">Estimated insurance rate: ${(RENT_TO_OWN_INSURANCE_DAILY_CENTS / 100).toFixed(2)} per day</p><p className="mt-1 text-xs leading-5 text-gray-600">Subject to coverage availability and review. No coverage is activated or payment collected by this application.</p></div>}
+                      {form.insuranceChoice === "needs_insurance" && <div className="rounded-xl bg-gray-50 p-4"><p className="font-semibold text-black">DreamCarz-arranged insurance: ${(RENT_TO_OWN_INSURANCE_DAILY_CENTS / 100).toFixed(2)} per day</p><p className="mt-1 text-xs leading-5 text-gray-600">Coverage will be confirmed for your vehicle and driving use before pickup. The daily insurance fee applies with the rental; no insurance charge is taken in this application.</p></div>}
+                    </section>}
+                    {rentToOwn && !validateRentToOwnInsurance({ ...form, insuranceChoice: form.insuranceChoice || undefined }) && <section className="rounded-2xl border border-gray-200 p-5">
+                      <h4 className="font-bold text-black">Soft credit inquiry</h4>
+                      <p className="mt-2 text-xs leading-5 text-gray-600">No hard inquiry. DreamCarz will follow up with you to complete the soft inquiry securely.</p>
+                      <label className="mt-4 flex items-start gap-3 text-sm leading-6 text-gray-700"><input type="checkbox" className="mt-1 h-4 w-4 accent-black" checked={softCreditConsent} onChange={event => setSoftCreditConsent(event.target.checked)} />{RTO_SOFT_CREDIT_CONSENT}</label>
                     </section>}
                   </div>
                 )}
@@ -668,6 +731,15 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
                         <div><p className="text-gray-400">Preferred dates</p><p className="mt-1 font-medium text-black">{form.requestedStartDate}{form.requestedEndDate ? ` → ${form.requestedEndDate}` : ""}</p></div>
                       </div>
                     </div>
+                    {rentToOwn && application?.softCreditConsentAt && <section className="rounded-2xl border border-gray-200 p-5">
+                      <div className="flex items-start justify-between gap-4"><div><h4 className="font-bold text-black">Security deposit</h4><p className="mt-1 text-xs leading-5 text-gray-600">Temporary card authorization — not a purchase</p></div><p className="text-2xl font-bold tabular-nums text-black">${(RTO_DEPOSIT_CENTS / 100).toFixed(2)}</p></div>
+                      {application.depositHoldVerifiedAt ? <p className="mt-4 rounded-xl bg-green-50 p-3 text-sm font-semibold text-green-800">Authorization verified at {new Date(application.depositHoldVerifiedAt).toLocaleDateString()}. Availability is subject to the card issuer.</p> : application.depositConsentAt ? <p className="mt-4 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">Authorization requested — awaiting gateway confirmation or DreamCarz follow-up. A hold is not yet confirmed.</p> : <>
+                        <label className="mt-4 flex items-start gap-3 text-xs leading-5 text-gray-700"><input type="checkbox" className="mt-1 h-4 w-4 accent-black" checked={depositConsent} onChange={event => setDepositConsent(event.target.checked)} />{RTO_DEPOSIT_CONSENT}</label>
+                        {!depositProvider.data?.ready && <p className="mt-3 text-xs text-gray-600">Secure online authorization is not available yet. DreamCarz will arrange the hold manually; no card details are collected here.</p>}
+                        <button type="button" disabled={!depositConsent || requestDeposit.isPending || depositProvider.isLoading} onClick={() => void startDeposit()} className="mt-4 rounded-full bg-black px-5 py-3 text-sm font-semibold text-white disabled:opacity-40">{requestDeposit.isPending ? "Preparing…" : depositProvider.data?.ready ? "Authorize $300 hold" : "Request $300 authorization"}</button>
+                      </>}
+                      {depositMessage && <p role="status" className="mt-4 text-xs text-gray-700">{depositMessage}</p>}
+                    </section>}
                     <div className="rounded-2xl border border-gray-100 overflow-hidden divide-y divide-gray-100">
                       <div className="p-4 flex items-start gap-3"><CheckCircle2 size={18} className="text-green-600 shrink-0 mt-0.5" /><div><p className="text-[13px] font-semibold text-black">Identity documents ready</p><p className="mt-1 text-[11px] text-gray-400">License front is attached and Amazon Face Liveness is complete for review.</p></div></div>
                       <label className="p-4 flex gap-3 cursor-pointer hover:bg-gray-50 transition-colors"><input type="checkbox" checked={consents.identity} onChange={event => setConsents(current => ({ ...current, identity: event.target.checked }))} className="mt-0.5 h-4 w-4 accent-black" /><span className="text-[12px] leading-5 text-gray-600">{rentToOwn ? "I authorize DreamCarz to process my driver’s license and Amazon Face Liveness result for the identity review of my rent-to-own application." : RENTAL_CONSENT_COPY.identity}</span></label>
@@ -681,7 +753,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
 
                 <div className="mt-8 pt-5 border-t border-gray-100 flex flex-col-reverse sm:flex-row gap-3 sm:items-center sm:justify-between">
                   <button type="button" onClick={goBack} disabled={step === 1 || saveDraft.isPending || submitApplication.isPending} className={`rounded-full px-4 py-3 text-sm font-semibold flex items-center justify-center gap-1.5 ${step === 1 ? "text-gray-300 cursor-not-allowed" : "text-gray-600 hover:text-black"}`}><ArrowLeft size={15} /> Back</button>
-                  {step < 5 ? <button type="button" onClick={goForward} disabled={saveDraft.isPending || uploadDocument.isPending} className="rounded-full bg-black text-white px-5 py-3 text-sm font-semibold flex items-center justify-center gap-2 hover:bg-gray-800 transition-colors disabled:bg-gray-300"><span>{saveDraft.isPending ? "Saving" : "Continue"}</span>{saveDraft.isPending ? <Loader2 size={15} className="animate-spin" /> : <ArrowRight size={15} />}</button> : <button type="button" onClick={submitForReview} disabled={saveDraft.isPending || submitApplication.isPending || !consents.identity || !consents.rentalTerms} className="rounded-full bg-black text-white px-5 py-3 text-sm font-semibold flex items-center justify-center gap-2 hover:bg-gray-800 transition-colors disabled:bg-gray-300"><span>{submitApplication.isPending ? "Submitting" : "Submit for review"}</span>{submitApplication.isPending ? <Loader2 size={15} className="animate-spin" /> : <ShieldCheck size={15} />}</button>}
+                  {step < 5 ? <button type="button" onClick={goForward} disabled={saveDraft.isPending || uploadDocument.isPending} className="rounded-full bg-black text-white px-5 py-3 text-sm font-semibold flex items-center justify-center gap-2 hover:bg-gray-800 transition-colors disabled:bg-gray-300"><span>{saveDraft.isPending ? "Saving" : "Continue"}</span>{saveDraft.isPending ? <Loader2 size={15} className="animate-spin" /> : <ArrowRight size={15} />}</button> : <button type="button" onClick={submitForReview} disabled={saveDraft.isPending || submitApplication.isPending || !consents.identity || !consents.rentalTerms || (rentToOwn && !application?.depositConsentAt)} className="rounded-full bg-black text-white px-5 py-3 text-sm font-semibold flex items-center justify-center gap-2 hover:bg-gray-800 transition-colors disabled:bg-gray-300"><span>{submitApplication.isPending ? "Submitting" : "Submit for review"}</span>{submitApplication.isPending ? <Loader2 size={15} className="animate-spin" /> : <ShieldCheck size={15} />}</button>}
                 </div>
               </div>
             </div>

@@ -31,7 +31,7 @@ declare global {
   }
 }
 
-function loadCoCardCheckout(scriptUrl: string, checkoutKey: string) {
+export function loadCoCardCheckout(scriptUrl: string, checkoutKey: string) {
   return new Promise<void>((resolve, reject) => {
     if (window.CollectCheckout) { resolve(); return; }
     const existing = document.querySelector<HTMLScriptElement>('script[data-dreamcarz-cocard="true"]');

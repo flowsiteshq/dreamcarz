@@ -118,3 +118,7 @@ export function validateRentToOwnInsurance(input: {
   }
   return null;
 }
+
+export const RTO_DEPOSIT_CENTS = 30000;
+export const RTO_SOFT_CREDIT_CONSENT = "I authorize DreamCarz to arrange a soft credit inquiry for this rent-to-own application. A soft inquiry does not affect my credit score. DreamCarz will contact me securely to complete the verification; no Social Security number is collected here.";
+export const RTO_DEPOSIT_CONSENT = "I authorize a $300 temporary card hold for the security deposit, not a purchase or an immediate charge. My available card balance may be reduced until the authorization expires or is released. DreamCarz will confirm the deposit terms and any release conditions separately.";

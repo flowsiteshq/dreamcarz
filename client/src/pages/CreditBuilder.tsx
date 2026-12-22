@@ -201,7 +201,7 @@ export default function CreditBuilder() {
                 Build a payment history with DreamCarz and earn eligible credits
                 toward a future vehicle under your written agreement. Our{" "}
                 <Link href="/rent-to-own">rent-to-own program</Link> lets
-                eligible drivers apply without a personal credit check.
+                eligible drivers apply without a hard credit check.
               </p>
             </article>
           </div>

@@ -1,3 +1,4 @@
+import { createRentToOwnDepositProduct, rentToOwnDepositReady, verifyRentToOwnHold } from "./rentToOwnDeposit";
 import { validateRentToOwnInsurance } from "@shared/rentalOnboarding";
 import {intake,inquiryStatus,gatedGuide} from "./intake";
 import { fleetTicketsRouter } from "./fleetTickets";
@@ -944,7 +945,7 @@ export const appRouter = router({
         if (/\b(?:deposits?|down[ -]?payments?|how\s+much\s+down|up[ -]?front|hold on (?:my |the )?card)\b/i.test(input.question)) return depositGuidance;
         if (/\brent[ -]+to[ -]+own\b|\bride[ -]?share\b/i.test(input.question)) {
           return {
-            answer: "DreamCarz offers rent-to-own vehicles for rideshare, commuting, and everyday driving. Deposit required. No personal credit check for rent-to-own. A team member will confirm the final terms, availability, insurance, and conditions for title transfer before you sign.",
+            answer: "DreamCarz offers rent-to-own vehicles for rideshare, commuting, and everyday driving. Deposit required. No hard credit check for rent-to-own; soft credit authorization is required. A team member will confirm the final terms, availability, insurance, and conditions for title transfer before you sign.",
             intent: "explore" as const,
             vehicleClass: null,
             nextPrompt: "Review the Rent to Own page to learn how to apply.",
@@ -971,7 +972,7 @@ export const appRouter = router({
         // when the external LLM is unavailable. Do not claim that checks are waived.
         if (/\b(?:credit\s*(?:check|checks|score|history)|run\s+(?:my\s+|a\s+)?credit|check\s+(?:my\s+|a\s+)?credit|pull\s+(?:my\s+)?credit)\b/i.test(input.question)) {
           return {
-            answer: "DreamCarz does not run a personal credit check for rent-to-own. For other programs, our team can confirm what applies to your chosen option.",
+            answer: "DreamCarz requires authorization for a soft credit inquiry for rent-to-own. A soft inquiry does not affect your credit score. For other programs, our team can confirm what applies to your chosen option.",
             intent: input.context?.customerIntent === "purchase" ? "purchase" as const : "explore" as const,
             vehicleClass: input.context?.vehicleType ?? null,
             nextPrompt: "Are you interested in rent-to-own, renting, or buying?",
@@ -991,7 +992,7 @@ export const appRouter = router({
           const names = matches.slice(0, 2).map(vehicle => vehicle.vehicleName).join(" and ");
           return {
             answer: creditDiscussed
-              ? `Absolutely. We have ${kind.toUpperCase()} options including ${names}. Rent-to-own has no personal credit check. Our team can confirm eligibility for other programs. Are you looking to rent, buy, or rent to own?`
+              ? `Absolutely. We have ${kind.toUpperCase()} options including ${names}. Rent-to-own requires soft credit authorization, not a hard inquiry. Our team can confirm eligibility for other programs. Are you looking to rent, buy, or rent to own?`
               : `Great choice! We have ${kind.toUpperCase()} options including ${names}. Are you looking to rent or buy?`,
             intent: input.context?.customerIntent === "purchase" ? "purchase" as const : input.context?.customerIntent === "rental" ? "rental" as const : "explore" as const,
             vehicleClass: kind,
@@ -1972,7 +1973,7 @@ export const appRouter = router({
         .from(rentalApplicationDocuments)
         .where(eq(rentalApplicationDocuments.applicationId, application.id));
 
-      const { identityProviderSessionId: _sessionId, ...visibleApplication } = application;
+      const { identityProviderSessionId: _sessionId, depositCheckoutSku: _sku, depositGatewayTransactionId: _transactionId, ...visibleApplication } = application;
       return { application: visibleApplication, documents };
     }),
 
@@ -1996,6 +1997,7 @@ export const appRouter = router({
           insuranceCarrier: z.string().trim().max(120).optional(),
           insurancePolicyLastFour: z.string().trim().max(4).optional(),
           insuranceExpiry: z.string().max(10).optional(),
+          softCreditConsent: z.boolean().optional(),
           preferredVehicleClasses: z.array(z.string().max(48)).max(8).optional(),
           rentalPurpose: z.string().max(64).optional(),
           pickupLocation: z.string().max(255).optional(),
@@ -2010,6 +2012,7 @@ export const appRouter = router({
         if (input.applicationType === "rent_to_own" && input.currentStep >= 3) {
           const insuranceError = validateRentToOwnInsurance(input);
           if (insuranceError) throw new TRPCError({ code: "BAD_REQUEST", message: insuranceError });
+          if (input.softCreditConsent !== true) throw new TRPCError({ code: "BAD_REQUEST", message: "Authorize manual soft credit review before continuing." });
         }
         const values = {
           currentStep: input.currentStep,
@@ -2030,6 +2033,7 @@ export const appRouter = router({
             insuranceCarrier: input.insuranceChoice === "own_insurance" ? input.insuranceCarrier || null : null,
             insurancePolicyLastFour: input.insuranceChoice === "own_insurance" ? input.insurancePolicyLastFour || null : null,
             insuranceExpiry: input.insuranceChoice === "own_insurance" ? input.insuranceExpiry || null : null,
+            ...(input.currentStep === 3 && input.softCreditConsent === true ? { softCreditConsentAt: new Date() } : {}),
           } : {}),
           preferredVehicleClasses: input.preferredVehicleClasses
             ? JSON.stringify(input.preferredVehicleClasses)
@@ -2061,6 +2065,49 @@ export const appRouter = router({
         }).onDuplicateKeyUpdate({ set: values });
         return { applicationId: Number(inserted[0].insertId) };
       }),
+
+    depositProviderStatus: protectedProcedure.query(() => ({ ready: rentToOwnDepositReady() })),
+
+    requestSecurityDeposit: protectedProcedure.input(z.object({ authorizeHold: z.literal(true) })).mutation(async ({ ctx }) => {
+      const limit = consumeRateLimit({ key: rateLimitKey(ctx.req, "rto_deposit_request", String(ctx.user.id)), limit: 5, windowMs: 60 * 60_000 });
+      if (!limit.allowed) throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Please contact DreamCarz before starting another authorization." });
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Deposit setup is unavailable." });
+      const application = (await db.select().from(rentalApplications).where(and(eq(rentalApplications.userId, ctx.user.id), eq(rentalApplications.applicationType, "rent_to_own"))).limit(1))[0];
+      if (!application || application.currentStep !== 5 || application.status !== "in_progress" || !application.softCreditConsentAt || validateRentToOwnInsurance(application)) {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Complete your insurance, soft credit consent, and application before requesting a deposit." });
+      }
+      if (application.depositHoldVerifiedAt || application.depositCheckoutSku) return { started: false as const, message: "A deposit authorization already exists or is awaiting reconciliation. Contact DreamCarz before making another attempt." };
+      const provider = getPaymentProviderStatus();
+      await db.update(rentalApplications).set({ depositConsentAt: new Date() }).where(eq(rentalApplications.id, application.id));
+      if (!rentToOwnDepositReady() || !provider.checkoutKey) return { started: false as const, message: "Deposit authorization requested. DreamCarz will contact you to arrange the $300 temporary hold. Nothing has been charged or held." };
+      const sku = `DCRTO${nanoid(28).replace(/[^a-zA-Z0-9]/g, "A")}`;
+      // Claim exactly one checkout attempt before calling the gateway. Any
+      // uncertain or cancelled attempt is reviewed before another hold.
+      const claimed = await db.update(rentalApplications).set({ depositCheckoutSku: sku }).where(and(eq(rentalApplications.id, application.id), isNull(rentalApplications.depositCheckoutSku), isNull(rentalApplications.depositHoldVerifiedAt)));
+      if (claimed[0].affectedRows !== 1) return { started: false as const, message: "A deposit attempt is already pending." };
+      const created = await createRentToOwnDepositProduct(sku);
+      if (!created) return { started: false as const, message: "Secure authorization is awaiting gateway review. DreamCarz will contact you; no hold was confirmed." };
+      const origin = verifiedDreamCarzOrigin(ctx.req);
+      return { started: true as const, checkoutKey: provider.checkoutKey, scriptUrl: provider.checkoutScriptUrl, sku,
+        successUrl: `${origin}/dashboard/rent-to-own-application?deposit_transaction=(TRANSACTION_ID)`,
+        cancelUrl: `${origin}/dashboard/rent-to-own-application?deposit_cancelled=1` };
+    }),
+
+    verifySecurityDeposit: protectedProcedure.input(z.object({ gatewayTransactionId: z.string().regex(/^[A-Za-z0-9._-]{4,160}$/) })).mutation(async ({ ctx, input }) => {
+      const limit = consumeRateLimit({ key: rateLimitKey(ctx.req, "rto_deposit_verify", String(ctx.user.id)), limit: 10, windowMs: 60 * 60_000 });
+      if (!limit.allowed) throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Please wait before verifying again." });
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Deposit verification is unavailable." });
+      const application = (await db.select().from(rentalApplications).where(and(eq(rentalApplications.userId, ctx.user.id), eq(rentalApplications.applicationType, "rent_to_own"))).limit(1))[0];
+      if (!application?.depositCheckoutSku || !application.depositConsentAt) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "No matching deposit authorization attempt." });
+      if (application.depositHoldVerifiedAt) return { verified: application.depositGatewayTransactionId === input.gatewayTransactionId };
+      const priorUse = (await db.select({ id: rentalApplications.id }).from(rentalApplications).where(eq(rentalApplications.depositGatewayTransactionId, input.gatewayTransactionId)).limit(1))[0];
+      if (priorUse && priorUse.id !== application.id) return { verified: false };
+      if (!await verifyRentToOwnHold(input.gatewayTransactionId, application.depositCheckoutSku)) return { verified: false };
+      await db.update(rentalApplications).set({ depositHoldVerifiedAt: new Date(), depositGatewayTransactionId: input.gatewayTransactionId }).where(eq(rentalApplications.id, application.id));
+      return { verified: true };
+    }),
 
     uploadDocument: protectedProcedure
       .input(
@@ -2213,6 +2260,7 @@ export const appRouter = router({
         if (input.applicationType === "rent_to_own") {
           const insuranceError = validateRentToOwnInsurance(application);
           if (insuranceError) throw new TRPCError({ code: "BAD_REQUEST", message: insuranceError });
+          if (!application.softCreditConsentAt || !application.depositConsentAt) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Complete the soft credit authorization and security deposit request before submitting." });
         }
         const missingFields = [
           !application.phone && "mobile number",
@@ -4984,6 +5032,9 @@ export const appRouter = router({
           insuranceChoice: rentalApplications.insuranceChoice,
           insuranceCarrier: rentalApplications.insuranceCarrier,
           insuranceExpiry: rentalApplications.insuranceExpiry,
+          softCreditConsentAt: rentalApplications.softCreditConsentAt,
+          depositConsentAt: rentalApplications.depositConsentAt,
+          depositHoldVerifiedAt: rentalApplications.depositHoldVerifiedAt,
           phone: rentalApplications.phone,
           requestedStartDate: rentalApplications.requestedStartDate,
           requestedEndDate: rentalApplications.requestedEndDate,

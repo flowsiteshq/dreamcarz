@@ -12,7 +12,7 @@ export default function Home(){
 <h1>You have discovered the <span>best rental program on the planet!</span></h1>
 <p className="lead"><strong>Why just rent a car when you can rent with a purpose?</strong> At Dream Carz, your rental payment can be a step toward a better financial and transportation future.</p>
 <div className="actions"><a className="btn primary" href="/fleet">Find my vehicle</a><a className="btn ghost" href="/get-started?program=rent-to-own">Apply now</a><a className="btn ghost concierge-trigger"  data-topic="general" href="/concierge">Ask our AI Concierge</a></div>
-<div className="pills"><span>No personal credit check for Rent-to-Own</span><span>Build your TrustScore™</span><span>Earn toward ownership</span></div>
+<div className="pills"><span>No hard credit check for Rent-to-Own</span><span>Build your TrustScore™</span><span>Earn toward ownership</span></div>
 </div>
 <div className="hero-visual">
 <img src="/drives/holiday-keys.webp" alt="Smiling Dream Carz driver holding vehicle keys beside a white SUV"/>
@@ -42,7 +42,7 @@ export default function Home(){
 <section className="path" id="rent-to-own"><div className="wrap">
 <div className="section-heading"><div><p className="eyebrow">Rent to Own</p><h2>Every payment can move you forward.</h2></div><p>Traditional rental companies normally charge you for using a vehicle. With Dream Carz, you can build a relationship, establish good credit standing with us, and earn eligible ownership credits as you drive.</p></div>
 <div className="step-grid">
-<article className="step"><div className="symbol" aria-hidden="true">✓</div><h3 className="step-name">Get behind the wheel.</h3><p>Choose a vehicle, review your rental terms and start driving. Rent-to-Own does not require a personal credit check, subject to program eligibility.</p></article>
+<article className="step"><div className="symbol" aria-hidden="true">✓</div><h3 className="step-name">Get behind the wheel.</h3><p>Choose a vehicle, review your rental terms and start driving. Rent-to-Own requires authorization for a soft credit inquiry; no hard credit inquiry is required.</p></article>
 <article className="step"><div className="symbol" aria-hidden="true">$</div><h3 className="step-name">Build ownership credits.</h3><p><strong>Up to 50%</strong> of eligible rental payments may count toward a future lease under your written Dream Carz agreement.</p></article>
 <article className="step"><div className="symbol" aria-hidden="true">★</div><h3 className="step-name">Make your next move.</h3><p>Work toward vehicle ownership by building your payment history and satisfying applicable down payment, affordability and vehicle requirements.</p></article>
 </div>

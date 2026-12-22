@@ -155,7 +155,7 @@ export default function Appointments({ guest = false }: { guest?: boolean }) {
           </h1>
           <p>
             {guest
-              ? "See a vehicle or ask about rent to own with no personal credit check. You can request a visit without an account."
+              ? "See a vehicle or ask about rent to own with no hard credit check. You can request a visit without an account."
               : "Choose a time for a consultation, vehicle viewing, verification, pickup, return, or service. We’ll confirm your appointment in your notifications."}
           </p>
           <a href="tel:+13017722500" className="dc-help-link">
