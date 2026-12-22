@@ -38,6 +38,7 @@ import {
   RENTAL_ONBOARDING_STEPS,
   RENT_TO_OWN_INSURANCE_DAILY_CENTS,
   RTO_DEPOSIT_CENTS,
+  RTO_DAILY_INSURANCE_CONSENT,
   RTO_SOFT_CREDIT_CONSENT,
   RTO_DEPOSIT_CONSENT,
   validateRentToOwnInsurance,
@@ -150,6 +151,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
   const verifyDeposit = trpc.rentalOnboarding.verifySecurityDeposit.useMutation();
   const [softCreditConsent, setSoftCreditConsent] = useState(false);
   const [depositConsent, setDepositConsent] = useState(false);
+  const [dailyInsuranceConsent, setDailyInsuranceConsent] = useState(false);
   const [depositMessage, setDepositMessage] = useState("");
   const depositReturnAttempt = useRef("");
   const uploadDocument = trpc.rentalOnboarding.uploadDocument.useMutation();
@@ -186,6 +188,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
     setStep(rentToOwn && savedStep > 2 && (validateRentToOwnInsurance(application) || !application.softCreditConsentAt) ? 2 : savedStep);
     setSoftCreditConsent(Boolean(application.softCreditConsentAt));
     setDepositConsent(Boolean(application.depositConsentAt));
+    setDailyInsuranceConsent(Boolean(application.insuranceDailyConsentAt));
     setForm({
       phone: application.phone || "",
       addressLine1: application.addressLine1 || "",
@@ -236,17 +239,17 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
   }, [rentToOwn, user, applicationQuery.isLoading]);
 
   const startDeposit = async () => {
-    if (!depositConsent) return;
+    if (!depositConsent || (form.insuranceChoice === "needs_insurance" && !dailyInsuranceConsent)) return;
     try {
       setDepositMessage("");
-      const response = await requestDeposit.mutateAsync({ authorizeHold: true });
+      const response = await requestDeposit.mutateAsync({ authorizeHold: true, authorizeDailyInsurance: dailyInsuranceConsent ? true : undefined });
       await utils.rentalOnboarding.getApplication.invalidate(applicationQueryInput);
       if (!response.started) { setDepositMessage(response.message); return; }
       await loadCoCardCheckout(response.scriptUrl, response.checkoutKey);
       if (!window.CollectCheckout) throw new Error("Secure checkout unavailable.");
       await window.CollectCheckout.redirectToCheckout({
         lineItems: [{sku: response.sku, quantity: 1, lineItemType: "purchase"}],
-        type: "auth", collectShippingInfo: false, customerVault: {addCustomer: false},
+        type: "auth", collectShippingInfo: false, customerVault: {addCustomer: response.vaultForInsurance},
         successUrl: response.successUrl, cancelUrl: response.cancelUrl,
         receipt: {showReceipt: false, redirectToSuccessUrl: false},
       });
@@ -415,7 +418,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
       setPageError(error);
       return;
     }
-    if (rentToOwn && (!application?.softCreditConsentAt || !application?.depositConsentAt)) {
+    if (rentToOwn && (!application?.softCreditConsentAt || !application?.depositConsentAt || (form.insuranceChoice === "needs_insurance" && !application?.insuranceDailyConsentAt))) {
       setPageError("Complete the security deposit request before submitting.");
       return;
     }
@@ -446,6 +449,8 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
         <section className="mx-auto my-8 max-w-2xl rounded-2xl border border-gray-200 bg-white p-8">
           <h2 className="text-3xl font-bold">{isApproved ? "Application reviewed" : "Application received"}</h2>
           <p className="mt-3 text-gray-700">{isApproved ? "DreamCarz has reviewed your application. Contact the team about vehicle availability and next steps." : "DreamCarz will review your application and identity documents. You can return here to check your status."}</p>
+          {application?.insuranceChoice === "needs_insurance" && <div className="mt-5 rounded-xl border p-4 text-sm"><p className="font-semibold">$25/day insurance · {application.insuranceBillingStatus.replaceAll("_", " ")}</p><p className="mt-1 text-gray-600">{application.insuranceCoverageThrough ? `Confirmed coverage through ${application.insuranceCoverageThrough}.` : "Billing starts only after DreamCarz confirms coverage and vehicle pickup."}</p></div>}
+
           <p className="mt-4 text-sm">Reference: DC-RTO{application?.id}</p>
           <Link href="/dashboard" className="mt-5 inline-block font-semibold underline">Back to My Account</Link>
         </section>
@@ -733,11 +738,14 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
                     </div>
                     {rentToOwn && application?.softCreditConsentAt && <section className="rounded-2xl border border-gray-200 p-5">
                       <div className="flex items-start justify-between gap-4"><div><h4 className="font-bold text-black">Security deposit</h4><p className="mt-1 text-xs leading-5 text-gray-600">Temporary card authorization — not a purchase</p></div><p className="text-2xl font-bold tabular-nums text-black">${(RTO_DEPOSIT_CENTS / 100).toFixed(2)}</p></div>
-                      {application.depositHoldVerifiedAt ? <p className="mt-4 rounded-xl bg-green-50 p-3 text-sm font-semibold text-green-800">Authorization verified at {new Date(application.depositHoldVerifiedAt).toLocaleDateString()}. Availability is subject to the card issuer.</p> : application.depositConsentAt ? <p className="mt-4 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">Authorization requested — awaiting gateway confirmation or DreamCarz follow-up. A hold is not yet confirmed.</p> : <>
+                      {form.insuranceChoice === "needs_insurance" && <div className="mt-4 rounded-xl border border-gray-200 p-4"><p className="font-bold text-black">$25/day insurance billing</p><label className="mt-2 flex items-start gap-3 text-xs leading-5 text-gray-700"><input type="checkbox" className="mt-1 h-4 w-4 accent-black" checked={dailyInsuranceConsent} disabled={Boolean(application.insuranceDailyConsentAt)} onChange={event => setDailyInsuranceConsent(event.target.checked)} />{RTO_DAILY_INSURANCE_CONSENT}</label></div>}
+                      {application.depositHoldVerifiedAt ? <p className="mt-4 rounded-xl bg-green-50 p-3 text-sm font-semibold text-green-800">Authorization verified at {new Date(application.depositHoldVerifiedAt).toLocaleDateString()}. Availability is subject to the card issuer.</p> : application.depositAttemptPending ? <p className="mt-4 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">Authorization requested — awaiting gateway confirmation or DreamCarz follow-up. A hold is not yet confirmed.</p> : <>
                         <label className="mt-4 flex items-start gap-3 text-xs leading-5 text-gray-700"><input type="checkbox" className="mt-1 h-4 w-4 accent-black" checked={depositConsent} onChange={event => setDepositConsent(event.target.checked)} />{RTO_DEPOSIT_CONSENT}</label>
                         {!depositProvider.data?.ready && <p className="mt-3 text-xs text-gray-600">Secure online authorization is not available yet. DreamCarz will arrange the hold manually; no card details are collected here.</p>}
-                        <button type="button" disabled={!depositConsent || requestDeposit.isPending || depositProvider.isLoading} onClick={() => void startDeposit()} className="mt-4 rounded-full bg-black px-5 py-3 text-sm font-semibold text-white disabled:opacity-40">{requestDeposit.isPending ? "Preparing…" : depositProvider.data?.ready ? "Authorize $300 hold" : "Request $300 authorization"}</button>
+                        <button type="button" disabled={!depositConsent || (form.insuranceChoice === "needs_insurance" && !dailyInsuranceConsent) || requestDeposit.isPending || depositProvider.isLoading || (Boolean(application.depositConsentAt) && !depositProvider.data?.ready && (form.insuranceChoice !== "needs_insurance" || Boolean(application.insuranceDailyConsentAt)))} onClick={() => void startDeposit()} className="mt-4 rounded-full bg-black px-5 py-3 text-sm font-semibold text-white disabled:opacity-40">{requestDeposit.isPending ? "Preparing…" : depositProvider.data?.ready ? "Authorize $300 hold" : "Request $300 authorization"}</button>
                       </>}
+                      {application.depositConsentAt && !application.depositAttemptPending && !application.depositHoldVerifiedAt && <p className="mt-3 text-xs text-gray-600">Authorization requested; no hold has been confirmed.</p>}
+                      {application.depositConsentAt && form.insuranceChoice === "needs_insurance" && !application.insuranceDailyConsentAt && (application.depositAttemptPending || application.depositHoldVerifiedAt) && <button type="button" disabled={!dailyInsuranceConsent || requestDeposit.isPending} onClick={() => void startDeposit()} className="mt-3 rounded-full border px-4 py-2 text-xs font-semibold">Save insurance consent</button>}
                       {depositMessage && <p role="status" className="mt-4 text-xs text-gray-700">{depositMessage}</p>}
                     </section>}
                     <div className="rounded-2xl border border-gray-100 overflow-hidden divide-y divide-gray-100">
@@ -753,7 +761,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
 
                 <div className="mt-8 pt-5 border-t border-gray-100 flex flex-col-reverse sm:flex-row gap-3 sm:items-center sm:justify-between">
                   <button type="button" onClick={goBack} disabled={step === 1 || saveDraft.isPending || submitApplication.isPending} className={`rounded-full px-4 py-3 text-sm font-semibold flex items-center justify-center gap-1.5 ${step === 1 ? "text-gray-300 cursor-not-allowed" : "text-gray-600 hover:text-black"}`}><ArrowLeft size={15} /> Back</button>
-                  {step < 5 ? <button type="button" onClick={goForward} disabled={saveDraft.isPending || uploadDocument.isPending} className="rounded-full bg-black text-white px-5 py-3 text-sm font-semibold flex items-center justify-center gap-2 hover:bg-gray-800 transition-colors disabled:bg-gray-300"><span>{saveDraft.isPending ? "Saving" : "Continue"}</span>{saveDraft.isPending ? <Loader2 size={15} className="animate-spin" /> : <ArrowRight size={15} />}</button> : <button type="button" onClick={submitForReview} disabled={saveDraft.isPending || submitApplication.isPending || !consents.identity || !consents.rentalTerms || (rentToOwn && !application?.depositConsentAt)} className="rounded-full bg-black text-white px-5 py-3 text-sm font-semibold flex items-center justify-center gap-2 hover:bg-gray-800 transition-colors disabled:bg-gray-300"><span>{submitApplication.isPending ? "Submitting" : "Submit for review"}</span>{submitApplication.isPending ? <Loader2 size={15} className="animate-spin" /> : <ShieldCheck size={15} />}</button>}
+                  {step < 5 ? <button type="button" onClick={goForward} disabled={saveDraft.isPending || uploadDocument.isPending} className="rounded-full bg-black text-white px-5 py-3 text-sm font-semibold flex items-center justify-center gap-2 hover:bg-gray-800 transition-colors disabled:bg-gray-300"><span>{saveDraft.isPending ? "Saving" : "Continue"}</span>{saveDraft.isPending ? <Loader2 size={15} className="animate-spin" /> : <ArrowRight size={15} />}</button> : <button type="button" onClick={submitForReview} disabled={saveDraft.isPending || submitApplication.isPending || !consents.identity || !consents.rentalTerms || (rentToOwn && (!application?.depositConsentAt || (form.insuranceChoice === "needs_insurance" && !application?.insuranceDailyConsentAt)))} className="rounded-full bg-black text-white px-5 py-3 text-sm font-semibold flex items-center justify-center gap-2 hover:bg-gray-800 transition-colors disabled:bg-gray-300"><span>{submitApplication.isPending ? "Submitting" : "Submit for review"}</span>{submitApplication.isPending ? <Loader2 size={15} className="animate-spin" /> : <ShieldCheck size={15} />}</button>}
                 </div>
               </div>
             </div>

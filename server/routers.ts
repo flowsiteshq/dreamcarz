@@ -1,3 +1,5 @@
+import { rentToOwnInsuranceReady } from "./rentToOwnInsuranceBilling";
+import { BILLING_TIMEZONES, isValidBillingDate, localBillingDate } from "@shared/rentToOwnBilling";
 import { createRentToOwnDepositProduct, rentToOwnDepositReady, verifyRentToOwnHold } from "./rentToOwnDeposit";
 import { validateRentToOwnInsurance } from "@shared/rentalOnboarding";
 import {intake,inquiryStatus,gatedGuide} from "./intake";
@@ -20,6 +22,7 @@ import {
   associateEnrollmentEvents,
   advertisingLeads,
   rentalApplications,
+  rentToOwnInsuranceCharges,
   rentalApplicationDocuments,
   customerProfiles,
   conciergeJourneyPreferences,
@@ -1973,8 +1976,8 @@ export const appRouter = router({
         .from(rentalApplicationDocuments)
         .where(eq(rentalApplicationDocuments.applicationId, application.id));
 
-      const { identityProviderSessionId: _sessionId, depositCheckoutSku: _sku, depositGatewayTransactionId: _transactionId, ...visibleApplication } = application;
-      return { application: visibleApplication, documents };
+      const { identityProviderSessionId: _sessionId, depositCheckoutSku: _sku, depositGatewayTransactionId: _transactionId, insuranceVaultId: _vault, insuranceCoverageReference: _coverage, insuranceBillingActivatedBy: _staff, ...visibleApplication } = application;
+      return { application: { ...visibleApplication, depositAttemptPending: Boolean(_sku && !application.depositHoldVerifiedAt) }, documents };
     }),
 
     saveDraft: protectedProcedure
@@ -2045,12 +2048,16 @@ export const appRouter = router({
         };
 
         const existing = await db
-          .select({ id: rentalApplications.id })
+          .select({ id: rentalApplications.id, status: rentalApplications.status, insuranceChoice: rentalApplications.insuranceChoice, depositCheckoutSku: rentalApplications.depositCheckoutSku, depositHoldVerifiedAt: rentalApplications.depositHoldVerifiedAt })
           .from(rentalApplications)
           .where(and(eq(rentalApplications.userId, ctx.user.id), eq(rentalApplications.applicationType, input?.applicationType ?? "rental")))
           .limit(1);
 
         if (existing[0]) {
+          if (input.applicationType === "rent_to_own") {
+            if (!["in_progress", "needs_attention"].includes(existing[0].status)) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Contact DreamCarz to change a submitted application." });
+            if ((existing[0].depositCheckoutSku || existing[0].depositHoldVerifiedAt) && input.insuranceChoice && input.insuranceChoice !== existing[0].insuranceChoice) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Contact DreamCarz to change insurance after starting a card authorization." });
+          }
           await db
             .update(rentalApplications)
             .set(values)
@@ -2066,9 +2073,9 @@ export const appRouter = router({
         return { applicationId: Number(inserted[0].insertId) };
       }),
 
-    depositProviderStatus: protectedProcedure.query(() => ({ ready: rentToOwnDepositReady() })),
+    depositProviderStatus: protectedProcedure.query(() => ({ ready: rentToOwnDepositReady(), insuranceReady: rentToOwnInsuranceReady() })),
 
-    requestSecurityDeposit: protectedProcedure.input(z.object({ authorizeHold: z.literal(true) })).mutation(async ({ ctx }) => {
+    requestSecurityDeposit: protectedProcedure.input(z.object({ authorizeHold: z.literal(true), authorizeDailyInsurance: z.literal(true).optional() })).mutation(async ({ ctx, input }) => {
       const limit = consumeRateLimit({ key: rateLimitKey(ctx.req, "rto_deposit_request", String(ctx.user.id)), limit: 5, windowMs: 60 * 60_000 });
       if (!limit.allowed) throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Please contact DreamCarz before starting another authorization." });
       const db = await getDb();
@@ -2077,9 +2084,10 @@ export const appRouter = router({
       if (!application || application.currentStep !== 5 || application.status !== "in_progress" || !application.softCreditConsentAt || validateRentToOwnInsurance(application)) {
         throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Complete your insurance, soft credit consent, and application before requesting a deposit." });
       }
+      if (application.insuranceChoice === "needs_insurance" && !application.insuranceDailyConsentAt && input.authorizeDailyInsurance !== true) throw new TRPCError({ code: "BAD_REQUEST", message: "Authorize the separate $25 daily insurance billing before continuing." });
+      await db.update(rentalApplications).set({ depositConsentAt: application.depositConsentAt || new Date(), ...(application.insuranceChoice === "needs_insurance" && input.authorizeDailyInsurance === true && !application.insuranceDailyConsentAt ? { insuranceDailyConsentAt: new Date() } : {}) }).where(eq(rentalApplications.id, application.id));
       if (application.depositHoldVerifiedAt || application.depositCheckoutSku) return { started: false as const, message: "A deposit authorization already exists or is awaiting reconciliation. Contact DreamCarz before making another attempt." };
       const provider = getPaymentProviderStatus();
-      await db.update(rentalApplications).set({ depositConsentAt: new Date() }).where(eq(rentalApplications.id, application.id));
       if (!rentToOwnDepositReady() || !provider.checkoutKey) return { started: false as const, message: "Deposit authorization requested. DreamCarz will contact you to arrange the $300 temporary hold. Nothing has been charged or held." };
       const sku = `DCRTO${nanoid(28).replace(/[^a-zA-Z0-9]/g, "A")}`;
       // Claim exactly one checkout attempt before calling the gateway. Any
@@ -2089,7 +2097,7 @@ export const appRouter = router({
       const created = await createRentToOwnDepositProduct(sku);
       if (!created) return { started: false as const, message: "Secure authorization is awaiting gateway review. DreamCarz will contact you; no hold was confirmed." };
       const origin = verifiedDreamCarzOrigin(ctx.req);
-      return { started: true as const, checkoutKey: provider.checkoutKey, scriptUrl: provider.checkoutScriptUrl, sku,
+      return { started: true as const, checkoutKey: provider.checkoutKey, scriptUrl: provider.checkoutScriptUrl, sku, vaultForInsurance: application.insuranceChoice === "needs_insurance",
         successUrl: `${origin}/dashboard/rent-to-own-application?deposit_transaction=(TRANSACTION_ID)`,
         cancelUrl: `${origin}/dashboard/rent-to-own-application?deposit_cancelled=1` };
     }),
@@ -2104,8 +2112,9 @@ export const appRouter = router({
       if (application.depositHoldVerifiedAt) return { verified: application.depositGatewayTransactionId === input.gatewayTransactionId };
       const priorUse = (await db.select({ id: rentalApplications.id }).from(rentalApplications).where(eq(rentalApplications.depositGatewayTransactionId, input.gatewayTransactionId)).limit(1))[0];
       if (priorUse && priorUse.id !== application.id) return { verified: false };
-      if (!await verifyRentToOwnHold(input.gatewayTransactionId, application.depositCheckoutSku)) return { verified: false };
-      await db.update(rentalApplications).set({ depositHoldVerifiedAt: new Date(), depositGatewayTransactionId: input.gatewayTransactionId }).where(eq(rentalApplications.id, application.id));
+      const result = await verifyRentToOwnHold(input.gatewayTransactionId, application.depositCheckoutSku);
+      if (!result.verified) return { verified: false };
+      await db.update(rentalApplications).set({ depositHoldVerifiedAt: new Date(), depositGatewayTransactionId: input.gatewayTransactionId, ...(application.insuranceChoice === "needs_insurance" && application.insuranceDailyConsentAt && result.vaultId ? { insuranceVaultId: result.vaultId } : {}) }).where(eq(rentalApplications.id, application.id));
       return { verified: true };
     }),
 
@@ -2146,6 +2155,7 @@ export const appRouter = router({
             .where(and(eq(rentalApplications.userId, ctx.user.id), eq(rentalApplications.applicationType, input?.applicationType ?? "rental")))
             .limit(1);
         }
+        if (input.applicationType === "rent_to_own" && !["in_progress", "needs_attention"].includes(application[0].status)) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Contact DreamCarz to change submitted identity documents." });
         const applicationId = application[0].id;
         const extension = input.contentType === "image/png" ? "png" : input.contentType === "image/webp" ? "webp" : "jpg";
         let key: string;
@@ -2194,6 +2204,7 @@ export const appRouter = router({
         if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Identity verification is temporarily unavailable." });
         const application = (await db.select().from(rentalApplications).where(and(eq(rentalApplications.userId, ctx.user.id), eq(rentalApplications.applicationType, input?.applicationType ?? "rental"))).limit(1))[0];
         if (!application) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Complete your application profile before starting identity verification." });
+        if (application.applicationType === "rent_to_own" && !["in_progress", "needs_attention"].includes(application.status)) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Contact DreamCarz to change submitted identity documents." });
         const provider = getAwsFaceLivenessStatus();
         if (!provider.configured) return { started: false as const, provider };
         const session = await createAwsFaceLivenessSession({ clientRequestToken: nanoid(32) });
@@ -2260,7 +2271,8 @@ export const appRouter = router({
         if (input.applicationType === "rent_to_own") {
           const insuranceError = validateRentToOwnInsurance(application);
           if (insuranceError) throw new TRPCError({ code: "BAD_REQUEST", message: insuranceError });
-          if (!application.softCreditConsentAt || !application.depositConsentAt) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Complete the soft credit authorization and security deposit request before submitting." });
+          if (application.status !== "in_progress") throw new TRPCError({ code: "PRECONDITION_FAILED", message: "This application is already submitted." });
+          if (!application.softCreditConsentAt || !application.depositConsentAt || (application.insuranceChoice === "needs_insurance" && !application.insuranceDailyConsentAt)) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Complete the soft credit authorization and security deposit request before submitting." });
         }
         const missingFields = [
           !application.phone && "mobile number",
@@ -5032,6 +5044,12 @@ export const appRouter = router({
           insuranceChoice: rentalApplications.insuranceChoice,
           insuranceCarrier: rentalApplications.insuranceCarrier,
           insuranceExpiry: rentalApplications.insuranceExpiry,
+          insuranceDailyConsentAt: rentalApplications.insuranceDailyConsentAt,
+          insuranceBillingStatus: rentalApplications.insuranceBillingStatus,
+          insuranceCoverageStart: rentalApplications.insuranceCoverageStart,
+          insuranceCoverageThrough: rentalApplications.insuranceCoverageThrough,
+          insurancePaymentReady: isNotNull(rentalApplications.insuranceVaultId),
+
           softCreditConsentAt: rentalApplications.softCreditConsentAt,
           depositConsentAt: rentalApplications.depositConsentAt,
           depositHoldVerifiedAt: rentalApplications.depositHoldVerifiedAt,
@@ -6258,6 +6276,30 @@ export const appRouter = router({
         return { url: await storageGetSignedUrl(record.key) };
       }),
 
+    activateRentToOwnInsurance: adminProcedure.input(z.object({ id: z.number().int().positive(), coverageReference: z.string().trim().min(3).max(160), throughDate: z.string(), timezone: z.enum(BILLING_TIMEZONES), confirmCoverageAndPickup: z.literal(true) })).mutation(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db || !rentToOwnInsuranceReady()) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Automated insurance billing is not enabled." });
+      const today = localBillingDate(new Date(), input.timezone)!;
+      if (!isValidBillingDate(input.throughDate) || input.throughDate < today) throw new TRPCError({ code: "BAD_REQUEST", message: "Enter a valid confirmed coverage end date." });
+      const application = (await db.select().from(rentalApplications).where(eq(rentalApplications.id, input.id)).limit(1))[0];
+      if (!application || application.applicationType !== "rent_to_own" || application.status !== "approved" || application.insuranceChoice !== "needs_insurance" || !application.insuranceDailyConsentAt || !application.insuranceVaultId || !application.depositHoldVerifiedAt || !application.depositGatewayTransactionId || application.insuranceBillingStatus === "manual_review") throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Approval, customer consent, verified payment setup, and reconciled billing are required." });
+      const unresolved = await db.select({ id: rentToOwnInsuranceCharges.id }).from(rentToOwnInsuranceCharges).where(and(eq(rentToOwnInsuranceCharges.applicationId, input.id), inArray(rentToOwnInsuranceCharges.status, ["processing", "uncertain", "declined"]))).limit(1);
+      if (unresolved.length) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Reconcile outstanding billing attempts before activation." });
+      const updated = await db.update(rentalApplications).set({ insuranceBillingStatus: "active", insuranceCoverageReference: input.coverageReference, insuranceCoverageStart: application.insuranceBillingStatus === "active" ? application.insuranceCoverageStart : today, insuranceCoverageThrough: input.throughDate, insuranceBillingTimezone: input.timezone, insuranceBillingActivatedBy: ctx.user.id, insuranceBillingStoppedAt: null }).where(and(eq(rentalApplications.id, input.id), eq(rentalApplications.status, "approved"), eq(rentalApplications.insuranceBillingStatus, application.insuranceBillingStatus)));
+      if (updated[0].affectedRows !== 1) throw new TRPCError({code: "CONFLICT", message: "Refresh the application before activating."});
+      return { success: true };
+    }),
+    stopRentToOwnInsurance: adminProcedure.input(z.object({ id: z.number().int().positive() })).mutation(async ({ input }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      await db.update(rentalApplications).set({ insuranceBillingStatus: "stopped", insuranceBillingStoppedAt: new Date() }).where(and(eq(rentalApplications.id, input.id), eq(rentalApplications.applicationType, "rent_to_own")));
+      return { success: true };
+    }),
+    rentToOwnInsuranceHistory: adminProcedure.input(z.object({ id: z.number().int().positive() })).query(async ({ input }) => {
+      const db = await getDb();
+      if (!db) return [];
+      return db.select({ id: rentToOwnInsuranceCharges.id, billingDate: rentToOwnInsuranceCharges.billingDate, amountCents: rentToOwnInsuranceCharges.amountCents, status: rentToOwnInsuranceCharges.status }).from(rentToOwnInsuranceCharges).where(eq(rentToOwnInsuranceCharges.applicationId, input.id)).orderBy(desc(rentToOwnInsuranceCharges.billingDate)).limit(60);
+    }),
     reviewApplication: protectedProcedure
       .input(z.object({ id: z.number().int().positive(), status: z.enum(["approved", "needs_attention", "declined"]), reviewNote: z.string().trim().max(2_000).optional() }))
       .mutation(async ({ ctx, input }) => {
@@ -6269,6 +6311,7 @@ export const appRouter = router({
         if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Operations are temporarily unavailable." });
         await db.update(rentalApplications).set({
           status: input.status,
+          ...(input.status !== "approved" ? { insuranceBillingStatus: "stopped" as const, insuranceBillingStoppedAt: new Date() } : {}),
           identityVerificationStatus: input.status === "approved" ? "verified" : "manual_review",
           reviewNote: input.reviewNote || null,
           reviewedAt: new Date(),

@@ -1,3 +1,4 @@
+import { startRentToOwnInsuranceWorker } from "../rentToOwnInsuranceBilling";
 import { startFleetTicketWorker } from "../fleetTickets";
 import "dotenv/config";
 import crypto from "node:crypto";
@@ -103,6 +104,7 @@ async function startServer() {
 
   server.listen(port, () => {
     startFleetTicketWorker();
+    startRentToOwnInsuranceWorker();
     console.log(`Server running on http://localhost:${port}/`);
   });
 }

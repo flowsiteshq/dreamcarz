@@ -21,6 +21,15 @@ try {
     depositCheckoutSku: "VARCHAR(96) NULL",
     depositHoldVerifiedAt: "TIMESTAMP NULL",
     depositGatewayTransactionId: "VARCHAR(160) NULL",
+    insuranceDailyConsentAt: "TIMESTAMP NULL",
+    insuranceVaultId: "VARCHAR(160) NULL",
+    insuranceBillingStatus: "ENUM('inactive','active','stopped','manual_review') NOT NULL DEFAULT 'inactive'",
+    insuranceCoverageReference: "VARCHAR(160) NULL",
+    insuranceCoverageStart: "VARCHAR(10) NULL",
+    insuranceCoverageThrough: "VARCHAR(10) NULL",
+    insuranceBillingTimezone: "VARCHAR(64) NULL",
+    insuranceBillingActivatedBy: "INT NULL",
+    insuranceBillingStoppedAt: "TIMESTAMP NULL",
   };
   for (const [name, definition] of Object.entries(additions)) {
     if (!columns.some(column => column.Field === name)) {
@@ -34,7 +43,18 @@ try {
   if (indexes.some(index => index.Key_name === "rental_applications_userId_unique")) {
     await connection.execute("ALTER TABLE rental_applications DROP INDEX rental_applications_userId_unique");
   }
-  console.log("Rent-to-own intake schema ready.");
+  await connection.execute(`CREATE TABLE IF NOT EXISTS rent_to_own_insurance_charges (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    applicationId INT NOT NULL,
+    billingDate VARCHAR(10) NOT NULL,
+    amountCents INT NOT NULL,
+    status ENUM('processing','paid','declined','uncertain','skipped') NOT NULL DEFAULT 'processing',
+    gatewayTransactionId VARCHAR(160) NULL,
+    createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updatedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE INDEX rto_insurance_application_day_unique (applicationId, billingDate)
+  )`);
+  console.log("Rent-to-own intake and daily insurance billing schema ready.");
 } finally {
   await connection.end();
 }

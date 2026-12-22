@@ -18,3 +18,10 @@ export function isVerifiedRentToOwnHold(xml: string, transactionId: string, sku:
   return Number(field(auths[0], "amount")) === 300 && Boolean(field(row, "authorization_code"));
 }
 
+
+// A vault ID is accepted only from the same independently verified authorization.
+export function verifiedInsuranceVaultId(xml: string, transactionId: string, sku: string) {
+  if (!isVerifiedRentToOwnHold(xml, transactionId, sku)) return null;
+  const vault = field(xml, "customer_vault_id");
+  return vault && /^[A-Za-z0-9._-]{1,160}$/.test(vault) ? vault : null;
+}

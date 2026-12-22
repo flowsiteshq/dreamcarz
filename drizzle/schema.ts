@@ -1046,6 +1046,15 @@ export const rentalApplications = mysqlTable("rental_applications", {
   depositCheckoutSku: varchar("depositCheckoutSku", { length: 96 }),
   depositHoldVerifiedAt: timestamp("depositHoldVerifiedAt"),
   depositGatewayTransactionId: varchar("depositGatewayTransactionId", { length: 160 }),
+  insuranceDailyConsentAt: timestamp("insuranceDailyConsentAt"),
+  insuranceVaultId: varchar("insuranceVaultId", { length: 160 }),
+  insuranceBillingStatus: mysqlEnum("insuranceBillingStatus", ["inactive", "active", "stopped", "manual_review"]).default("inactive").notNull(),
+  insuranceCoverageReference: varchar("insuranceCoverageReference", { length: 160 }),
+  insuranceCoverageStart: varchar("insuranceCoverageStart", { length: 10 }),
+  insuranceCoverageThrough: varchar("insuranceCoverageThrough", { length: 10 }),
+  insuranceBillingTimezone: varchar("insuranceBillingTimezone", { length: 64 }),
+  insuranceBillingActivatedBy: int("insuranceBillingActivatedBy"),
+  insuranceBillingStoppedAt: timestamp("insuranceBillingStoppedAt"),
   preferredVehicleClasses: text("preferredVehicleClasses"),
   rentalPurpose: varchar("rentalPurpose", { length: 64 }),
   pickupLocation: varchar("pickupLocation", { length: 255 }),
@@ -1069,6 +1078,17 @@ export const rentalApplications = mysqlTable("rental_applications", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 }, table => [uniqueIndex("rental_application_user_type_unique").on(table.userId, table.applicationType)]);
+
+export const rentToOwnInsuranceCharges = mysqlTable("rent_to_own_insurance_charges", {
+  id: int("id").autoincrement().primaryKey(),
+  applicationId: int("applicationId").notNull(),
+  billingDate: varchar("billingDate", { length: 10 }).notNull(),
+  amountCents: int("amountCents").notNull(),
+  status: mysqlEnum("status", ["processing", "paid", "declined", "uncertain", "skipped"]).default("processing").notNull(),
+  gatewayTransactionId: varchar("gatewayTransactionId", { length: 160 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, table => [uniqueIndex("rto_insurance_application_day_unique").on(table.applicationId, table.billingDate)]);
 
 export const rentalApplicationDocuments = mysqlTable("rental_application_documents", {
   id: int("id").autoincrement().primaryKey(),

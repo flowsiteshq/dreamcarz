@@ -1,17 +1,22 @@
 import { getPaymentProviderStatus, postGateway } from "./paymentProvider";
-import { isVerifiedRentToOwnHold } from "./rentToOwnDepositVerification";
+import { isVerifiedRentToOwnHold, verifiedInsuranceVaultId } from "./rentToOwnDepositVerification";
 
 export const RTO_SECURITY_DEPOSIT_CENTS = 30000;
+
+function productSecurityKey() {
+  return process.env.COCARD_RTO_DEPOSIT_PRODUCT_SECURITY_KEY ||
+    (process.env.COCARD_RTO_USE_EXISTING_KEY === "true" ? process.env.COCARD_QUERY_SECURITY_KEY : undefined);
+}
 
 export function rentToOwnDepositReady() {
   // A dedicated product-capable key and deliberate enablement are required.
   return process.env.COCARD_RTO_DEPOSIT_ENABLED === "true" &&
-    Boolean(process.env.COCARD_RTO_DEPOSIT_PRODUCT_SECURITY_KEY) &&
+    Boolean(productSecurityKey()) &&
     getPaymentProviderStatus().configured;
 }
 
 export async function createRentToOwnDepositProduct(sku: string) {
-  const securityKey = process.env.COCARD_RTO_DEPOSIT_PRODUCT_SECURITY_KEY;
+  const securityKey = productSecurityKey();
   if (!securityKey || !rentToOwnDepositReady()) return false;
   const result = await postGateway({
     security_key: securityKey,
@@ -29,7 +34,7 @@ export async function createRentToOwnDepositProduct(sku: string) {
 
 export async function verifyRentToOwnHold(transactionId: string, sku: string) {
   const securityKey = process.env.COCARD_QUERY_SECURITY_KEY;
-  if (!securityKey) return false;
+  if (!securityKey) return { verified: false, vaultId: null };
   try {
     const response = await fetch("https://secure.cocardgateway.com/api/query.php", {
       method: "POST",
@@ -37,6 +42,8 @@ export async function verifyRentToOwnHold(transactionId: string, sku: string) {
       body: new URLSearchParams({security_key: securityKey, transaction_id: transactionId}),
       signal: AbortSignal.timeout(12000),
     });
-    return response.ok && isVerifiedRentToOwnHold(await response.text(), transactionId, sku);
-  } catch { return false; }
+    if (!response.ok) return { verified: false, vaultId: null };
+    const xml = await response.text();
+    return { verified: isVerifiedRentToOwnHold(xml, transactionId, sku), vaultId: verifiedInsuranceVaultId(xml, transactionId, sku) };
+  } catch { return { verified: false, vaultId: null }; }
 }
