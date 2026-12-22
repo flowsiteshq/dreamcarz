@@ -95,3 +95,26 @@ export const RENTAL_CONSENT_COPY = {
   rentalTerms:
     "I confirm that the information in this rental application is accurate and agree to the DreamCarz rental terms, vehicle-use rules, and privacy policy.",
 } as const;
+
+// Rent-to-own insurance intake is separate from an actual coverage decision.
+export const RENT_TO_OWN_INSURANCE_DAILY_CENTS = 2500;
+
+export type RentToOwnInsuranceChoice = "own_insurance" | "needs_insurance";
+
+export function validateRentToOwnInsurance(input: {
+  insuranceChoice?: RentToOwnInsuranceChoice | null;
+  insuranceCarrier?: string | null;
+  insurancePolicyLastFour?: string | null;
+  insuranceExpiry?: string | null;
+}, today = new Date().toISOString().slice(0, 10)): string | null {
+  if (!input.insuranceChoice) return "Tell us whether you have auto insurance.";
+  if (input.insuranceChoice === "needs_insurance") return null;
+  if (!input.insuranceCarrier?.trim()) return "Enter your insurance carrier.";
+  if (!/^[A-Za-z0-9]{4}$/.test(input.insurancePolicyLastFour ?? "")) return "Enter the last four characters of your insurance policy number.";
+  const expiry = input.insuranceExpiry ?? "";
+  const parsed = new Date(expiry + "T00:00:00Z");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(expiry) || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== expiry || expiry < today) {
+    return "Enter a current insurance policy expiration date.";
+  }
+  return null;
+}

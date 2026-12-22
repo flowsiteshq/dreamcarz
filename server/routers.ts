@@ -1,3 +1,4 @@
+import { validateRentToOwnInsurance } from "@shared/rentalOnboarding";
 import {intake,inquiryStatus,gatedGuide} from "./intake";
 import { fleetTicketsRouter } from "./fleetTickets";
 import { COOKIE_NAME, DIRECT_SESSION_COOKIE, DIRECT_SESSION_MAX_AGE_MS } from "@shared/const";
@@ -1991,6 +1992,10 @@ export const appRouter = router({
           licenseExpiresOn: z.string().max(10).optional(),
           drivingExperience: z.string().max(32).optional(),
           recentClaims: z.string().max(32).optional(),
+          insuranceChoice: z.enum(["own_insurance", "needs_insurance"]).optional(),
+          insuranceCarrier: z.string().trim().max(120).optional(),
+          insurancePolicyLastFour: z.string().trim().max(4).optional(),
+          insuranceExpiry: z.string().max(10).optional(),
           preferredVehicleClasses: z.array(z.string().max(48)).max(8).optional(),
           rentalPurpose: z.string().max(64).optional(),
           pickupLocation: z.string().max(255).optional(),
@@ -2002,6 +2007,10 @@ export const appRouter = router({
         const db = await getDb();
         if (!db) throw new Error("Database is not available");
 
+        if (input.applicationType === "rent_to_own" && input.currentStep >= 3) {
+          const insuranceError = validateRentToOwnInsurance(input);
+          if (insuranceError) throw new TRPCError({ code: "BAD_REQUEST", message: insuranceError });
+        }
         const values = {
           currentStep: input.currentStep,
           status: "in_progress" as const,
@@ -2016,6 +2025,12 @@ export const appRouter = router({
           licenseExpiresOn: input.licenseExpiresOn,
           drivingExperience: input.drivingExperience,
           recentClaims: input.recentClaims,
+          ...(input.applicationType === "rent_to_own" && input.insuranceChoice ? {
+            insuranceChoice: input.insuranceChoice,
+            insuranceCarrier: input.insuranceChoice === "own_insurance" ? input.insuranceCarrier || null : null,
+            insurancePolicyLastFour: input.insuranceChoice === "own_insurance" ? input.insurancePolicyLastFour || null : null,
+            insuranceExpiry: input.insuranceChoice === "own_insurance" ? input.insuranceExpiry || null : null,
+          } : {}),
           preferredVehicleClasses: input.preferredVehicleClasses
             ? JSON.stringify(input.preferredVehicleClasses)
             : undefined,
@@ -2195,6 +2210,10 @@ export const appRouter = router({
         const application = applications[0];
         if (!application) throw new Error("Complete your application profile before submitting");
 
+        if (input.applicationType === "rent_to_own") {
+          const insuranceError = validateRentToOwnInsurance(application);
+          if (insuranceError) throw new TRPCError({ code: "BAD_REQUEST", message: insuranceError });
+        }
         const missingFields = [
           !application.phone && "mobile number",
           !application.addressLine1 && "home address",
@@ -4962,6 +4981,9 @@ export const appRouter = router({
           status: rentalApplications.status,
           currentStep: rentalApplications.currentStep,
           applicationType: rentalApplications.applicationType,
+          insuranceChoice: rentalApplications.insuranceChoice,
+          insuranceCarrier: rentalApplications.insuranceCarrier,
+          insuranceExpiry: rentalApplications.insuranceExpiry,
           phone: rentalApplications.phone,
           requestedStartDate: rentalApplications.requestedStartDate,
           requestedEndDate: rentalApplications.requestedEndDate,

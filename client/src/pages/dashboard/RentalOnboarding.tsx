@@ -36,6 +36,9 @@ import {
   RENTAL_CONSENT_COPY,
   RENTAL_ONBOARDING_REQUIREMENTS,
   RENTAL_ONBOARDING_STEPS,
+  RENT_TO_OWN_INSURANCE_DAILY_CENTS,
+  validateRentToOwnInsurance,
+  type RentToOwnInsuranceChoice,
   type RentalDocumentType,
 } from "@shared/rentalOnboarding";
 import { findLegacyRentalContinuation } from "@shared/legacyRentalHandoff";
@@ -52,6 +55,10 @@ type FormState = {
   licenseExpiresOn: string;
   drivingExperience: string;
   recentClaims: string;
+  insuranceChoice: RentToOwnInsuranceChoice | "";
+  insuranceCarrier: string;
+  insurancePolicyLastFour: string;
+  insuranceExpiry: string;
   preferredVehicleClasses: string[];
   rentalPurpose: string;
   pickupLocation: string;
@@ -71,6 +78,10 @@ const blankForm: FormState = {
   licenseExpiresOn: "",
   drivingExperience: "",
   recentClaims: "None",
+  insuranceChoice: "",
+  insuranceCarrier: "",
+  insurancePolicyLastFour: "",
+  insuranceExpiry: "",
   preferredVehicleClasses: [],
   rentalPurpose: "",
   pickupLocation: "DreamCarz Maryland · 4500 Forbes Blvd, Lanham, MD 20706",
@@ -161,7 +172,8 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
 
   useEffect(() => {
     if (!application) return;
-    setStep(Math.min(5, Math.max(1, application.currentStep || 1)));
+    const savedStep = Math.min(5, Math.max(1, application.currentStep || 1));
+    setStep(rentToOwn && savedStep > 2 && validateRentToOwnInsurance(application) ? 2 : savedStep);
     setForm({
       phone: application.phone || "",
       addressLine1: application.addressLine1 || "",
@@ -174,6 +186,10 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
       licenseExpiresOn: application.licenseExpiresOn || "",
       drivingExperience: application.drivingExperience || "",
       recentClaims: application.recentClaims || "None",
+      insuranceChoice: application.insuranceChoice || "",
+      insuranceCarrier: application.insuranceCarrier || "",
+      insurancePolicyLastFour: application.insurancePolicyLastFour || "",
+      insuranceExpiry: application.insuranceExpiry || "",
       preferredVehicleClasses: application.preferredVehicleClasses
         ? JSON.parse(application.preferredVehicleClasses)
         : [],
@@ -184,7 +200,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
     });
     setUploadedDocuments(new Set(documents.map(document => document.documentType)));
     setLivenessCompleted(application.verificationProvider === "aws_face_liveness" && application.identityVerificationStatus === "manual_review");
-  }, [application, documents, preferences]);
+  }, [application, documents, preferences, rentToOwn]);
 
   const progress = useMemo(() => Math.round((step / RENTAL_ONBOARDING_STEPS.length) * 100), [step]);
   const age = calculateAge(form.dateOfBirth);
@@ -195,7 +211,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
   };
 
   const persistDraft = async (currentStep: number) => {
-    await saveDraft.mutateAsync({ currentStep, ...form, applicationType });
+    await saveDraft.mutateAsync({ ...form, insuranceChoice: form.insuranceChoice || undefined, currentStep, applicationType });
     await utils.rentalOnboarding.getApplication.invalidate(applicationQueryInput);
   };
 
@@ -212,7 +228,8 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
       return (
         fieldError(Boolean(form.licenseState && form.licenseExpiresOn), "Add your license jurisdiction and expiration date.") ||
         fieldError(new Date(`${form.licenseExpiresOn}T00:00:00`) > new Date(), "Your driver's license must be current to apply.") ||
-        fieldError(Boolean(form.drivingExperience), "Tell us about your driving experience.")
+        fieldError(Boolean(form.drivingExperience), "Tell us about your driving experience.") ||
+        (rentToOwn ? validateRentToOwnInsurance({ ...form, insuranceChoice: form.insuranceChoice || undefined }) : null)
       );
     }
     if (step === 3) {
@@ -555,6 +572,19 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
                       <div><label className={labelClass}>Driving experience</label><select className={inputClass} value={form.drivingExperience} onChange={event => updateForm("drivingExperience", event.target.value)}><option value="">Select experience</option><option>1–2 years</option><option>3–5 years</option><option>6–10 years</option><option>10+ years</option></select></div>
                       <div className="sm:col-span-2"><label className={labelClass}>Insurance claims or moving violations in the last 3 years</label><select className={inputClass} value={form.recentClaims} onChange={event => updateForm("recentClaims", event.target.value)}><option>None</option><option>One minor incident</option><option>Two or more incidents</option><option>Prefer to discuss with DreamCarz</option></select><p className="mt-2 text-[11px] leading-5 text-gray-400">A prior incident does not automatically disqualify you. DreamCarz reviews each application individually.</p></div>
                     </div>
+                    {rentToOwn && <section className="space-y-4 rounded-2xl border border-gray-200 p-5">
+                      <div><h4 className="text-base font-bold text-black">Do you have auto insurance?</h4><p className="mt-1 text-xs leading-5 text-gray-600">Your coverage must be reviewed for the vehicle and intended use, including rideshare if applicable.</p></div>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <label className="flex gap-3 rounded-xl border border-gray-200 p-4 text-sm font-semibold"><input type="radio" name="insuranceChoice" checked={form.insuranceChoice === "own_insurance"} onChange={() => updateForm("insuranceChoice", "own_insurance")} />Yes, I have insurance</label>
+                        <label className="flex gap-3 rounded-xl border border-gray-200 p-4 text-sm font-semibold"><input type="radio" name="insuranceChoice" checked={form.insuranceChoice === "needs_insurance"} onChange={() => updateForm("insuranceChoice", "needs_insurance")} />No, I need insurance</label>
+                      </div>
+                      {form.insuranceChoice === "own_insurance" && <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="sm:col-span-2"><label className={labelClass} htmlFor="rto-insurer">Insurance carrier</label><input id="rto-insurer" className={inputClass} value={form.insuranceCarrier} maxLength={120} onChange={event => updateForm("insuranceCarrier", event.target.value)} /></div>
+                        <div><label className={labelClass} htmlFor="rto-policy">Last four characters of policy number</label><input id="rto-policy" className={inputClass} value={form.insurancePolicyLastFour} maxLength={4} onChange={event => updateForm("insurancePolicyLastFour", event.target.value)} /></div>
+                        <div><label className={labelClass} htmlFor="rto-insurance-expiry">Policy expiration</label><input id="rto-insurance-expiry" className={inputClass} type="date" min={new Date().toISOString().slice(0, 10)} value={form.insuranceExpiry} onChange={event => updateForm("insuranceExpiry", event.target.value)} /></div>
+                      </div>}
+                      {form.insuranceChoice === "needs_insurance" && <div className="rounded-xl bg-gray-50 p-4"><p className="font-semibold text-black">Estimated insurance rate: ${(RENT_TO_OWN_INSURANCE_DAILY_CENTS / 100).toFixed(2)} per day</p><p className="mt-1 text-xs leading-5 text-gray-600">Subject to coverage availability and review. No coverage is activated or payment collected by this application.</p></div>}
+                    </section>}
                   </div>
                 )}
 

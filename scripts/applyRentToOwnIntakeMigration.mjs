@@ -11,6 +11,17 @@ try {
   if (!columns.some(column => column.Field === "identityProviderSessionId")) {
     await connection.execute("ALTER TABLE rental_applications ADD COLUMN identityProviderSessionId VARCHAR(160)");
   }
+  const additions = {
+    insuranceChoice: "ENUM('own_insurance','needs_insurance') NULL",
+    insuranceCarrier: "VARCHAR(120) NULL",
+    insurancePolicyLastFour: "VARCHAR(4) NULL",
+    insuranceExpiry: "VARCHAR(10) NULL",
+  };
+  for (const [name, definition] of Object.entries(additions)) {
+    if (!columns.some(column => column.Field === name)) {
+      await connection.execute(`ALTER TABLE rental_applications ADD COLUMN ${name} ${definition}`);
+    }
+  }
   const [indexes] = await connection.query("SHOW INDEX FROM rental_applications");
   if (!indexes.some(index => index.Key_name === "rental_application_user_type_unique")) {
     await connection.execute("ALTER TABLE rental_applications ADD UNIQUE INDEX rental_application_user_type_unique (userId, applicationType)");
