@@ -68,7 +68,7 @@ export function validateTrustLedger(ledger: TrustLedger, now = new Date()) {
       seen.add(allocation.obligationId); reversed.set(key, total);
     }
   }
-  return [...new Set(errors)];
+  return Array.from(new Set(errors));
 }
 
 export function calculateTrustScore(ledger: TrustLedger | null, now = new Date()) {
@@ -109,7 +109,7 @@ export function calculateTrustScore(ledger: TrustLedger | null, now = new Date()
       overdueCents += o.amountCents - paid; overdueDays = Math.max(overdueDays, Math.max(1, today - dueDay));
     }
   }
-  const active = [...weeks.entries()].filter(([, w]) => w.due > 0).sort(([a], [b]) => a - b);
+  const active = Array.from(weeks.entries()).filter(([, w]) => w.due > 0).sort(([a], [b]) => a - b);
   const completeWeek = ([week, w]: typeof active[number]) => anchor + (week + 1) * 7 <= today && !w.futureDue;
   const paidWeeks = active.filter(entry => completeWeek(entry) && entry[1].paid === entry[1].due).length;
   let streak = 0;
@@ -129,16 +129,16 @@ export function calculateTrustScore(ledger: TrustLedger | null, now = new Date()
   const standing = overdueDays === 0 ? 10 : overdueDays <= 3 ? 7 : overdueDays <= 7 ? 3 : 0;
   // Common denominator 52 * due: exact thresholds and floor for presentation.
   const due = BigInt(dueCents), onTime = BigInt(onTimeCents), cappedStreak = BigInt(Math.min(streak, 26)), cappedHistory = BigInt(Math.min(paidWeeks, 52));
-  const denominator = due * 52n;
-  const numerator = 50n * onTime * 52n + 50n * cappedStreak * due + 15n * cappedHistory * due + BigInt(standing) * denominator;
+  const denominator = due * BigInt(52);
+  const numerator = BigInt(50) * onTime * BigInt(52) + BigInt(50) * cappedStreak * due + BigInt(15) * cappedHistory * due + BigInt(standing) * denominator;
   const reaches = (n: number) => numerator >= BigInt(n) * denominator;
-  const score = Number(numerator * 100n / denominator) / 100;
+  const score = Number(numerator * BigInt(100) / denominator) / 100;
   const band = reaches(100) ? "Elite Customer" : reaches(95) ? "Premier Customer" : reaches(90) ? "Ownership Ready — review only" : reaches(70) ? "Preferred Customer" : reaches(50) ? "Credit Builder" : "Fresh Start";
   const floor2 = (n: number) => Math.floor(n * 100) / 100;
   const current = flags.length === 0;
-  return { ...base, score, exact: { numerator: numerator.toString(), denominator: denominator.toString() }, band, onTimePercent: Number(onTime * 10000n / due) / 100,
+  return { ...base, score, exact: { numerator: numerator.toString(), denominator: denominator.toString() }, band, onTimePercent: Number(onTime * BigInt(10000) / due) / 100,
     components: { onTime: floor2(50 * onTimeCents / dueCents), consistency: floor2(25 * Number(cappedStreak) / 26), history: floor2(15 * Number(cappedHistory) / 52), standing },
-    reviewMilestones: { eighty: current && reaches(80), ninety: current && reaches(90), twentySixPaidWeeks: current && paidWeeks >= 26, ownershipReviewPreview: current && reaches(90) && paidWeeks >= 26 && onTime * 10n >= due * 9n && streak >= 4 && overdueCents === 0 } };
+    reviewMilestones: { eighty: current && reaches(80), ninety: current && reaches(90), twentySixPaidWeeks: current && paidWeeks >= 26, ownershipReviewPreview: current && reaches(90) && paidWeeks >= 26 && onTime * BigInt(10) >= due * BigInt(9) && streak >= 4 && overdueCents === 0 } };
 }
 
 export type TrustScoreResult = ReturnType<typeof calculateTrustScore>;
