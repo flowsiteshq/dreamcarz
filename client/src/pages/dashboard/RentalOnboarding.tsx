@@ -649,8 +649,8 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
                       {form.insuranceChoice === "needs_insurance" && <div className="rounded-xl bg-gray-50 p-4"><p className="font-semibold text-black">DreamCarz-arranged insurance: ${(RENT_TO_OWN_INSURANCE_DAILY_CENTS / 100).toFixed(2)} per day</p><p className="mt-1 text-xs leading-5 text-gray-600">Coverage will be confirmed for your vehicle and driving use before pickup. The daily insurance fee applies with the rental; no insurance charge is taken in this application.</p></div>}
                     </section>}
                     {rentToOwn && !validateRentToOwnInsurance({ ...form, insuranceChoice: form.insuranceChoice || undefined }) && <section className="rounded-2xl border border-gray-200 p-5">
-                      <h4 className="font-bold text-black">Soft credit inquiry</h4>
-                      <p className="mt-2 text-xs leading-5 text-gray-600">No hard inquiry. DreamCarz will follow up with you to complete the soft inquiry securely.</p>
+                      <h4 className="font-bold text-black">DreamCarz Credit Builder™</h4>
+                      <p className="mt-2 text-xs leading-5 text-gray-600">Drive today. Build credit. Own tomorrow. Our upcoming Credit Builder program is designed to help you build positive credit history through qualifying payment activity while working toward vehicle ownership. Credit reporting is not active yet, and score improvements are not guaranteed. Any separate credit inquiry requires your informed authorization below.</p>
                       <label className="mt-4 flex items-start gap-3 text-sm leading-6 text-gray-700"><input type="checkbox" className="mt-1 h-4 w-4 accent-black" checked={softCreditConsent} onChange={event => setSoftCreditConsent(event.target.checked)} />{RTO_SOFT_CREDIT_CONSENT}</label>
                     </section>}
                   </div>
