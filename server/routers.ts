@@ -1,3 +1,4 @@
+import { trustScoreRouter } from "./trustScoreRouter";
 import { rentToOwnInsuranceReady } from "./rentToOwnInsuranceBilling";
 import { BILLING_TIMEZONES, isValidBillingDate, localBillingDate } from "@shared/rentToOwnBilling";
 import { createRentToOwnDepositProduct, rentToOwnDepositReady, verifyRentToOwnHold } from "./rentToOwnDeposit";
@@ -518,6 +519,7 @@ async function hasReviewedRentalAdditionalDrivers(
 }
 
 export const appRouter = router({
+  trustScore: trustScoreRouter,
   fleetTickets: fleetTicketsRouter,
   fleetPilot: fleetPilotRouter,
   system: systemRouter,
