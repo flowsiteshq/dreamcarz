@@ -1608,3 +1608,22 @@ export const fleetPilotReports = mysqlTable("fleet_pilot_reports", {
 }, table => [
   uniqueIndex("fleet_pilot_vehicle_period").on(table.vehiclePassportId, table.periodStart),
 ]);
+
+
+/** Immutable reconciled evidence and computed informational TrustScore snapshots. */
+export const trustScoreImports = mysqlTable("trust_score_imports", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  applicationId: int("applicationId").notNull(),
+  reportDigest: varchar("reportDigest", { length: 64 }).notNull(),
+  sourceReference: varchar("sourceReference", { length: 160 }).notNull(),
+  reason: varchar("reason", { length: 500 }).notNull(),
+  payload: mediumtext("payload").notNull(),
+  snapshot: mediumtext("snapshot").notNull(),
+  reviewedByUserId: int("reviewedByUserId").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, table => [index("trust_score_import_user_idx").on(table.userId, table.id)]);
+export const trustScoreSourceRefs = mysqlTable("trust_score_source_refs", {
+  sourceHash: varchar("sourceHash", { length: 64 }).primaryKey(),
+  userId: int("userId").notNull(),
+});
