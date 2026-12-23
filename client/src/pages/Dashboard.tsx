@@ -156,6 +156,7 @@ export default function Dashboard() {
               </article>
             </section>
 
+            <Link href="/dashboard/payments" className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#e5e1d9] bg-white p-5 shadow-sm"><div><div className="flex items-center gap-2"><ShieldCheck size={20} className="text-[#a6382e]" /><h3 className="font-display text-xl font-bold text-black">DreamCarz TrustScore™</h3></div><p className="mt-2 text-xs text-gray-600">Track verified rental payment progress toward your ownership journey.</p></div><span className="inline-flex items-center gap-2 rounded-full bg-black px-4 py-2 text-xs font-semibold text-white">View TrustScore <ArrowRight size={14}/></span></Link>
             <ActiveRentalSummary />
 
             <section aria-label="Confirmed DreamCarz vehicles" className="border-t border-[#ded8cc] pt-6">
