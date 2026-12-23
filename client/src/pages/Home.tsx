@@ -15,7 +15,7 @@ export default function Home(){
 <div className="pills"><span>No hard credit check for Rent-to-Own</span><span>Build your TrustScore™</span><span>Earn toward ownership</span></div>
 </div>
 <div className="hero-visual">
-<img src="/drives/holiday-keys.webp" alt="Smiling Dream Carz driver holding vehicle keys beside a white SUV"/>
+<img src="/drives/holiday-collection.webp" alt="Three vehicles with red Christmas bows in a bright winter setting"/>
 <div className="photo-tag"><strong>Your past doesn't define your future.</strong><small>Your dream. Your journey. Your Dream Carz.</small></div>
 </div>
 </div>
