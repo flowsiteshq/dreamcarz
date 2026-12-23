@@ -4,7 +4,7 @@ Implements the scoring specification in Dream Carz LLC's December 18, 2026 progr
 
 ## Data intake and controls
 
-Operations → Customers → TrustScore reconciliation is restricted to administrators. Look up the customer's numeric account ID, then upload a complete reconciled JSON report. An approved rent-to-own application and an explicit manual reconciliation attestation are required. The report must come from actual signed rental schedules and settlement/refund records. The import is not a gateway verification or a charge. An incomplete or disputed report pauses calculation; stale reports freeze the score at the last reconciled timestamp and disable review markers. Do not import example or synthetic records into production.
+Operations → Customers → TrustScore reconciliation is restricted to administrators. Look up the customer's exact email or numeric account ID, then upload a complete reconciled JSON report. An approved rent-to-own application and an explicit manual reconciliation attestation are required. The report must come from actual signed rental schedules and settlement/refund records. The import is not a gateway verification or a charge. An incomplete or disputed report pauses calculation; stale reports freeze the score at the last reconciled timestamp and disable review markers. Do not import example or synthetic records into production.
 
 Report format (all amounts in USD integer cents; timestamps ISO 8601 with explicit offset):
 
