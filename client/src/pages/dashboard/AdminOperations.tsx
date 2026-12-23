@@ -1,3 +1,4 @@
+import { AdminTrustScorePanel } from "@/components/TrustScorePanel";
 import { FleetTicketInventory } from "@/components/FleetTicketInventory";
 import DashboardShell from "@/components/DashboardShell";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -175,6 +176,7 @@ export function AdminOperationsContent({ section, onNavigate }: {
 
         {activeSection === "admin-customers" && (
           <section id="admin-customers" className="space-y-6 border border-[#ded8cf] bg-[#faf9f6] p-5 sm:p-6">
+            <AdminTrustScorePanel />
             <CustomerManagementPanel onReviewTransactions={query => {
               setTransactionSearch(query);
               setSelectedTransactionReference(null);
