@@ -64,11 +64,11 @@ export const trustScoreRouter = router({
     if (Buffer.byteLength(payload, "utf8") > 2_000_000) throw new TRPCError({ code: "BAD_REQUEST", message: "Reconciliation report is too large." });
     const snapshot = calculateTrustScore(ledger, now);
     const reportDigest = digest(payload);
-    const keys = [...new Set([
+    const keys = Array.from(new Set([
       ...ledger.obligations.map(item => `obligation:${item.id}`),
       ...ledger.payments.flatMap(item => [`event:${item.eventId}`, `payment:${item.paymentId}`]),
       ...ledger.reversals.map(item => `event:${item.eventId}`),
-    ].map(value => digest(value.toLowerCase())))].sort();
+    ].map(value => digest(value.toLowerCase())))).sort();
     return db.transaction(async tx => {
       const [user] = await tx.select({ id: users.id }).from(users).where(eq(users.id, input.userId)).for("update");
       if (!user) throw new TRPCError({ code: "NOT_FOUND", message: "Customer not found." });
