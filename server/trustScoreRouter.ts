@@ -39,12 +39,18 @@ async function getPreview(userId: number, admin = false) {
 
 export const trustScoreRouter = router({
   mine: protectedProcedure.query(({ ctx }) => getPreview(ctx.user.id)),
-  inspect: adminProcedure.input(z.object({ userId: z.number().int().positive() })).query(async ({ input }) => {
+  inspect: adminProcedure.input(z.object({ identifier: z.string().trim().min(1).max(320) })).query(async ({ input }) => {
     const db = await requireDb();
-    const [user] = await db.select({ id: users.id }).from(users).where(eq(users.id, input.userId)).limit(1);
-    if (!user) throw new TRPCError({ code: "NOT_FOUND", message: "Customer not found." });
-    const [application] = await db.select({ id: rentalApplications.id, status: rentalApplications.status }).from(rentalApplications).where(and(eq(rentalApplications.userId, input.userId), eq(rentalApplications.applicationType, "rent_to_own"))).limit(1);
-    return { ...await getPreview(input.userId, true), application: application ?? null };
+    const identifier = input.identifier;
+    const numeric = /^\d+$/.test(identifier) ? Number(identifier) : null;
+    if (numeric !== null && (!Number.isSafeInteger(numeric) || numeric <= 0 || numeric > 2147483647)) throw new TRPCError({ code: "BAD_REQUEST", message: "Enter a valid customer account ID." });
+    if (numeric === null && !z.string().email().safeParse(identifier).success) throw new TRPCError({ code: "BAD_REQUEST", message: "Enter the customer's exact email or account ID." });
+    const matches = await db.select({ id: users.id, name: users.name, email: users.email }).from(users).where(numeric !== null ? eq(users.id, numeric) : sql`LOWER(${users.email}) = ${identifier.toLowerCase()}`).limit(2);
+    if (!matches.length) throw new TRPCError({ code: "NOT_FOUND", message: "Customer not found." });
+    if (matches.length !== 1) throw new TRPCError({ code: "CONFLICT", message: "Multiple accounts use that email. Look up by customer ID instead." });
+    const user = matches[0];
+    const [application] = await db.select({ id: rentalApplications.id, status: rentalApplications.status }).from(rentalApplications).where(and(eq(rentalApplications.userId, user.id), eq(rentalApplications.applicationType, "rent_to_own"))).limit(1);
+    return { ...await getPreview(user.id, true), customer: user, application: application ?? null };
   }),
   // A privileged reconciliation import only. This is not a payment, webhook,
   // approval, or staff override of the score. The submitted report must be
