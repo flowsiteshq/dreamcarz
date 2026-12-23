@@ -1043,3 +1043,41 @@
     transition: none !important;
   }
 }
+
+/* Keep the restored holiday hero and finder independent of the newer program sections. */
+.dc-home .dc-holiday-content {
+  font-family: var(--dc-sans);
+  letter-spacing: -0.02em;
+  --red: var(--dc-cranberry);
+  --ink: var(--dc-ink);
+  --muted: var(--dc-muted);
+  --line: var(--dc-line);
+}
+.dc-holiday-purpose {
+  padding: clamp(38px, 5vw, 72px) 0 14px !important;
+  text-align: center;
+  background: #fff;
+}
+.dc-holiday-purpose h2 {
+  max-width: 950px;
+  margin-inline: auto;
+  text-wrap: balance;
+}
+.dc-holiday-purpose h2 span { color: var(--dc-cranberry); }
+.dc-holiday-purpose .holiday-message {
+  margin: 17px auto 23px;
+  max-width: 740px;
+  font-size: clamp(15px, 1.25vw, 19px);
+  color: var(--dc-muted);
+}
+.dc-holiday-purpose .actions,
+.dc-holiday-purpose .pills { justify-content: center; }
+.dc-holiday-content .strip { border-bottom: 0; }
+.dc-holiday-secondary { margin-top: clamp(36px, 5.2vw, 80px); }
+.dc-home .dc-holiday-content .wrap { width: min(1400px, 100% - var(--inset) * 2); padding-inline: 0; }
+@media (max-width: 640px) {
+  .dc-holiday-purpose { padding-top: 36px !important; }
+  .dc-holiday-purpose h2 { font-size: clamp(28px, 7.5vw, 39px); }
+  .dc-holiday-purpose .actions { justify-content: stretch; }
+  .dc-holiday-purpose .pills { justify-content: center; }
+}
