@@ -12,6 +12,7 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { SettlementStatementPanel } from "@/components/SettlementStatementPanel";
 import { HandoffAcknowledgementPanel } from "@/components/HandoffAcknowledgementPanel";
+import { publishedRentalEstimate, rentalMileagePlans, readRentalSaleQuote, rentalQuoteIsPayable, type RentalMileagePlan } from "@shared/rentalCheckout";
 import { saveHomepageConciergePrompt } from "@/lib/conciergePromptHandoff";
 
 declare global {
@@ -69,29 +70,54 @@ const sidebarLinks = [
   { href: "/dashboard/settings", label: "Settings", icon: Settings },
 ];
 
+const money = (cents: number) => new Intl.NumberFormat("en-US", {style:"currency",currency:"USD"}).format(cents / 100);
+
+function RentalPricingPanel({ reference }: { reference: string }) {
+  const [plan, setPlan] = useState<RentalMileagePlan>("hundred");
+  const [message, setMessage] = useState("");
+  const query = trpc.transactions.get.useQuery({ reference }, { refetchOnWindowFocus: true });
+  const save = trpc.transactions.saveRentalPricingPreference.useMutation({onSuccess: async () => { await query.refetch(); setMessage("Mileage preference saved. DreamCarz will review your final itemized quote."); }, onError: e => setMessage(e.message)});
+  const advance = trpc.transactions.saveStep.useMutation({onSuccess: async () => { await query.refetch(); }, onError: e => setMessage(e.message)});
+  const r = query.data?.transaction, schedule = query.data?.schedule;
+  if (!r || r.transactionType !== "rental" || !["pricing","payment"].includes(r.currentStep)) return null;
+  const quote = readRentalSaleQuote(r.pricingSnapshot);
+  const payable = rentalQuoteIsPayable(quote, r.reference, r.cocardProductSku);
+  const estimate = schedule?.requestedStartAt && schedule?.requestedEndAt ? publishedRentalEstimate(r.vehicleName, plan, new Date(schedule.requestedStartAt), new Date(schedule.requestedEndAt)) : null;
+  return <section className="mx-auto mt-8 max-w-6xl rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+    <p className="text-xs font-bold uppercase tracking-wider text-[#a8832d]">Rental pricing</p>
+    <h2 className="mt-2 text-2xl font-bold">{quote ? "Your itemized rental quote" : "Choose your mileage plan"}</h2>
+    {quote ? <><div className="mt-4 divide-y divide-gray-100">{query.data?.quoteLines.map(line => <div key={line.id} className="flex justify-between gap-4 py-3 text-sm"><span>{line.label}{line.isConditional ? " (separate / conditional)" : ""}</span><strong>{money(line.amountCents)}</strong></div>)}</div><p className="mt-4 text-2xl font-bold">Rental due now: {money(quote.totalDueNowCents)}</p><p className="mt-1 text-sm text-gray-600">Separate conditional items: {money(quote.conditionalTotalCents)}. Vehicle release requires staff confirmation.</p><p className="mt-2 text-xs text-gray-500">Quote valid until {new Date(quote.validUntil).toLocaleString()}</p>{r.currentStep === "pricing" && <button disabled={!payable || advance.isPending} onClick={() => advance.mutate({reference,currentStep:"payment"})} className="mt-4 rounded-lg bg-black px-5 py-3 text-sm font-semibold text-white disabled:opacity-40">Accept quote & continue</button>}{!payable && <p className="mt-3 text-sm text-red-700">This quote has expired. Contact DreamCarz for an updated quote.</p>}</> : <><div className="mt-4 grid gap-3 sm:grid-cols-3">{rentalMileagePlans.map(p => <label key={p.id} className={"rounded-lg border p-4 cursor-pointer "+(plan===p.id?"border-black bg-gray-50":"border-gray-200")}><input type="radio" name="rental-mileage" checked={plan===p.id} onChange={()=>setPlan(p.id)} className="mr-2"/><strong>{p.label}</strong><p className="mt-2 text-sm text-gray-600">+{money(p.supplementCents)}/day · {money(p.depositCents)} refundable deposit</p></label>)}</div>{estimate && <div className="mt-4 rounded-lg bg-gray-50 p-4"><p>Published daily rate: <strong>{money(estimate.dailyRateCents)}</strong></p><p>Requested duration: {estimate.days} day(s)</p><p>Published estimate: <strong>{estimate.chartTotalCents === null ? "Staff quote required for this duration" : money(estimate.chartTotalCents)}</strong></p><p className="mt-1 text-xs text-gray-600">Taxes, fees and availability are confirmed in your final quote. A separate deposit is not included in the rental payment.</p></div>}<button disabled={!estimate||save.isPending||r.currentStep!=="pricing"} onClick={()=>save.mutate({reference,plan})} className="mt-4 rounded-lg bg-black px-5 py-3 font-semibold text-white disabled:opacity-40">Save mileage & request final quote</button></>}
+    {message && <p role="status" className="mt-3 text-sm text-gray-700">{message}</p>}
+  </section>;
+}
+
 function PaymentMethodSetupLauncher({ reference }: { reference: string }) {
   const [consent, setConsent] = useState(false);
   const [message, setMessage] = useState("");
   const provider = trpc.transactions.paymentProviderStatus.useQuery(undefined, { refetchOnWindowFocus: false });
   const transaction = trpc.transactions.get.useQuery({ reference }, { refetchOnWindowFocus: false });
   const start = trpc.transactions.startPaymentMethodSetup.useMutation();
-  if (transaction.data?.transaction.currentStep !== "payment") return null;
+  const r = transaction.data?.transaction;
+  if (r?.currentStep !== "payment") return null;
+  const rental = r.transactionType === "rental", quote = readRentalSaleQuote(r.pricingSnapshot);
   const status = provider.data;
   const launch = async () => {
-    if (!consent) { setMessage("Acknowledge the payment authorization before continuing to CoCard’s secure checkout."); return; }
+    if (!consent) return;
     try {
       setMessage("");
+      if (!status?.checkoutKey) throw new Error("Secure checkout is not configured.");
+      await loadCoCardCheckout(status.checkoutScriptUrl, status.checkoutKey);
+      if (!window.CollectCheckout) throw new Error("Secure checkout is not available.");
       const response = await start.mutateAsync({ reference, futurePaymentConsent: true });
       if (!response.started) { setMessage(response.message); return; }
-      await loadCoCardCheckout(response.provider.checkoutScriptUrl, response.checkoutKey);
-      if (!window.CollectCheckout) { setMessage("CoCard checkout could not be prepared. Please contact DreamCarz support."); return; }
-      const query = new URLSearchParams({ ref: response.reference, cocard_attempt: response.checkoutAttemptToken, cocard_transaction: "(TRANSACTION_ID)", cocard_vault: "(CUSTOMER_VAULT_ID)" });
-      const destination = `${window.location.origin}/dashboard/transactions?${query.toString()}`;
-      await window.CollectCheckout.redirectToCheckout({ lineItems: [{ sku: response.productSku, quantity: 1 }], type: "auth", collectShippingInfo: false, customerVault: { addCustomer: true }, successUrl: destination, cancelUrl: `${window.location.origin}/dashboard/transactions?ref=${encodeURIComponent(response.reference)}&cocard_cancelled=true`, receipt: { showReceipt: false, redirectToSuccessUrl: false } });
-    } catch (error) { setMessage(error instanceof Error ? error.message : "CoCard checkout could not be opened. Please contact DreamCarz support."); }
+      const base = new URLSearchParams({ ref: response.reference, cocard_attempt: response.checkoutAttemptToken }).toString();
+      const destination = `${window.location.origin}/dashboard/transactions?${base}&cocard_transaction=(TRANSACTION_ID)${rental ? "" : "&cocard_vault=(CUSTOMER_VAULT_ID)"}`;
+      await window.CollectCheckout.redirectToCheckout({ lineItems: [{ sku: response.productSku, quantity: 1 }], type: response.paymentType, collectShippingInfo: false, customerVault: { addCustomer: !rental }, successUrl: destination, cancelUrl: `${window.location.origin}/dashboard/transactions?ref=${encodeURIComponent(response.reference)}&cocard_cancelled=true`, receipt: { showReceipt: false, redirectToSuccessUrl: false } });
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Checkout could not be opened. Please contact DreamCarz support."); }
+    finally { await transaction.refetch(); }
   };
-  const ready = Boolean(status?.configured && transaction.data?.transaction.cocardProductSku);
-  return <section className="mx-auto mt-8 max-w-6xl border border-[#d8d1c4] bg-[#f7f5f0] p-5"><p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#a8832d]">CoCard payment authorization</p><h2 className="mt-2 font-display text-xl font-bold">Authorize through secure CoCard checkout.</h2><p className="mt-2 max-w-3xl text-xs leading-5 text-gray-600">DreamCarz does not receive or store your card number, security code, or expiry date. When available, the authorization takes place on CoCard’s hosted checkout page for the approved transaction item; payment status changes only after a verified gateway callback or server-side review.</p><p className="mt-3 text-xs font-semibold text-black">Gateway status: <span className="capitalize">{status?.mode?.replaceAll("_", " ") || "Checking configuration"}</span></p>{ready ? <><label className="mt-4 flex max-w-3xl gap-2 text-xs leading-5 text-gray-700"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} className="mt-0.5 accent-black" />I authorize DreamCarz to open CoCard’s secure checkout for this approved transaction. I understand no card data is entered into or stored by DreamCarz.</label><button type="button" disabled={!consent || start.isPending} onClick={() => void launch()} className="mt-4 inline-flex h-10 items-center bg-black px-4 text-xs font-semibold text-white disabled:opacity-50">{start.isPending ? "Preparing secure checkout…" : "Continue to CoCard checkout"}</button></> : <p className="mt-3 text-[11px] leading-5 text-gray-500">DreamCarz will notify you when the secure, gateway-approved payment method is available or provide a documented manual alternative.</p>}{message && <p className="mt-3 text-xs leading-5 text-gray-600">{message}</p>}</section>;
+  const ready = Boolean(status?.configured && r.cocardProductSku && (!rental || (status.rentalSaleEnabled && rentalQuoteIsPayable(quote,r.reference,r.cocardProductSku) && !r.cocardCheckoutAttemptToken)));
+  return <section className="mx-auto mt-8 max-w-6xl rounded-xl border border-gray-200 bg-white p-6 shadow-sm"><p className="text-xs font-bold uppercase tracking-wider text-[#a8832d]">Secure payment</p><h2 className="mt-2 text-2xl font-bold">{rental && quote ? "Pay "+money(quote.totalDueNowCents)+" for your rental" : "Authorize through CoCard"}</h2><p className="mt-3 text-sm text-gray-600">CoCard securely handles your card details. {rental ? "This is a one-time rental payment; any deposit authorization is separate. Your payment must be verified before the electronic agreement and staff-confirmed vehicle release." : "Your authorization must be verified before the transaction continues."}</p>{ready ? <><label className="mt-4 flex gap-3 text-sm"><input type="checkbox" checked={consent} onChange={event=>setConsent(event.target.checked)}/>{rental ? "I authorize the exact one-time rental payment displayed above." : "I authorize secure payment-method setup."}</label><button disabled={!consent||start.isPending} onClick={()=>void launch()} className="mt-4 rounded-lg bg-black px-5 py-3 font-semibold text-white disabled:opacity-40">{start.isPending?"Preparing…":rental?"Pay securely":"Continue securely"}</button></> : <p className="mt-4 text-sm text-gray-600">{rental && r.cocardCheckoutAttemptToken ? "A checkout attempt is already on file. Do not pay again. Contact DreamCarz if verification is delayed." : "Your approved quote and merchant activation must be ready before checkout."}</p>}{message&&<p role="status" className="mt-3 text-sm text-gray-600">{message}</p>}</section>;
 }
 
 function RentalConditionReportPanel({ reference }: { reference: string }) {
@@ -364,6 +390,7 @@ export default function DashboardShell({ children, title }: DashboardShellProps)
         <main className="dc-account-content">
           {children}
           {location.startsWith("/dashboard/transactions") && transactionReference && <details className="mx-auto mt-8 max-w-3xl border-t border-gray-200 pt-5"><summary className="cursor-pointer text-sm font-semibold">Privacy options</summary><p className="mt-3 text-xs leading-5 text-gray-500">Need to change your mind about identity processing? Withdrawing consent pauses this transaction and routes it to manual review. You may also request record deletion; DreamCarz will first evaluate applicable legal and retention obligations.</p><div className="mt-3 flex flex-wrap gap-3"><button type="button" disabled={withdrawal.isPending} onClick={() => void withdrawIdentityConsent("identity_document")} className="text-xs font-semibold underline underline-offset-4 disabled:opacity-50">Withdraw license-document consent</button><button type="button" disabled={withdrawal.isPending} onClick={() => void withdrawIdentityConsent("identity_biometric")} className="text-xs font-semibold underline underline-offset-4 disabled:opacity-50">Withdraw biometric consent</button><button type="button" disabled={deletionRequest.isPending} onClick={() => void requestIdentityDeletion()} className="text-xs font-semibold underline underline-offset-4 disabled:opacity-50">Request identity-record deletion</button></div>{withdrawal.error && <p className="mt-3 text-xs text-red-600">{withdrawal.error.message}</p>}{deletionRequest.error && <p className="mt-3 text-xs text-red-600">{deletionRequest.error.message}</p>}</details>}
+          {location.startsWith("/dashboard/transactions") && transactionReference && <RentalPricingPanel reference={transactionReference} />}
           {location.startsWith("/dashboard/transactions") && transactionReference && <PaymentMethodSetupLauncher reference={transactionReference} />}
           {location.startsWith("/dashboard/transactions") && transactionReference && <RentalConditionReportPanel reference={transactionReference} />}
           {location.startsWith("/dashboard/transactions") && transactionReference && <HandoffAcknowledgementPanel reference={transactionReference} />}

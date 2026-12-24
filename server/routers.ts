@@ -117,6 +117,8 @@ import { canMemberCancelReservation, hasValidReservationDateRange } from "../sha
 import { hasCompleteRentalInquiry, vehicleInquiryReferencePrefix } from "../shared/vehicleInquiry";
 import { createStripeIdentityVerificationSession, getIdentityProviderStatus } from "./identityProvider";
 import { createAwsFaceLivenessBrowserCredentials, createAwsFaceLivenessSession, getAwsFaceLivenessResult, getAwsFaceLivenessStatus } from "./awsFaceLiveness";
+import { publishedRentalEstimate, readRentalSaleQuote, rentalQuoteIsPayable, rentalQuoteSku, validRentalChargeLines } from "../shared/rentalCheckout";
+import { verifyRentalSale, verifyRentalHold } from "./rentalSaleVerification";
 import { cocardPaymentSetupBlocker, getPaymentProviderStatus, verifyCoCardCheckoutReturn } from "./paymentProvider";
 import { invokeLLM, listLLMModels } from "./_core/llm";
 import { transcribeConciergeVoice } from "./elevenLabsTranscription";
@@ -517,6 +519,16 @@ async function hasReviewedRentalAdditionalDrivers(
     identityStatus: transactionAdditionalDrivers.identityStatus,
   }).from(transactionAdditionalDrivers).where(eq(transactionAdditionalDrivers.transactionId, transactionId));
   return drivers.every(driver => driver.licenseStatus === "verified" && driver.identityStatus === "verified");
+}
+
+async function hasVerifiedRentalDeposit(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, transactionId: number, snapshot: string | null) {
+  const quote = readRentalSaleQuote(snapshot);
+  if (!quote || quote.conditionalTotalCents === 0) return true;
+  const records = await db.select({metadata:transactionEvents.metadata}).from(transactionEvents).where(and(eq(transactionEvents.transactionId,transactionId),eq(transactionEvents.eventType,"payment.rental_deposit_verified"))).orderBy(desc(transactionEvents.createdAt)).limit(1);
+  try {
+    const recorded = JSON.parse(records[0]?.metadata || "{}");
+    return recorded.quoteId === quote.quoteId && typeof recorded.gatewayTransactionId === "string" && await verifyRentalHold(recorded.gatewayTransactionId,quote.sku+"-DEPOSIT",recorded.amountCents) && recorded.amountCents === quote.conditionalTotalCents;
+  } catch { return false; }
 }
 
 export const appRouter = router({
@@ -2745,9 +2757,10 @@ export const appRouter = router({
           eq(vehicleTransactions.userId, ctx.user.id),
         )).limit(1))[0];
         if (!transaction || transaction.transactionType !== "rental") throw new TRPCError({ code: "NOT_FOUND", message: "Rental transaction not found." });
-        if (transaction.status !== "ready_for_pickup" || !hasVehicleReleaseReadiness(transaction)) {
+        if (transaction.status !== "ready_for_pickup" || !hasVehicleReleaseReadiness(transaction) || (readRentalSaleQuote(transaction.pricingSnapshot) && transaction.paymentStatus !== "paid")) {
           throw new TRPCError({ code: "PRECONDITION_FAILED", message: "DreamCarz must complete vehicle release before you can confirm this handoff." });
         }
+        if (readRentalSaleQuote(transaction.pricingSnapshot) && !await hasVerifiedRentalDeposit(db,transaction.id,transaction.pricingSnapshot)) throw new TRPCError({code:"PRECONDITION_FAILED",message:"Verify the separate refundable deposit authorization before handoff."});
         if (!hasFutureRecordedInsuranceCoverage(transaction.insuranceDetails)) {
           throw new TRPCError({ code: "PRECONDITION_FAILED", message: "A future recorded insurance coverage date is required before handoff confirmation." });
         }
@@ -3037,6 +3050,22 @@ export const appRouter = router({
         return { started: true as const, clientSecret: session.clientSecret, provider: session.provider };
       }),
 
+    saveRentalPricingPreference: protectedProcedure
+      .input(z.object({ reference: z.string().trim().min(8).max(32), plan: z.enum(["zero","hundred","unlimited"]) }))
+      .mutation(async ({ctx,input}) => {
+        const db = await getDb();
+        if (!db) throw new TRPCError({code:"SERVICE_UNAVAILABLE"});
+        const transaction = (await db.select().from(vehicleTransactions).where(and(eq(vehicleTransactions.reference,input.reference),eq(vehicleTransactions.userId,ctx.user.id))).limit(1))[0];
+        if (!transaction || transaction.transactionType !== "rental" || transaction.currentStep !== "pricing" || transaction.cocardCheckoutAttemptToken || readRentalSaleQuote(transaction.pricingSnapshot)) throw new TRPCError({code:"PRECONDITION_FAILED",message:"Mileage can be selected before DreamCarz issues your final quote."});
+        const schedule = (await db.select().from(transactionSchedules).where(eq(transactionSchedules.transactionId,transaction.id)).limit(1))[0];
+        const estimate = schedule?.requestedStartAt && schedule?.requestedEndAt && publishedRentalEstimate(transaction.vehicleName,input.plan,schedule.requestedStartAt,schedule.requestedEndAt);
+        if (!estimate) throw new TRPCError({code:"BAD_REQUEST",message:"A valid rental schedule and published vehicle class are required."});
+        const saved = await db.update(vehicleTransactions).set({pricingSnapshot:JSON.stringify(estimate)}).where(and(eq(vehicleTransactions.id,transaction.id),eq(vehicleTransactions.currentStep,"pricing"),isNull(vehicleTransactions.cocardCheckoutAttemptToken),transaction.pricingSnapshot ? eq(vehicleTransactions.pricingSnapshot,transaction.pricingSnapshot) : isNull(vehicleTransactions.pricingSnapshot)));
+        if(saved[0].affectedRows !== 1) throw new TRPCError({code:"CONFLICT",message:"Pricing was updated. Refresh your transaction."});
+        await db.insert(transactionEvents).values({transactionId:transaction.id,actorUserId:ctx.user.id,actorType:"customer",eventType:"rental.pricing_preference_saved",metadata:JSON.stringify(estimate)});
+        return estimate;
+      }),
+
     paymentDashboard: protectedProcedure.query(async ({ ctx }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Payment records are temporarily unavailable." });
@@ -3045,7 +3074,7 @@ export const appRouter = router({
           reference: vehicleTransactions.reference, vehicleName: vehicleTransactions.vehicleName,
           transactionType: vehicleTransactions.transactionType, status: vehicleTransactions.status,
           currentStep: vehicleTransactions.currentStep, paymentStatus: vehicleTransactions.paymentStatus,
-          productSku: vehicleTransactions.cocardProductSku, updatedAt: vehicleTransactions.updatedAt,
+          productSku: vehicleTransactions.cocardProductSku, attemptToken: vehicleTransactions.cocardCheckoutAttemptToken, pricingSnapshot: vehicleTransactions.pricingSnapshot, updatedAt: vehicleTransactions.updatedAt,
         }).from(vehicleTransactions).where(eq(vehicleTransactions.userId, ctx.user.id)).orderBy(desc(vehicleTransactions.updatedAt)).limit(100),
         db.select({
           status: rentalApplications.status, currentStep: rentalApplications.currentStep,
@@ -3060,16 +3089,16 @@ export const appRouter = router({
         depositConfigured: rentToOwnDepositReady(),
         reportingStatus: "pending_approval" as const,
         deposit,
-        transactions: transactions.map(({ productSku, ...row }) => ({
+        transactions: transactions.map(({ productSku, attemptToken, pricingSnapshot, ...row }) => ({
           ...row,
-          canContinueCheckout: checkoutConfigured && Boolean(productSku) && row.currentStep === "payment" &&
+          canContinueCheckout: checkoutConfigured && Boolean(productSku) && (row.transactionType !== "rental" || (process.env.COCARD_RENTAL_SALE_APPROVED === "true" && !attemptToken && rentalQuoteIsPayable(readRentalSaleQuote(pricingSnapshot), row.reference, productSku))) && row.currentStep === "payment" &&
             !["canceled", "declined", "completed"].includes(row.status) &&
             ["pending", "failed"].includes(row.paymentStatus),
         })),
       };
     }),
 
-    paymentProviderStatus: protectedProcedure.query(() => getPaymentProviderStatus()),
+    paymentProviderStatus: protectedProcedure.query(() => ({...getPaymentProviderStatus(), rentalSaleEnabled:process.env.COCARD_RENTAL_SALE_APPROVED === "true"})),
 
     startPaymentMethodSetup: protectedProcedure
       .input(z.object({ reference: z.string().trim().min(8).max(32), futurePaymentConsent: z.literal(true) }))
@@ -3088,14 +3117,30 @@ export const appRouter = router({
         if (!transaction.cocardProductSku) {
           throw new TRPCError({ code: "PRECONDITION_FAILED", message: "DreamCarz must attach an approved CoCard Product Manager SKU before hosted checkout can begin." });
         }
+        let rentalQuote = null;
+        if (transaction.transactionType === "rental") {
+          if (process.env.COCARD_RENTAL_SALE_APPROVED !== "true") throw new TRPCError({code:"PRECONDITION_FAILED",message:"Online rental checkout is awaiting merchant activation. Contact DreamCarz."});
+          rentalQuote = readRentalSaleQuote(transaction.pricingSnapshot);
+          if (!rentalQuoteIsPayable(rentalQuote, transaction.reference, transaction.cocardProductSku) || !rentalQuote) throw new TRPCError({code:"PRECONDITION_FAILED",message:"A current approved itemized rental quote with its unique CoCard product is required."});
+          if (transaction.cocardCheckoutAttemptToken || transaction.paymentProviderTransactionId || !["pending","failed"].includes(transaction.paymentStatus)) throw new TRPCError({code:"PRECONDITION_FAILED",message:"A checkout was already started. DreamCarz must reconcile that attempt before another payment can be opened."});
+          const quote = (await db.select().from(transactionQuotes).where(and(eq(transactionQuotes.id,rentalQuote.quoteId),eq(transactionQuotes.transactionId,transaction.id))).limit(1))[0];
+          if (!quote || quote.status !== "approved" || quote.totalDueNowCents !== rentalQuote.totalDueNowCents || quote.currency !== "USD" || quote.version !== rentalQuote.version || !quote.validUntil || quote.validUntil <= new Date()) throw new TRPCError({code:"PRECONDITION_FAILED",message:"The rental quote has changed or expired. Ask DreamCarz to issue a new quote."});
+          const template = (await db.select().from(agreementTemplates).where(and(eq(agreementTemplates.agreementType,"rental"),eq(agreementTemplates.isActive,true))).limit(1))[0];
+          if (!template?.legalApprovedAt || !template.legalApprovalReference) throw new TRPCError({code:"PRECONDITION_FAILED",message:"Rental signing is not available yet. Please contact DreamCarz before paying."});
+        }
         const provider = getPaymentProviderStatus();
         const blocker = cocardPaymentSetupBlocker();
         if (blocker || !provider.checkoutKey) return { started: false as const, provider, message: blocker ?? "CoCard checkout is not configured." };
         const checkoutAttemptToken = nanoid(40);
-        await db.insert(transactionConsents).values({ transactionId: transaction.id, userId: ctx.user.id, consentType: "payment_authorization", policyVersion: "cocard-collect-checkout-v1", source: "cocard_collect_checkout" });
-        await db.update(vehicleTransactions).set({ paymentProvider: "cocard_gateway", paymentStatus: "pending", cocardCheckoutAttemptToken: checkoutAttemptToken, cocardCheckoutAttemptedAt: new Date() }).where(eq(vehicleTransactions.id, transaction.id));
+        if (rentalQuote) {
+          const claimed = await db.update(vehicleTransactions).set({paymentProvider:"cocard_gateway",paymentStatus:"pending",cocardCheckoutAttemptToken:checkoutAttemptToken,cocardCheckoutAttemptedAt:new Date()}).where(and(eq(vehicleTransactions.id,transaction.id),eq(vehicleTransactions.currentStep,"payment"),eq(vehicleTransactions.pricingSnapshot,transaction.pricingSnapshot!),isNull(vehicleTransactions.cocardCheckoutAttemptToken),isNull(vehicleTransactions.paymentProviderTransactionId)));
+          if (claimed[0].affectedRows !== 1) throw new TRPCError({code:"CONFLICT",message:"Another checkout has started or the quote changed."});
+        } else {
+          await db.update(vehicleTransactions).set({ paymentProvider: "cocard_gateway", paymentStatus: "pending", cocardCheckoutAttemptToken: checkoutAttemptToken, cocardCheckoutAttemptedAt: new Date() }).where(eq(vehicleTransactions.id, transaction.id));
+        }
+        await db.insert(transactionConsents).values({ transactionId: transaction.id, userId: ctx.user.id, consentType: "payment_authorization", policyVersion: rentalQuote ? "cocard-rental-one-time-sale-v1" : "cocard-collect-checkout-v1", source: "cocard_collect_checkout" });
         await db.insert(transactionEvents).values({ transactionId: transaction.id, actorUserId: ctx.user.id, actorType: "customer", eventType: "payment.cocard_checkout_requested", metadata: JSON.stringify({ provider: "cocard_gateway", productSku: transaction.cocardProductSku, checkoutAttemptIssued: true }) });
-        return { started: true as const, provider, checkoutKey: provider.checkoutKey, productSku: transaction.cocardProductSku, reference: transaction.reference, checkoutAttemptToken };
+        return { started: true as const, provider, checkoutKey: provider.checkoutKey, productSku: transaction.cocardProductSku, reference: transaction.reference, checkoutAttemptToken, paymentType: rentalQuote ? "sale" as const : "auth" as const, amountCents: rentalQuote?.totalDueNowCents ?? null };
       }),
 
     recordCoCardCheckoutReturn: protectedProcedure
@@ -3106,6 +3151,7 @@ export const appRouter = router({
         const transactions = await db.select().from(vehicleTransactions).where(and(eq(vehicleTransactions.reference, input.reference), eq(vehicleTransactions.userId, ctx.user.id))).limit(1);
         const transaction = transactions[0];
         if (!transaction) throw new TRPCError({ code: "NOT_FOUND", message: "Transaction not found." });
+        if (transaction.transactionType === "rental" && transaction.paymentStatus === "paid" && transaction.paymentProviderTransactionId === input.gatewayTransactionId && transaction.cocardCheckoutAttemptToken === input.checkoutAttemptToken) return {recorded:true as const,duplicate:true as const,paymentStatus:"paid" as const};
         if (transaction.currentStep !== "payment") throw new TRPCError({ code: "PRECONDITION_FAILED", message: "This transaction is not awaiting a payment authorization." });
         if (!transaction.cocardCheckoutAttemptToken || transaction.cocardCheckoutAttemptToken !== input.checkoutAttemptToken) {
           throw new TRPCError({ code: "PRECONDITION_FAILED", message: "This CoCard checkout return does not match the current DreamCarz payment attempt." });
@@ -3120,9 +3166,13 @@ export const appRouter = router({
         const providerEventId = `cocard:return:${transaction.id}:${input.gatewayTransactionId}`;
         const duplicate = await db.select({ id: transactionEvents.id }).from(transactionEvents).where(eq(transactionEvents.providerEventId, providerEventId)).limit(1);
         if (duplicate[0]) return { recorded: true as const, duplicate: true as const, paymentStatus: transaction.paymentStatus };
-        const verification = await verifyCoCardCheckoutReturn(input.gatewayTransactionId);
+        const rentalQuote = transaction.transactionType === "rental" ? readRentalSaleQuote(transaction.pricingSnapshot) : null;
+        const verification = transaction.transactionType === "rental" ? {
+          verified: Boolean(rentalQuote && transaction.cocardCheckoutAttemptedAt && rentalQuoteIsPayable(rentalQuote,transaction.reference,transaction.cocardProductSku,transaction.cocardCheckoutAttemptedAt) && await verifyRentalSale(input.gatewayTransactionId,rentalQuote)),
+          paymentStatus:"paid" as const,gatewayTransactionId:input.gatewayTransactionId,authorizationCode:undefined,customerVaultId:undefined,
+        } : await verifyCoCardCheckoutReturn(input.gatewayTransactionId);
         if (!verification.verified) {
-          await db.insert(transactionEvents).values({ transactionId: transaction.id, actorUserId: ctx.user.id, actorType: "customer", eventType: "payment.cocard_checkout_return_verification_pending", fromStatus: transaction.status, toStatus: transaction.status, providerEventId, metadata: JSON.stringify({ provider: "cocard_gateway", gatewayTransactionId: input.gatewayTransactionId }) });
+          await db.insert(transactionEvents).values({ transactionId: transaction.id, actorUserId: ctx.user.id, actorType: "customer", eventType: "payment.cocard_checkout_return_verification_pending", fromStatus: transaction.status, toStatus: transaction.status, metadata: JSON.stringify({ provider: "cocard_gateway", gatewayTransactionId: input.gatewayTransactionId }) });
           return { recorded: false as const, duplicate: false as const, paymentStatus: "pending" as const, verificationPending: true as const };
         }
         const nextStatus = verification.paymentStatus === "authorized" || verification.paymentStatus === "paid" ? "agreement_pending" as const : "payment_pending" as const;
@@ -3595,7 +3645,9 @@ export const appRouter = router({
               && transaction.licenseStatus === "pending",
           };
         }
-        return { transaction, profile: profiles[0] ?? null, schedule: schedules[0] ?? null, quotes, links, conditionEvidence, identityVerification };
+        const approvedRentalQuote = transaction.transactionType === "rental" ? readRentalSaleQuote(transaction.pricingSnapshot) : null;
+        const quoteLines = approvedRentalQuote && quotes.some(q => q.id === approvedRentalQuote.quoteId && q.status === "approved") ? await db.select({id:transactionQuoteLines.id,label:transactionQuoteLines.label,lineType:transactionQuoteLines.lineType,amountCents:transactionQuoteLines.amountCents,isConditional:transactionQuoteLines.isConditional}).from(transactionQuoteLines).where(eq(transactionQuoteLines.transactionQuoteId,approvedRentalQuote.quoteId)) : [];
+        return { transaction, profile: profiles[0] ?? null, schedule: schedules[0] ?? null, quotes, quoteLines, links, conditionEvidence, identityVerification };
       }),
 
     saveProfile: protectedProcedure
@@ -3900,6 +3952,7 @@ export const appRouter = router({
         if (transaction.currentStep === "trade_in" && !transaction.tradeInDetails) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Save your trade-in preference before continuing." });
         if (transaction.currentStep === "payment_path" && transaction.purchasePaymentPath === "undecided") throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Select your cash or financing path before continuing." });
         if (transaction.currentStep === "pricing" && !transaction.pricingSnapshot) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "DreamCarz must record an approved transaction pricing summary before payment-method setup can begin." });
+        if (transaction.transactionType === "rental" && transaction.currentStep === "pricing" && !rentalQuoteIsPayable(readRentalSaleQuote(transaction.pricingSnapshot),transaction.reference,transaction.cocardProductSku)) throw new TRPCError({code:"PRECONDITION_FAILED",message:"DreamCarz must issue your current itemized final quote before checkout."});
         if (transaction.currentStep === "payment" && !["authorized", "paid"].includes(transaction.paymentStatus)) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Complete the provider-managed payment authorization before continuing to agreement review." });
         await db.update(vehicleTransactions).set({ currentStep: input.currentStep }).where(eq(vehicleTransactions.id, transaction.id));
         await db.insert(transactionEvents).values({ transactionId: transaction.id, actorUserId: ctx.user.id, actorType: "customer", eventType: recoverLegacyRentalTradeIn ? "rental.invalid_trade_in_step_recovered" : "transaction.step_advanced", metadata: JSON.stringify({ fromStep: transaction.currentStep, toStep: input.currentStep }) });
@@ -6138,9 +6191,10 @@ export const appRouter = router({
         if (!transaction) throw new TRPCError({ code: "NOT_FOUND", message: "Transaction not found." });
         if (!canTransitionTransaction(transaction.status, input.nextStatus)) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "That transaction status change is not allowed from the current lifecycle stage." });
         if (input.nextStatus === "ready_for_pickup") {
-          if (!hasVehicleReleaseReadiness(transaction)) {
+          if (!hasVehicleReleaseReadiness(transaction) || (transaction.transactionType === "rental" && readRentalSaleQuote(transaction.pricingSnapshot) && transaction.paymentStatus !== "paid")) {
             throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Identity, license, eligibility, insurance, payment authorization, and a signed agreement must all be verified before vehicle release." });
           }
+          if (transaction.transactionType === "rental" && readRentalSaleQuote(transaction.pricingSnapshot) && !await hasVerifiedRentalDeposit(db,transaction.id,transaction.pricingSnapshot)) throw new TRPCError({code:"PRECONDITION_FAILED",message:"Verify the separate refundable deposit authorization before vehicle release."});
           if (transaction.transactionType === "rental" && !hasFutureRecordedInsuranceCoverage(transaction.insuranceDetails)) {
             throw new TRPCError({ code: "PRECONDITION_FAILED", message: "A future recorded insurance coverage date is required before vehicle release." });
           }
@@ -6178,6 +6232,7 @@ export const appRouter = router({
         const rows = await db.select().from(vehicleTransactions).where(eq(vehicleTransactions.reference, input.reference)).limit(1);
         const transaction = rows[0];
         if (!transaction) throw new TRPCError({ code: "NOT_FOUND", message: "Transaction not found." });
+        if (transaction.transactionType === "rental" && readRentalSaleQuote(transaction.pricingSnapshot) && input.agreementStatus === "signed") throw new TRPCError({code:"PRECONDITION_FAILED",message:"The customer must electronically sign the rental agreement."});
         if (input.eligibilityStatus !== undefined) {
           throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Record eligibility decisions through the dedicated eligibility review so policy, rationale, and audit requirements are enforced." });
         }
@@ -6228,9 +6283,27 @@ export const appRouter = router({
         const transaction = rows[0];
         if (!transaction) throw new TRPCError({ code: "NOT_FOUND", message: "Transaction not found." });
         if (transaction.currentStep !== "pricing") throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Pricing may be recorded only while this transaction is in pricing review." });
+        if (transaction.transactionType === "rental") throw new TRPCError({code:"PRECONDITION_FAILED",message:"Use the itemized versioned rental quote instead."});
         await db.update(vehicleTransactions).set({ pricingSnapshot: input.pricingSummary, cocardProductSku: input.cocardProductSku || null }).where(eq(vehicleTransactions.id, transaction.id));
         await db.insert(transactionEvents).values({ transactionId: transaction.id, actorUserId: ctx.user.id, actorType: "admin", eventType: "pricing.approved_summary_recorded", metadata: JSON.stringify({ summaryLength: input.pricingSummary.length, cocardProductSkuRecorded: Boolean(input.cocardProductSku) }) });
         return { success: true };
+      }),
+
+    verifyRentalDeposit: protectedProcedure
+      .input(z.object({reference:z.string().trim().min(8).max(32),gatewayTransactionId:z.string().trim().min(4).max(100).regex(/^[A-Za-z0-9._-]+$/)}))
+      .mutation(async ({ctx,input})=>{
+        if (ctx.user.role !== "admin") throw new TRPCError({code:"FORBIDDEN"});
+        const db=await getDb();
+        if (!db) throw new TRPCError({code:"SERVICE_UNAVAILABLE"});
+        const t=(await db.select().from(vehicleTransactions).where(eq(vehicleTransactions.reference,input.reference)).limit(1))[0];
+        const quote=readRentalSaleQuote(t?.pricingSnapshot);
+        if (!t || t.transactionType!=="rental" || !quote || t.paymentStatus!=="paid" || quote.conditionalTotalCents<=0 || t.paymentProviderTransactionId===input.gatewayTransactionId) throw new TRPCError({code:"PRECONDITION_FAILED",message:"A paid rental and separate deposit authorization are required."});
+        if (!await verifyRentalHold(input.gatewayTransactionId,quote.sku+"-DEPOSIT",quote.conditionalTotalCents)) throw new TRPCError({code:"PRECONDITION_FAILED",message:"The gateway has not verified the exact refundable deposit hold. Do not release the vehicle."});
+        const providerEventId="cocard:rental-deposit:"+input.gatewayTransactionId;
+        const existing=(await db.select({transactionId:transactionEvents.transactionId}).from(transactionEvents).where(eq(transactionEvents.providerEventId,providerEventId)).limit(1))[0];
+        if (existing) {if(existing.transactionId!==t.id) throw new TRPCError({code:"CONFLICT"}); return {verified:true};}
+        await db.insert(transactionEvents).values({transactionId:t.id,actorUserId:ctx.user.id,actorType:"admin",eventType:"payment.rental_deposit_verified",providerEventId,metadata:JSON.stringify({quoteId:quote.quoteId,gatewayTransactionId:input.gatewayTransactionId,amountCents:quote.conditionalTotalCents})});
+        return {verified:true};
       }),
 
     createTransactionQuote: protectedProcedure
@@ -6238,6 +6311,7 @@ export const appRouter = router({
         reference: z.string().trim().min(8).max(32),
         currency: z.literal("USD").default("USD"),
         validUntil: z.coerce.date().optional(),
+        rentalQuoteApproval: z.literal(true).optional(),
         cocardProductSku: z.string().trim().min(1).max(128).regex(/^[A-Za-z0-9._-]+$/, "Use the exact CoCard Product Manager SKU."),
         lines: z.array(z.object({
           lineType: z.enum(["base_rental", "membership_discount", "tax", "fee", "protection", "deposit_authorization", "credit", "purchase_price", "trade_in_credit", "down_payment", "other"]),
@@ -6250,20 +6324,37 @@ export const appRouter = router({
         if (ctx.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN", message: "Administrator access is required." });
         const db = await getDb();
         if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Transaction quoting is temporarily unavailable." });
-        const transaction = (await db.select().from(vehicleTransactions).where(eq(vehicleTransactions.reference, input.reference)).limit(1))[0];
+        return db.transaction(async lockedDb => {
+        const transaction = (await lockedDb.select().from(vehicleTransactions).where(eq(vehicleTransactions.reference, input.reference)).for("update").limit(1))[0];
         if (!transaction) throw new TRPCError({ code: "NOT_FOUND", message: "Transaction not found." });
         if (!["pricing", "payment", "review"].includes(transaction.currentStep)) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Quotes may be issued only after the transaction reaches pricing review." });
-        const priorQuotes = await db.select().from(transactionQuotes).where(eq(transactionQuotes.transactionId, transaction.id)).orderBy(desc(transactionQuotes.version));
+        const priorQuotes = await lockedDb.select().from(transactionQuotes).where(eq(transactionQuotes.transactionId, transaction.id)).orderBy(desc(transactionQuotes.version));
         const totalDueNowCents = input.lines.filter(line => !line.isConditional).reduce((total, line) => total + line.amountCents, 0);
         const conditionalTotalCents = input.lines.filter(line => line.isConditional).reduce((total, line) => total + line.amountCents, 0);
-        if (priorQuotes.length) await db.update(transactionQuotes).set({ status: "superseded" }).where(and(eq(transactionQuotes.transactionId, transaction.id), inArray(transactionQuotes.status, ["draft", "approved"])));
+        const expectedVersion = (priorQuotes[0]?.version ?? 0) + 1;
+        if (transaction.transactionType === "rental") {
+          if (transaction.currentStep !== "pricing" || !input.rentalQuoteApproval || readRentalSaleQuote(transaction.pricingSnapshot)) throw new TRPCError({code:"PRECONDITION_FAILED",message:"Issue one confirmed rental quote during pricing. Existing quotes need reconciliation before revision."});
+          if (transaction.cocardCheckoutAttemptToken || transaction.paymentProviderTransactionId || ["paid","authorized","manual_review"].includes(transaction.paymentStatus)) throw new TRPCError({code:"PRECONDITION_FAILED",message:"Reconcile any existing card payment attempt before changing the rental total."});
+          if (!input.validUntil || input.validUntil <= new Date()) throw new TRPCError({code:"BAD_REQUEST",message:"Set a future quote expiry."});
+          if (!validRentalChargeLines(input.lines)) throw new TRPCError({code:"BAD_REQUEST",message:"Include a positive base rental amount. A refundable deposit authorization must be conditional and separate from the rental sale."});
+          if (input.cocardProductSku !== rentalQuoteSku(transaction.reference,expectedVersion)) throw new TRPCError({code:"BAD_REQUEST",message:"Use this quote’s unique CoCard product SKU: "+rentalQuoteSku(transaction.reference,expectedVersion)});
+        }
+        if (transaction.transactionType === "rental") {
+          const estimated = transaction.pricingSnapshot ? JSON.parse(transaction.pricingSnapshot) : null;
+          if (estimated?.kind !== "published_rental_estimate") throw new TRPCError({code:"PRECONDITION_FAILED",message:"The customer must save a mileage preference before issuing a rental quote."});
+          const deposits = input.lines.filter(l=>l.lineType==="deposit_authorization");
+          if (deposits.length !== 1 || deposits[0].amountCents !== estimated.refundableDepositCents || input.lines.some(l=>l.isConditional && l.lineType !== "deposit_authorization")) throw new TRPCError({code:"BAD_REQUEST",message:"Record the published refundable deposit separately."});
+          if (estimated.chartTotalCents !== null && input.lines.find(l=>l.lineType==="base_rental")?.amountCents !== estimated.chartTotalCents) throw new TRPCError({code:"BAD_REQUEST",message:"The base rental must match the published estimate. Use separate approved tax or fee lines."});
+        }
+        if (priorQuotes.length) await lockedDb.update(transactionQuotes).set({ status: "superseded" }).where(and(eq(transactionQuotes.transactionId, transaction.id), inArray(transactionQuotes.status, ["draft", "approved"])));
         const quoteVersion = (priorQuotes[0]?.version ?? 0) + 1;
-        const created = await db.insert(transactionQuotes).values({ transactionId: transaction.id, version: quoteVersion, status: "approved", currency: input.currency, totalDueNowCents, conditionalTotalCents, validUntil: input.validUntil ?? null, approvedByUserId: ctx.user.id, approvedAt: new Date() });
+        const created = await lockedDb.insert(transactionQuotes).values({ transactionId: transaction.id, version: quoteVersion, status: "approved", currency: input.currency, totalDueNowCents, conditionalTotalCents, validUntil: input.validUntil ?? null, approvedByUserId: ctx.user.id, approvedAt: new Date() });
         const quoteId = Number(created[0].insertId);
-        await db.insert(transactionQuoteLines).values(input.lines.map(line => ({ transactionQuoteId: quoteId, ...line })));
-        await db.update(vehicleTransactions).set({ pricingSnapshot: JSON.stringify({ quoteId, version: quoteVersion, currency: input.currency, totalDueNowCents, conditionalTotalCents, validUntil: input.validUntil?.toISOString() ?? null }), cocardProductSku: input.cocardProductSku }).where(eq(vehicleTransactions.id, transaction.id));
-        await db.insert(transactionEvents).values({ transactionId: transaction.id, actorUserId: ctx.user.id, actorType: "admin", eventType: "pricing.quote_approved", metadata: JSON.stringify({ quoteId, version: quoteVersion, totalDueNowCents, conditionalTotalCents, lineCount: input.lines.length, cocardProductSkuRecorded: Boolean(input.cocardProductSku) }) });
+        await lockedDb.insert(transactionQuoteLines).values(input.lines.map(line => ({ transactionQuoteId: quoteId, ...line })));
+        await lockedDb.update(vehicleTransactions).set({ pricingSnapshot: JSON.stringify({ quoteId, version: quoteVersion, currency: input.currency, totalDueNowCents, conditionalTotalCents, validUntil: input.validUntil?.toISOString() ?? null, ...(transaction.transactionType === "rental" ? {kind:"rental_sale_quote",sku:input.cocardProductSku} : {}) }), cocardProductSku: input.cocardProductSku }).where(eq(vehicleTransactions.id, transaction.id));
+        await lockedDb.insert(transactionEvents).values({ transactionId: transaction.id, actorUserId: ctx.user.id, actorType: "admin", eventType: "pricing.quote_approved", metadata: JSON.stringify({ quoteId, version: quoteVersion, totalDueNowCents, conditionalTotalCents, lineCount: input.lines.length, cocardProductSkuRecorded: Boolean(input.cocardProductSku) }) });
         return { success: true, quoteId, version: quoteVersion, totalDueNowCents, conditionalTotalCents };
+        });
       }),
 
     requestLinkedTransaction: protectedProcedure

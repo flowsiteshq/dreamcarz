@@ -6,7 +6,7 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { ClipboardCheck, CalendarCheck, Check, AlertTriangle, X, RefreshCw, ShieldCheck, FileText, Search, ArrowRight, Car, Users, Settings2, Wrench, BadgeDollarSign, Handshake } from "lucide-react";
 import { useMemo, useState } from "react";
-import { TransactionQuoteManager } from "@/components/TransactionQuoteManager";
+import { TransactionQuoteManager, RentalDepositReview } from "@/components/TransactionQuoteManager";
 import { VehiclePassportManager } from "@/components/VehiclePassportManager";
 import { FleetIncidentQueue } from "@/components/FleetIncidentQueue";
 import { VehicleServiceLog } from "@/components/VehicleServiceLog";
@@ -201,8 +201,9 @@ export function AdminOperationsContent({ section, onNavigate }: {
           {selectedTransaction && <AdminTransactionEvidence detail={selectedTransaction} />}
           {selectedTransaction && <NativeSignatureEvidence detail={selectedTransaction} />}
           {selectedTransaction && <EligibilityReviewControl reference={selectedTransaction.transaction.reference} vehicleId={selectedTransaction.transaction.vehicleId} onRecorded={() => { void transactionDetail.refetch(); void utils.operations.transactionConsole.invalidate(); }} />}
-          {selectedTransaction && <TransactionPricingApproval detail={selectedTransaction} />}
+          {selectedTransaction && selectedTransaction.transaction.transactionType !== "rental" && <TransactionPricingApproval detail={selectedTransaction} />}
           {selectedTransaction && <TransactionQuoteManager detail={selectedTransaction} />}
+          {selectedTransaction && <RentalDepositReview detail={selectedTransaction} />}
         </section>
         )}
         {activeSection === "admin-documents" && (

@@ -18,8 +18,9 @@ describe("Account-owned payment dashboard", () => {
     vi.stubEnv("COCARD_PAYMENTS_ENABLED","true");
     vi.stubEnv("COCARD_INTEGRATION_APPROVED","true");
     vi.stubEnv("COCARD_QUERY_SECURITY_KEY","example-secret");
+    vi.stubEnv("COCARD_RENTAL_SALE_APPROVED","true");
     vi.stubEnv("VITE_COCARD_CHECKOUT_KEY","example-key");
-    const row = { reference:"DC-TEST-123", vehicleName:"Test vehicle", transactionType:"rental", status:"payment_pending", currentStep:"payment", paymentStatus:"pending", productSku:"private-test-sku", updatedAt:new Date() };
+    const row = { reference:"DC-TEST-123", vehicleName:"Test vehicle", transactionType:"rental", status:"payment_pending", currentStep:"payment", paymentStatus:"pending", productSku:"DC-TEST-123-Q1", pricingSnapshot:JSON.stringify({kind:"rental_sale_quote",quoteId:1,version:1,currency:"USD",totalDueNowCents:3995,conditionalTotalCents:30000,validUntil:new Date(Date.now()+3600000).toISOString(),sku:"DC-TEST-123-Q1"}), updatedAt:new Date() };
     const where = vi.fn().mockReturnValueOnce({ orderBy: () => ({limit: async () => [row, {...row, reference:"DC-TEST-124",paymentStatus:"authorized"}]}) }).mockReturnValueOnce({limit:async () => []});
     const select = vi.fn(() => ({from: () => ({where})}));
     const insert = vi.fn(), update = vi.fn();
@@ -29,7 +30,7 @@ describe("Account-owned payment dashboard", () => {
     expect(result.transactions[0]).toMatchObject({reference:"DC-TEST-123", canContinueCheckout:true});
     expect(result.transactions[1]).toMatchObject({reference:"DC-TEST-124", canContinueCheckout:false});
     expect(result.reportingStatus).toBe("pending_approval");
-    expect(JSON.stringify(result)).not.toContain("private-test-sku");
+    expect(JSON.stringify(result)).not.toContain("DC-TEST-123-Q1");
     expect(insert).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
   });

@@ -2,6 +2,8 @@ import crypto from "node:crypto";
 import express, { type Express } from "express";
 import { eq } from "drizzle-orm";
 import { getDb } from "./db";
+import { readRentalSaleQuote, rentalQuoteIsPayable } from "../shared/rentalCheckout";
+import { verifyRentalSale } from "./rentalSaleVerification";
 import { associateEnrollmentEvents, associateEnrollments, transactionEvents, vehicleTransactions } from "../drizzle/schema";
 
 type CoCardWebhookPayload = {
@@ -113,6 +115,17 @@ export function registerCoCardWebhook(app: Express) {
       if (!transaction) return res.status(200).json({ received: true, unmatched: true });
 
       const transactionId = stringField(payload.event_body?.transaction_id);
+      if (transaction.transactionType === "rental" && (outcome.paymentStatus === "authorized" || outcome.paymentStatus === "paid" || outcome.paymentStatus === "failed")) {
+        // An auth-only or failure callback cannot promote or overwrite a rental sale.
+        // The account-owned return normally verifies it; signed events can also
+        // reconcile exact sales when CoCard preserves the order reference.
+        if (outcome.paymentStatus !== "paid" || !transactionId || transaction.currentStep !== "payment" || !transaction.cocardCheckoutAttemptToken) return res.status(200).json({received:true,ignored:true});
+        const quote = readRentalSaleQuote(transaction.pricingSnapshot);
+        if (!quote || !transaction.cocardCheckoutAttemptedAt || !rentalQuoteIsPayable(quote,transaction.reference,transaction.cocardProductSku,transaction.cocardCheckoutAttemptedAt) ||
+            (transaction.paymentProviderTransactionId && transaction.paymentProviderTransactionId !== transactionId) || !await verifyRentalSale(transactionId,quote)) return res.status(503).json({received:false,code:"rental_sale_verification_pending"});
+        const reused = (await db.select({id:vehicleTransactions.id}).from(vehicleTransactions).where(eq(vehicleTransactions.paymentProviderTransactionId,transactionId)).limit(1))[0];
+        if (reused && reused.id !== transaction.id) return res.status(409).json({received:false,code:"rental_sale_reference_conflict"});
+      }
       const authorizationId = stringField(payload.event_body?.authorization_code);
       const vaultId = stringField(payload.event_body?.customer_vault_id);
       await db.update(vehicleTransactions).set({

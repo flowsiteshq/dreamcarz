@@ -142,10 +142,11 @@ export default function TransactionOnboarding() {
     },
   });
   const recordCoCardCheckoutReturn = trpc.transactions.recordCoCardCheckoutReturn.useMutation({
-    onSuccess: async () => {
+    onSuccess: async result => {
       await transactionQuery.refetch();
-      setPaymentReturnMessage("CoCard returned a gateway transaction reference. DreamCarz is verifying the authorization before this transaction can proceed.");
+      setPaymentReturnMessage(result.paymentStatus === "paid" ? "Rental payment verified. Continue to your agreement." : result.paymentStatus === "authorized" ? "Authorization verified." : "Payment verification pending. Do not pay again; reload to check the same payment.");
     },
+    onError: error => setPaymentReturnMessage(error.message),
   });
 
   useEffect(() => {
@@ -433,6 +434,7 @@ export default function TransactionOnboarding() {
     );
   }
 
+  if (!isPurchase && ["pricing", "payment", "review", "agreement", "confirmation"].includes(transaction.currentStep)) return <DashboardShell title="Rental journey"><div className="mx-auto max-w-6xl"><p className="text-xs font-bold text-[#a8832d]">Rental · {transaction.reference}</p><h1 className="mt-2 font-display text-4xl font-bold">{transaction.vehicleName}</h1><p className="mt-3 text-sm text-gray-600">Current stage: {formatStatus(transaction.currentStep)} · {formatStatus(transaction.status)}</p>{paymentReturnMessage && <p role="status" className="mt-4 rounded-lg bg-gray-50 p-4 text-sm">{paymentReturnMessage}</p>}{parameters.get("cocard_cancelled") && <p className="mt-4 text-sm">Checkout was canceled. Contact DreamCarz to reconcile the attempt before paying again.</p>}</div></DashboardShell>;
   if (isDatesStep) return <DashboardShell title="Rental journey"><div className="mx-auto max-w-6xl"><section className="mb-8 border-b border-gray-200 pb-7"><p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#a8832d]">Rental transaction · {transaction.reference}</p><h1 className="mt-3 font-display text-4xl font-bold tracking-[-0.05em]">{transaction.vehicleName}</h1><p className="mt-3 text-sm leading-6 text-gray-600">Step 1 of {rentalSteps.length}: requested dates and handoff preference.</p></section><RentalScheduleStage form={scheduleForm} error={scheduleError} saving={saveRentalSchedule.isPending} onChange={setScheduleForm} onSubmit={saveScheduleDetails} /></div></DashboardShell>;
 
   if (transaction.currentStep === "insurance") return <DashboardShell title={isPurchase ? "Purchase journey" : "Rental journey"}><div className="mx-auto max-w-6xl"><section className="mb-8 border-b border-gray-200 pb-7"><p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#a8832d]">{isPurchase ? "Purchase transaction" : "Rental transaction"} · {transaction.reference}</p><h1 className="mt-3 font-display text-4xl font-bold tracking-[-0.05em]">{transaction.vehicleName}</h1><p className="mt-3 text-sm leading-6 text-gray-600">Insurance status: <strong>{formatStatus(transaction.insuranceStatus)}</strong>. DreamCarz reviews proof before any release decision.</p></section>{hasFaceLivenessManualReview ? <section className="mb-6 border border-[#e7d8a9] bg-[#fffbef] p-5 sm:p-6"><p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#a8832d]">Liveness check complete</p><h2 className="mt-2 font-display text-2xl font-bold tracking-[-0.04em] text-black">Face Liveness completed successfully.</h2><p className="mt-3 max-w-3xl text-sm leading-6 text-gray-700">This confirms that the live liveness check was completed. DreamCarz now completes the separate driver’s-license review. License validity, eligibility, insurance, payment, agreement, and vehicle release are separate decisions and remain pending until their own required review is complete.</p></section> : null}<InsuranceProofUpload reference={reference} /></div></DashboardShell>;
