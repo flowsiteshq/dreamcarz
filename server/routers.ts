@@ -1,4 +1,5 @@
 import { trustScoreRouter } from "./trustScoreRouter";
+import { creditReportingSimulationRouter } from "./creditReportingSimulationRouter";
 import { rentToOwnInsuranceReady } from "./rentToOwnInsuranceBilling";
 import { BILLING_TIMEZONES, isValidBillingDate, localBillingDate } from "@shared/rentToOwnBilling";
 import { createRentToOwnDepositProduct, rentToOwnDepositReady, verifyRentToOwnHold } from "./rentToOwnDeposit";
@@ -520,6 +521,7 @@ async function hasReviewedRentalAdditionalDrivers(
 
 export const appRouter = router({
   trustScore: trustScoreRouter,
+  creditReportingSimulation: creditReportingSimulationRouter,
   fleetTickets: fleetTicketsRouter,
   fleetPilot: fleetPilotRouter,
   system: systemRouter,
@@ -3034,6 +3036,38 @@ export const appRouter = router({
         });
         return { started: true as const, clientSecret: session.clientSecret, provider: session.provider };
       }),
+
+    paymentDashboard: protectedProcedure.query(async ({ ctx }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Payment records are temporarily unavailable." });
+      const [transactions, applications] = await Promise.all([
+        db.select({
+          reference: vehicleTransactions.reference, vehicleName: vehicleTransactions.vehicleName,
+          transactionType: vehicleTransactions.transactionType, status: vehicleTransactions.status,
+          currentStep: vehicleTransactions.currentStep, paymentStatus: vehicleTransactions.paymentStatus,
+          productSku: vehicleTransactions.cocardProductSku, updatedAt: vehicleTransactions.updatedAt,
+        }).from(vehicleTransactions).where(eq(vehicleTransactions.userId, ctx.user.id)).orderBy(desc(vehicleTransactions.updatedAt)).limit(100),
+        db.select({
+          status: rentalApplications.status, currentStep: rentalApplications.currentStep,
+          depositConsentAt: rentalApplications.depositConsentAt,
+          depositHoldVerifiedAt: rentalApplications.depositHoldVerifiedAt,
+        }).from(rentalApplications).where(and(eq(rentalApplications.userId, ctx.user.id), eq(rentalApplications.applicationType, "rent_to_own"))).limit(1),
+      ]);
+      const checkoutConfigured = getPaymentProviderStatus().configured;
+      const deposit = applications[0] ?? null;
+      return {
+        checkoutConfigured,
+        depositConfigured: rentToOwnDepositReady(),
+        reportingStatus: "pending_approval" as const,
+        deposit,
+        transactions: transactions.map(({ productSku, ...row }) => ({
+          ...row,
+          canContinueCheckout: checkoutConfigured && Boolean(productSku) && row.currentStep === "payment" &&
+            !["canceled", "declined", "completed"].includes(row.status) &&
+            ["pending", "failed"].includes(row.paymentStatus),
+        })),
+      };
+    }),
 
     paymentProviderStatus: protectedProcedure.query(() => getPaymentProviderStatus()),
 

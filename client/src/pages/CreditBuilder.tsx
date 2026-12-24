@@ -82,7 +82,7 @@ export default function CreditBuilder() {
                 alt="A smiling driver holding her keys beside a white SUV with a red bow"
               />
               <p className="dc-credit-disclosure">
-                <strong>This form does not enroll you in credit reporting.</strong> Pricing,
+                <strong>Credit bureau reporting is pending approval. No payments are currently submitted to credit bureaus through DreamCarz.</strong> This form does not enroll you in reporting. Pricing,
                 eligibility, credit bureau participation and program benefits
                 are subject to final confirmation. Credit score improvements are
                 not guaranteed.
