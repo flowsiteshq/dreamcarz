@@ -155,6 +155,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
   const verifyDeposit = trpc.rentalOnboarding.verifySecurityDeposit.useMutation();
   const [depositConsent, setDepositConsent] = useState(false);
   const [dailyInsuranceConsent, setDailyInsuranceConsent] = useState(false);
+  const [loadingCheckout, setLoadingCheckout] = useState(false);
   const [depositMessage, setDepositMessage] = useState("");
   const depositReturnAttempt = useRef("");
   const uploadDocument = trpc.rentalOnboarding.uploadDocument.useMutation();
@@ -256,6 +257,18 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
     if (!depositConsent || (form.insuranceChoice === "needs_insurance" && !dailyInsuranceConsent)) return;
     try {
       setDepositMessage("");
+      // Load the gateway before claiming a unique deposit attempt.
+      if (depositProvider.data?.ready && !application?.depositAttemptPending && !application?.depositHoldVerifiedAt) {
+        setLoadingCheckout(true);
+        try {
+          const status = await utils.client.transactions.paymentProviderStatus.query();
+          if (!status.checkoutKey) throw new Error();
+          await loadCoCardCheckout(status.checkoutScriptUrl, status.checkoutKey);
+        } catch {
+          setDepositMessage("Secure checkout could not load. Check your connection and try again. No hold was requested.");
+          return;
+        } finally { setLoadingCheckout(false); }
+      }
       const response = await requestDeposit.mutateAsync({ authorizeHold: true, expectedAmountCents: holdCents, authorizeDailyInsurance: dailyInsuranceConsent ? true : undefined });
       await utils.rentalOnboarding.getApplication.invalidate(applicationQueryInput);
       if (!response.started) { setDepositMessage(response.message); return; }
@@ -781,7 +794,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
                       {application.depositHoldVerifiedAt ? <p className="mt-4 rounded-xl bg-green-50 p-3 text-sm font-semibold text-green-800">Authorization verified at {new Date(application.depositHoldVerifiedAt).toLocaleDateString()}. Availability is subject to the card issuer.</p> : application.depositAttemptPending ? <p className="mt-4 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">Authorization requested — awaiting gateway confirmation or DreamCarz follow-up. A hold is not yet confirmed.</p> : <>
                         <label className="mt-4 flex items-start gap-3 text-xs leading-5 text-gray-700"><input type="checkbox" className="mt-1 h-4 w-4 accent-black" checked={depositConsent} onChange={event => setDepositConsent(event.target.checked)} />{rtoDepositConsent(holdCents)}</label>
                         {!depositProvider.data?.ready && <p className="mt-3 text-xs text-gray-600">Secure online authorization is not available yet. DreamCarz will arrange the hold manually; no card details are collected here.</p>}
-                        <button type="button" disabled={!depositConsent || (form.insuranceChoice === "needs_insurance" && !dailyInsuranceConsent) || requestDeposit.isPending || depositProvider.isLoading || (Boolean(application.depositConsentAt) && !depositProvider.data?.ready && (form.insuranceChoice !== "needs_insurance" || Boolean(application.insuranceDailyConsentAt)))} onClick={() => void startDeposit()} className="mt-4 rounded-full bg-black px-5 py-3 text-sm font-semibold text-white disabled:opacity-40">{requestDeposit.isPending ? "Preparing…" : depositProvider.data?.ready ? "Authorize " + holdDisplay + " hold" : "Request " + holdDisplay + " authorization"}</button>
+                        <button type="button" disabled={loadingCheckout || !depositConsent || (form.insuranceChoice === "needs_insurance" && !dailyInsuranceConsent) || requestDeposit.isPending || depositProvider.isLoading || (Boolean(application.depositConsentAt) && !depositProvider.data?.ready && (form.insuranceChoice !== "needs_insurance" || Boolean(application.insuranceDailyConsentAt)))} onClick={() => void startDeposit()} className="mt-4 rounded-full bg-black px-5 py-3 text-sm font-semibold text-white disabled:opacity-40">{loadingCheckout || requestDeposit.isPending ? "Preparing…" : depositProvider.data?.ready ? "Authorize " + holdDisplay + " hold" : "Request " + holdDisplay + " authorization"}</button>
                       </>}
                       {application.depositConsentAt && !application.depositAttemptPending && !application.depositHoldVerifiedAt && <p className="mt-3 text-xs text-gray-600">Authorization requested; no hold has been confirmed.</p>}
                       {application.depositConsentAt && form.insuranceChoice === "needs_insurance" && !application.insuranceDailyConsentAt && (application.depositAttemptPending || application.depositHoldVerifiedAt) && <button type="button" disabled={!dailyInsuranceConsent || requestDeposit.isPending} onClick={() => void startDeposit()} className="mt-3 rounded-full border px-4 py-2 text-xs font-semibold">Save insurance consent</button>}

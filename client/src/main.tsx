@@ -8,6 +8,24 @@ import App from "./App";
 import "./index.css";
 import "./brand.css";
 
+import {listenForInstall} from "./components/InstallDreamCarz";
+
+listenForInstall();
+// A tab left open across a deploy can request a retired route chunk.
+// Recover once on navigation, never reload over unsaved form input.
+let edited = false;
+document.addEventListener("input", () => { edited = true; }, true);
+window.addEventListener("vite:preloadError", event => {
+  if (edited || !navigator.onLine) return;
+  try {
+    const key = "dc-route-recovery";
+    if (Date.now() - Number(sessionStorage.getItem(key) || 0) < 60000) return;
+    sessionStorage.setItem(key,String(Date.now()));
+    event.preventDefault();
+    location.reload();
+  } catch { /* Keep the existing error boundary when storage is unavailable. */ }
+});
+
 const queryClient = new QueryClient();
 
 const redirectToLoginIfUnauthorized = (error: unknown) => {

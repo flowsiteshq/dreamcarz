@@ -1,3 +1,4 @@
+import { InstallDreamCarz } from "@/components/InstallDreamCarz";
 import { ArrowUpRight, Menu, User, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
@@ -107,6 +108,7 @@ export default function Navigation() {
             <Link href="/concierge" onClick={() => setOpen(false)}>
               Concierge
             </Link>
+            <InstallDreamCarz />
             {account}
           </nav>
         </>

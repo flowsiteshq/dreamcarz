@@ -1,3 +1,4 @@
+import { InstallDreamCarz } from "@/components/InstallDreamCarz";
 /* Shared shell layout for all dashboard sidebar pages */
 import AccountFrame, { AccountBrand } from "./AccountFrame";
 import AIConcierge from "@/components/AIConcierge";
@@ -34,20 +35,32 @@ declare global {
   }
 }
 
+let gatewayScript: Promise<void> | undefined;
 export function loadCoCardCheckout(scriptUrl: string, checkoutKey: string) {
-  return new Promise<void>((resolve, reject) => {
-    if (window.CollectCheckout) { resolve(); return; }
-    const existing = document.querySelector<HTMLScriptElement>('script[data-dreamcarz-cocard="true"]');
-    if (existing) { existing.addEventListener("load", () => resolve(), { once: true }); existing.addEventListener("error", () => reject(new Error("CoCard checkout failed to load.")), { once: true }); return; }
+  if (window.CollectCheckout?.redirectToCheckout) return Promise.resolve();
+  if (gatewayScript) return gatewayScript;
+  gatewayScript = new Promise<void>((resolve, reject) => {
     const script = document.createElement("script");
+    const fail = () => {
+      clearTimeout(timeout);
+      script.onload = script.onerror = null;
+      script.remove();
+      reject(new Error("Secure checkout could not load. Check your connection and try again."));
+    };
+    const timeout = window.setTimeout(fail, 15000);
     script.src = scriptUrl;
     script.dataset.checkoutKey = checkoutKey;
     script.dataset.dreamcarzCocard = "true";
     script.async = true;
-    script.onload = () => resolve();
-    script.onerror = () => reject(new Error("CoCard checkout failed to load."));
+    script.onload = () => {
+      clearTimeout(timeout);
+      if (!window.CollectCheckout?.redirectToCheckout) return fail();
+      resolve();
+    };
+    script.onerror = fail;
     document.head.appendChild(script);
-  });
+  }).finally(() => { gatewayScript = undefined; });
+  return gatewayScript;
 }
 
 const sidebarLinks = [
@@ -417,6 +430,7 @@ export default function DashboardShell({ children, title }: DashboardShellProps)
       navigation={
         <>
           {sidebarLinks.slice(0, 1).map(renderLink)}
+          <InstallDreamCarz />
           {operatingLinks.length > 0 && <><p>Workspaces</p>{operatingLinks.map(renderLink)}</>}
           <p>Driving</p>
           {sidebarLinks.slice(1, 6).map(renderLink)}

@@ -1,3 +1,4 @@
+import { InstallDreamCarz } from "@/components/InstallDreamCarz";
 import { RTO_APPLICATION_POLICY } from "@shared/rentalOnboarding";
 import Footer from "@/components/Footer";
 import Navigation from "@/components/Navigation";
@@ -416,6 +417,7 @@ export default function Home() {
       <main>
         <HolidayShowcase />
         <Finder />
+        <div style={{display:"flex",justifyContent:"center",padding:"18px 0"}}><InstallDreamCarz /></div>
         <div className="dc-purpose dc-holiday-content">
           <section className="dc-holiday-purpose" aria-labelledby="holiday-purpose-title"><div className="wrap">
 <p className="eyebrow">Congratulations!</p>
