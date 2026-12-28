@@ -2119,8 +2119,9 @@ export const appRouter = router({
       if (!application || application.currentStep !== 5 || application.status !== "in_progress" || !application.insuranceChoice || validateRentToOwnInsurance(application)) {
         throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Complete the application and insurance details before requesting a deposit." });
       }
-      const needsDailyConsent = application.insuranceChoice === "needs_insurance" && !application.insuranceDailyConsentAt;
-      if (needsDailyConsent && input.authorizeDailyInsurance !== true) throw new TRPCError({ code: "BAD_REQUEST", message: "Authorize the separate $25 daily insurance billing before continuing." });
+      // DreamCarz-arranged insurance is collected manually in cash for this flow.
+      // It must not require a stored card or automatic daily billing authorization.
+      const needsDailyConsent = false;
 
       // Never reprice an existing request. Older consents and SKUs were all for $300.
       const pendingOrVerified = Boolean(application.depositHoldVerifiedAt || application.depositCheckoutSku);
@@ -2347,7 +2348,7 @@ export const appRouter = router({
           const insuranceError = validateRentToOwnInsurance(application);
           if (insuranceError) throw new TRPCError({ code: "BAD_REQUEST", message: insuranceError });
           if (application.status !== "in_progress") throw new TRPCError({ code: "PRECONDITION_FAILED", message: "This application is already submitted." });
-          if (!application.depositConsentAt || (application.insuranceChoice === "needs_insurance" && !application.insuranceDailyConsentAt)) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Complete the security deposit request and any required insurance authorization before submitting." });
+          if (!application.depositConsentAt) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Complete the security deposit request before submitting." });
         }
         const missingFields = [
           !application.phone && "mobile number",
