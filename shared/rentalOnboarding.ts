@@ -110,7 +110,8 @@ export function validateRentToOwnInsurance(input: {
   if (!input.insuranceChoice) return "Tell us whether you have auto insurance.";
   if (input.insuranceChoice === "needs_insurance") return null;
   if (!input.insuranceCarrier?.trim()) return "Enter your insurance carrier.";
-  if (!/^[A-Za-z0-9]{4}$/.test(input.insurancePolicyLastFour ?? "")) return "Enter the last four characters of your insurance policy number.";
+  const policyLastFour = (input.insurancePolicyLastFour ?? "").replace(/[^A-Za-z0-9]/g, "").slice(-4);
+  if (!/^[A-Za-z0-9]{4}$/.test(policyLastFour)) return "Enter the last four characters of your insurance policy number.";
   const expiry = input.insuranceExpiry ?? "";
   const parsed = new Date(expiry + "T00:00:00Z");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(expiry) || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== expiry || expiry < today) {
