@@ -1,3 +1,4 @@
+import { installDreamCarzAgreement } from "../dreamCarzAgreement";
 import { startRentToOwnInsuranceWorker } from "../rentToOwnInsuranceBilling";
 import { startFleetTicketWorker } from "../fleetTickets";
 import "dotenv/config";
@@ -95,6 +96,9 @@ async function startServer() {
     serveStatic(app);
   }
 
+  if (process.env.NODE_ENV === "production") {
+    await installDreamCarzAgreement().catch(() => console.error("[Rental] Failed to initialize the agreement template"));
+  }
   const preferredPort = parseInt(process.env.PORT || "3000");
   const port = await findAvailablePort(preferredPort);
 

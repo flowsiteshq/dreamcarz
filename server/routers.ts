@@ -1,3 +1,4 @@
+import { isBusinessAgreement } from "./dreamCarzAgreement";
 import { charlesRentalAgreementDraft, containsAgreementReviewMarkers } from "./charlesRentalAgreementDraft";
 import { formatRentalAgreementSchedule, substituteAgreementFields } from "./rentalAgreementSchedule";
 import { trustScoreRouter } from "./trustScoreRouter";
@@ -3186,7 +3187,7 @@ export const appRouter = router({
           const quote = (await db.select().from(transactionQuotes).where(and(eq(transactionQuotes.id,rentalQuote.quoteId),eq(transactionQuotes.transactionId,transaction.id))).limit(1))[0];
           if (!quote || quote.status !== "approved" || quote.totalDueNowCents !== rentalQuote.totalDueNowCents || quote.conditionalTotalCents !== rentalQuote.conditionalTotalCents || quote.currency !== "USD" || quote.version !== rentalQuote.version || !quote.validUntil || quote.validUntil <= new Date()) throw new TRPCError({code:"PRECONDITION_FAILED",message:"The rental quote has changed or expired. Ask DreamCarz to issue a new quote."});
           const template = (await db.select().from(agreementTemplates).where(and(eq(agreementTemplates.agreementType,"rental"),eq(agreementTemplates.isActive,true))).limit(1))[0];
-          if (!template?.legalApprovedAt || !template.legalApprovalReference) throw new TRPCError({code:"PRECONDITION_FAILED",message:"Rental signing is not available yet. Please contact DreamCarz before paying."});
+          if (!template || (!isBusinessAgreement(template) && (!template.legalApprovedAt || !template.legalApprovalReference))) throw new TRPCError({code:"PRECONDITION_FAILED",message:"Rental signing is not available yet. Please contact DreamCarz before paying."});
           if (template.content && (containsAgreementReviewMarkers(template.content) || (template.content.includes("{{RENTAL_SCHEDULE}}") && (!transaction.contactName || !await resolveRentalAgreementSchedule(db, transaction))))) throw new TRPCError({code:"PRECONDITION_FAILED",message:"Your rental agreement details must be complete before payment. Please contact DreamCarz."});
         }
         const provider = getPaymentProviderStatus();
@@ -3940,7 +3941,7 @@ export const appRouter = router({
         const agreementType = transaction.transactionType;
         const templateRows = await db.select().from(agreementTemplates).where(and(eq(agreementTemplates.agreementType, agreementType), eq(agreementTemplates.isActive, true))).limit(1);
         const template = templateRows[0];
-        if (!template?.legalApprovedAt || !template.legalApprovalReference) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "A legally approved DreamCarz agreement template is required before signing can begin." });
+        if (!template || (!(agreementType === "rental" && isBusinessAgreement(template)) && (!template.legalApprovedAt || !template.legalApprovalReference))) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "A legally approved DreamCarz agreement template is required before signing can begin." });
         const currentAgreements = await db.select().from(transactionAgreements).where(and(eq(transactionAgreements.transactionId, transaction.id), eq(transactionAgreements.templateId, template.id), eq(transactionAgreements.status, "awaiting_signature"))).limit(1);
         if (currentAgreements[0]) return { success: true, agreementId: currentAgreements[0].id, resumed: true };
         if (containsAgreementReviewMarkers(template.content)) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "The agreement contains unresolved review notes." });
@@ -3951,7 +3952,7 @@ export const appRouter = router({
         const created = await db.insert(transactionAgreements).values({ transactionId: transaction.id, templateId: template.id, agreementType, version: template.version, status: "awaiting_signature", signingMethod: "native_attestation", contentSnapshot, sentAt: new Date() });
         const agreementId = Number(created[0].insertId);
         await db.update(vehicleTransactions).set({ status: "agreement_pending", currentStep: "agreement", agreementStatus: "awaiting_signature", agreementProvider: "dreamcarz_native" }).where(eq(vehicleTransactions.id, transaction.id));
-        await db.insert(transactionEvents).values({ transactionId: transaction.id, actorUserId: ctx.user.id, actorType: "customer", eventType: "agreement.native_prepared", fromStatus: transaction.status, toStatus: "agreement_pending", metadata: JSON.stringify({ agreementId, templateId: template.id, version: template.version, legalApprovalReference: template.legalApprovalReference }) });
+        await db.insert(transactionEvents).values({ transactionId: transaction.id, actorUserId: ctx.user.id, actorType: "customer", eventType: "agreement.native_prepared", fromStatus: transaction.status, toStatus: "agreement_pending", metadata: JSON.stringify({ agreementId, templateId: template.id, version: template.version, approvalSource: isBusinessAgreement(template) ? "dream_carz_business" : "template_record", legalApprovalReference: template.legalApprovalReference }) });
         return { success: true, agreementId, resumed: false };
       }),
 
