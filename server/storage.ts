@@ -2,9 +2,15 @@ import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 const PRIVATE_LICENSE_PREFIX = "private-license-v1/";
+const PRIVATE_AGREEMENT_PREFIX = "private-agreement-v1/";
 const licensePath = /^(?:rental-applications|transaction-documents)\/\d+\/\d+\/license_(?:front|back)_\d+\.[a-z0-9]+$/i;
+const signedAgreementPath = /^transaction-agreements\/\d+\/\d+\/\d+\/native-signed-\d+\.html$/;
 
-function getPrivateLicenseStorage() {
+function isPrivateKey(key: string) {
+  return key.startsWith(PRIVATE_LICENSE_PREFIX) || key.startsWith(PRIVATE_AGREEMENT_PREFIX);
+}
+
+function getPrivateDocumentStorage() {
   const {
     LICENSE_STORAGE_BUCKET: bucket,
     LICENSE_STORAGE_ENDPOINT: endpoint,
@@ -13,10 +19,10 @@ function getPrivateLicenseStorage() {
     LICENSE_STORAGE_SECRET_ACCESS_KEY: secretAccessKey,
   } = process.env;
   if (!bucket || !endpoint || !region || !accessKeyId || !secretAccessKey) {
-    throw new Error("Secure license storage is not configured.");
+    throw new Error("Secure document storage is not configured.");
   }
   if (new URL(endpoint).protocol !== "https:") {
-    throw new Error("Secure license storage requires HTTPS.");
+    throw new Error("Secure document storage requires HTTPS.");
   }
   return {
     bucket,
@@ -71,15 +77,24 @@ export async function storagePut(
   contentType = "application/octet-stream",
 ): Promise<{ key: string; url: string }> {
   const path = normalizeKey(relKey);
-  if (licensePath.test(path)) {
-    const { bucket, client } = getPrivateLicenseStorage();
-    const key = PRIVATE_LICENSE_PREFIX + appendHashSuffix(path);
+  const signedAgreement = signedAgreementPath.test(path);
+  if (signedAgreement || licensePath.test(path)) {
+    const { bucket, client } = getPrivateDocumentStorage();
+    const prefix = signedAgreement ? PRIVATE_AGREEMENT_PREFIX : PRIVATE_LICENSE_PREFIX;
+    const key = prefix + appendHashSuffix(path);
     await client.send(new PutObjectCommand({
       Bucket: bucket,
       Key: key,
       Body: typeof data === "string" ? data : Buffer.from(data),
       ContentType: contentType,
-    }), { abortSignal: requestSignal() });
+      ...(signedAgreement && {
+        ContentDisposition: 'attachment; filename="DreamCarz-signed-agreement.html"',
+        CacheControl: "private, no-store",
+      }),
+    }), { abortSignal: requestSignal() }).catch(() => {
+      // Provider errors can contain private object paths and permission details.
+      throw new Error("Secure document storage is temporarily unavailable.");
+    });
     return { key, url: "" };
   }
 
@@ -144,20 +159,20 @@ export async function storagePut(
 
 export async function storageGet(relKey: string): Promise<{ key: string; url: string }> {
   const key = normalizeKey(relKey);
-  return { key, url: `/manus-storage/${key}` };
+  return { key, url: isPrivateKey(key) ? "" : `/manus-storage/${key}` };
 }
 
 export async function storageGetSignedUrl(relKey: string): Promise<string> {
-  if (normalizeKey(relKey).startsWith(PRIVATE_LICENSE_PREFIX)) {
-    const { bucket, client } = getPrivateLicenseStorage();
+  const key = normalizeKey(relKey);
+  if (isPrivateKey(key)) {
+    const { bucket, client } = getPrivateDocumentStorage();
     return getSignedUrl(client, new GetObjectCommand({
       Bucket: bucket,
-      Key: normalizeKey(relKey),
+      Key: key,
       ResponseCacheControl: "private, no-store",
     }), { expiresIn: 60 });
   }
   const { forgeUrl, forgeKey } = getForgeConfig();
-  const key = normalizeKey(relKey);
 
   const getUrl = new URL("v1/storage/presign/get", forgeUrl + "/");
   getUrl.searchParams.set("path", key);

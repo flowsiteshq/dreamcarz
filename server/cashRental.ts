@@ -1,0 +1,61 @@
+import type { publishedRentalEstimate } from "../shared/rentalCheckout";
+
+type CashTerms = {
+  dailyRateCents: number;
+  waiverDailyCents: number;
+  taxCents: number;
+  depositReceivedCents: number;
+  totalPaidCents: number;
+  depositTreatment: "exact" | "review" | "credit" | "adjusted";
+};
+
+const usd = (n: number) => "$" + (n / 100).toFixed(2);
+
+// Cash already received by staff. A cash receipt can never start a gateway checkout.
+export function cashRentalReceipt(
+  terms: CashTerms, estimate: NonNullable<ReturnType<typeof publishedRentalEstimate>>,
+  start: Date, end: Date, pickupLocation: string,
+) {
+  const { dailyRateCents, waiverDailyCents, taxCents, depositReceivedCents, totalPaidCents, depositTreatment } = terms;
+  const { days, planLabel, refundableDepositCents, depositReductionCents } = estimate;
+  if (![dailyRateCents, waiverDailyCents, taxCents, depositReceivedCents, totalPaidCents].every(n => Number.isSafeInteger(n) && n >= 0 && n <= 500_000_000) ||
+      !dailyRateCents || !waiverDailyCents || !Number.isSafeInteger(days) || days < 1 ||
+      days !== Math.ceil((+end - +start) / 86400000) || !pickupLocation.trim()) return null;
+  const rentalCents = days * dailyRateCents;
+  const waiverCents = days * waiverDailyCents;
+  const chargesCents = rentalCents + waiverCents + taxCents;
+  const difference = depositReceivedCents - refundableDepositCents;
+  if (chargesCents + depositReceivedCents !== totalPaidCents || difference < 0 ||
+      (difference === 0) !== (depositTreatment === "exact") ||
+      (depositTreatment === "adjusted" && !depositReductionCents)) return null;
+  const creditCents = depositTreatment === "credit" ? difference : 0;
+  const depositCents = depositReceivedCents - creditCents;
+  const reviewCents = depositTreatment === "review" ? difference : 0;
+  const standardDeposit = (depositTreatment === "adjusted" ? depositCents : refundableDepositCents) + depositReductionCents;
+  const receipt = {
+    kind: "manual_cash_rental", currency: "USD", estimate, dailyRateCents, waiverDailyCents, rentalCents,
+    waiverCents, taxCents, chargesCents, depositTreatment, standardDeposit, depositReductionCents,
+    depositReceivedCents, depositCents, creditCents, reviewCents, totalPaidCents, balanceDueCents: 0,
+    startAt: start.toISOString(), endAt: end.toISOString(), pickupLocation,
+  };
+  const schedule = [
+    "RENTAL SCHEDULE AND CASH RECEIPT",
+    "Lessor: Dream Carz LLC",
+    "Rental start (UTC): " + receipt.startAt,
+    "Rental due-in (UTC): " + receipt.endAt,
+    "Pickup: " + pickupLocation,
+    "Mileage: " + planLabel,
+    "Rental: " + days + " days at " + usd(dailyRateCents) + " per day = " + usd(rentalCents),
+    "Collision damage waiver: " + days + " days at " + usd(waiverDailyCents) + " per day = " + usd(waiverCents),
+    "Maryland state tax: " + usd(taxCents),
+    "Total rental charges paid: " + usd(chargesCents),
+    ...(depositReductionCents ? ["Deposit after Credit Builder: " + usd(standardDeposit) + " less " +
+      usd(depositReductionCents) + " = " + usd(standardDeposit - depositReductionCents)] : []),
+    "Refundable cash deposit received: " + usd(depositCents),
+    ...(reviewCents ? ["Of that deposit, " + usd(reviewCents) + " above the reduced amount is under review by Dream Carz LLC."] : []),
+    ...(creditCents ? ["Additional cash credit owed to renter: " + usd(creditCents)] : []),
+    "Total cash received: " + usd(totalPaidCents) + " USD",
+    "Balance due for these items: $0.00. No further payment or deposit hold is required for these items.",
+  ].join("\n");
+  return { receipt, schedule };
+}

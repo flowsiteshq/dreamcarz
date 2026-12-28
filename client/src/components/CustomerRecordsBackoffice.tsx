@@ -17,6 +17,11 @@ export default function CustomerRecordsBackoffice() {
     try {
       setError("");
       const record = await getRecordLink.mutateAsync({ recordType, id });
+      // Mobile browsers can block a pop-up after the asynchronous account check.
+      if (recordType === "agreement") {
+        window.location.assign(record.url);
+        return;
+      }
       window.open(record.url, "_blank", "noopener,noreferrer");
     } catch {
       setError("This private record could not be opened. Please try again or contact DreamCarz support.");
@@ -100,7 +105,7 @@ export default function CustomerRecordsBackoffice() {
             {data?.agreements?.length ? data.agreements.map(agreement => (
               <div key={agreement.id} className="flex items-center justify-between gap-3 py-4">
                 <div className="min-w-0"><p className="truncate text-sm font-semibold">{agreement.vehicleName}</p><p className="mt-1 truncate text-xs capitalize text-gray-500">{agreement.agreementType} · Version {agreement.version} · {displayStatus(agreement.status)}</p></div>
-                {agreement.hasSignedDocument ? <button type="button" onClick={() => void openRecord("agreement", agreement.id)} className="shrink-0 text-sm font-semibold underline underline-offset-4">Open</button> : <span className="shrink-0 text-xs text-gray-400">No signed file</span>}
+                {agreement.hasSignedDocument ? <button type="button" onClick={() => void openRecord("agreement", agreement.id)} className="shrink-0 text-sm font-semibold underline underline-offset-4">Download</button> : <span className="shrink-0 text-xs text-gray-400">No signed file</span>}
               </div>
             )) : <p className="py-5 text-sm leading-6 text-gray-500">No transaction agreements are on file yet.</p>}
           </div>

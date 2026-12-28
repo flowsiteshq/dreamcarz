@@ -1,4 +1,6 @@
 import { isBusinessAgreement } from "./dreamCarzAgreement";
+import { cashRentalReceipt } from "./cashRental";
+import { readRentalEstimate } from "../shared/rentalCheckout";
 import { charlesRentalAgreementDraft, containsAgreementReviewMarkers } from "./charlesRentalAgreementDraft";
 import { formatRentalAgreementSchedule, substituteAgreementFields } from "./rentalAgreementSchedule";
 import { trustScoreRouter } from "./trustScoreRouter";
@@ -99,7 +101,7 @@ import {
   passwordResetTokens,
   appointments,
 } from "../drizzle/schema";
-import { eq, and, desc, inArray, isNotNull, isNull, notLike, or } from "drizzle-orm";
+import { eq, and, desc, inArray, isNotNull, isNull, like, notLike, or } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { filterPartnerDirectory, partnerActivationValue } from "../shared/partnerDirectory";
 import { orderServiceReportTimeline } from "../shared/serviceReportTimeline";
@@ -6304,7 +6306,7 @@ export const appRouter = router({
         const rows = await db.select().from(vehicleTransactions).where(eq(vehicleTransactions.reference, input.reference)).limit(1);
         const transaction = rows[0];
         if (!transaction) throw new TRPCError({ code: "NOT_FOUND", message: "Transaction not found." });
-        if (transaction.transactionType === "rental" && readRentalSaleQuote(transaction.pricingSnapshot) && input.agreementStatus === "signed") throw new TRPCError({code:"PRECONDITION_FAILED",message:"The customer must electronically sign the rental agreement."});
+        if (transaction.transactionType === "rental" && (transaction.paymentProvider === "manual_cash" || readRentalSaleQuote(transaction.pricingSnapshot)) && input.agreementStatus === "signed") throw new TRPCError({code:"PRECONDITION_FAILED",message:"The customer must electronically sign the rental agreement."});
         if (input.eligibilityStatus !== undefined) {
           throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Record eligibility decisions through the dedicated eligibility review so policy, rationale, and audit requirements are enforced." });
         }
@@ -6359,6 +6361,84 @@ export const appRouter = router({
         await db.update(vehicleTransactions).set({ pricingSnapshot: input.pricingSummary, cocardProductSku: input.cocardProductSku || null }).where(eq(vehicleTransactions.id, transaction.id));
         await db.insert(transactionEvents).values({ transactionId: transaction.id, actorUserId: ctx.user.id, actorType: "admin", eventType: "pricing.approved_summary_recorded", metadata: JSON.stringify({ summaryLength: input.pricingSummary.length, cocardProductSkuRecorded: Boolean(input.cocardProductSku) }) });
         return { success: true };
+      }),
+
+    // A staff-confirmed cash receipt and the matching unsigned contract are one atomic action.
+    recordManualCashRentalPayment: protectedProcedure
+      .input(z.object({
+        reference: z.string().trim().min(8).max(32),
+        expectedSnapshot: z.string().min(1).max(4096),
+        startAt: z.string().datetime(), endAt: z.string().datetime(),
+        dailyRateCents: z.number().int().positive(), waiverDailyCents: z.number().int().positive(),
+        taxCents: z.number().int().nonnegative(), depositReceivedCents: z.number().int().positive(),
+        totalPaidCents: z.number().int().positive(),
+        depositTreatment: z.enum(["exact", "review", "credit", "adjusted"]),
+        confirmed: z.literal(true),
+      }).strict())
+      .mutation(async ({ctx, input}) => {
+        if (ctx.user.role !== "admin") throw new TRPCError({code:"FORBIDDEN"});
+        const db = await getDb();
+        if (!db) throw new TRPCError({code:"SERVICE_UNAVAILABLE"});
+        return db.transaction(async lockedDb => {
+          const [t] = await lockedDb.select().from(vehicleTransactions)
+            .where(eq(vehicleTransactions.reference,input.reference)).limit(1).for("update");
+          if (!t || t.transactionType !== "rental") throw new TRPCError({code:"NOT_FOUND"});
+          if (!["manual_review","payment_pending"].includes(t.status) || t.currentStep !== "pricing" ||
+              t.paymentStatus !== "pending" || t.agreementStatus !== "draft" || t.agreementEnvelopeId ||
+              t.paymentProviderTransactionId || t.paymentProviderAuthorizationId || t.cocardCheckoutAttemptToken ||
+              t.cocardCheckoutAttemptedAt || t.cocardProductSku || t.stripePaymentIntentId || t.stripeCheckoutSessionId ||
+              t.insuranceStatus === "rejected" || t.eligibilityStatus === "ineligible" || !t.insuranceDetails ||
+              !t.contactName?.trim() || t.pricingSnapshot !== input.expectedSnapshot) {
+            throw new TRPCError({code:"CONFLICT", message:"Refresh this rental. Cash entry requires an unpaid, unquoted rental at pricing with saved insurance and mileage."});
+          }
+          const [priorQuote] = await lockedDb.select({id:transactionQuotes.id}).from(transactionQuotes).where(eq(transactionQuotes.transactionId,t.id)).limit(1);
+          const [priorAgreement] = await lockedDb.select({id:transactionAgreements.id}).from(transactionAgreements).where(eq(transactionAgreements.transactionId,t.id)).limit(1);
+          const [priorPayment] = await lockedDb.select({id:transactionEvents.id}).from(transactionEvents)
+            .where(and(eq(transactionEvents.transactionId,t.id),like(transactionEvents.eventType,"payment.%"))).limit(1);
+          if (priorQuote || priorAgreement || priorPayment) throw new TRPCError({code:"CONFLICT",message:"Reconcile the existing quote, agreement or payment activity first."});
+          const [s] = await lockedDb.select().from(transactionSchedules).where(eq(transactionSchedules.transactionId,t.id)).limit(1).for("update");
+          const saved = readRentalEstimate(t.pricingSnapshot);
+          if (!saved || !s?.requestedStartAt || !s.requestedEndAt || s.pickupMethod !== "pickup" ||
+              !s.pickupLocation || !/\bLanham\b/i.test(s.pickupLocation) || s.handoffStatus === "cancelled" ||
+              s.requestedStartAt.toISOString() !== input.startAt || s.requestedEndAt.toISOString() !== input.endAt) {
+            throw new TRPCError({code:"CONFLICT",message:"Verify the saved Lanham pickup dates and mileage plan."});
+          }
+          const enrolled = await creditBuilderEnrolled(lockedDb, t.userId);
+          const estimate = publishedRentalEstimate(t.vehicleName,saved.planId,s.requestedStartAt,s.requestedEndAt,enrolled);
+          if (!estimate || saved.days !== estimate.days || saved.refundableDepositCents !== estimate.refundableDepositCents ||
+              estimate.dailyRateCents !== saved.dailyRateCents || estimate.depositReductionCents !== saved.depositReductionCents) {
+            throw new TRPCError({code:"CONFLICT", message:"The saved estimate has changed. Refresh the mileage choice before recording cash."});
+          }
+          const cash = cashRentalReceipt(input,estimate,s.requestedStartAt,s.requestedEndAt,s.pickupLocation);
+          if (!cash) throw new TRPCError({code:"BAD_REQUEST",message:"Check the cash total and the allocation of the refundable deposit."});
+          const [template] = await lockedDb.select().from(agreementTemplates)
+            .where(and(eq(agreementTemplates.agreementType,"rental"),eq(agreementTemplates.isActive,true))).limit(1).for("update");
+          if (!template || !isBusinessAgreement(template)) throw new TRPCError({code:"PRECONDITION_FAILED",message:"The approved Dream Carz rental agreement and addendum are unavailable."});
+          const contentSnapshot = renderAgreementContent(template.content,t,cash.schedule);
+          if (!contentSnapshot.includes(cash.schedule) || contentSnapshot.includes("{{") || containsAgreementReviewMarkers(contentSnapshot)) {
+            throw new TRPCError({code:"PRECONDITION_FAILED",message:"The agreement is incomplete."});
+          }
+          const [created] = await lockedDb.insert(transactionAgreements).values({
+            transactionId:t.id,templateId:template.id,agreementType:"rental",version:template.version,
+            status:"awaiting_signature",signingMethod:"native_attestation",contentSnapshot,sentAt:new Date(),
+          });
+          const agreementId = Number(created.insertId);
+          const pricingSnapshot = JSON.stringify({...cash.receipt,agreementId});
+          // Approving a company arrangement for signing is separate from evidence of coverage at handoff.
+          await lockedDb.update(vehicleTransactions).set({
+            pricingSnapshot, paymentProvider:"manual_cash",paymentStatus:"paid",status:"agreement_pending",
+            agreementProvider:"dreamcarz_native",agreementStatus:"awaiting_signature",currentStep:"agreement",
+            insuranceStatus:t.insuranceStatus === "verified" ? "verified" : "manual_review",
+          }).where(eq(vehicleTransactions.id,t.id));
+          const actor = {transactionId:t.id,actorUserId:ctx.user.id,actorType:"admin" as const};
+          await lockedDb.insert(transactionEvents).values([
+            {...actor,eventType:"payment.manual_cash_recorded",metadata:pricingSnapshot,note:"Cash received in person, confirmed by staff. Includes refundable deposit."},
+            {...actor,eventType:"insurance.dreamcarz_arrangement_approved",note:"DreamCarz arrangement approved for agreement signing. Coverage verification remains separate for pickup."},
+            {...actor,eventType:"agreement.native_prepared",fromStatus:t.status,toStatus:"agreement_pending",
+              metadata:JSON.stringify({agreementId,templateId:template.id,version:template.version,approvalSource:"dream_carz_business",paymentSource:"manual_cash"})},
+          ]);
+          return {success:true,agreementId};
+        });
       }),
 
     verifyRentalDeposit: protectedProcedure
