@@ -38,3 +38,11 @@ export function getVehicleRentalRate(vehicle: { make: string; model: string }) {
   const rentalClass = modelClasses[`${vehicle.make} ${vehicle.model}`];
   return vehicleClasses.find(item => item.name === rentalClass);
 }
+
+export function getVehicleMileageRate(vehicle: { make: string; model: string }, planName: string) {
+  const rate = getVehicleRentalRate(vehicle);
+  if (!rate) return null;
+  if (`${vehicle.make} ${vehicle.model}` === "Chevrolet Malibu" && planName === "Unlimited") return 5900;
+  const plan = mileagePlans.find(item => item.name === planName);
+  return plan ? rate.baseCents + plan.supplementCents : null;
+}

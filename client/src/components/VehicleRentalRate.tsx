@@ -1,4 +1,4 @@
-import { dollars, getVehicleRentalRate, mileagePlans } from "@/lib/rentalRates";
+import { dollars, getVehicleMileageRate, getVehicleRentalRate, mileagePlans } from "@/lib/rentalRates";
 
 export function VehicleRentalRate({ vehicle, dark = false }: { vehicle: { make: string; model: string }; dark?: boolean }) {
   const rate = getVehicleRentalRate(vehicle);
@@ -9,7 +9,7 @@ export function VehicleRentalRate({ vehicle, dark = false }: { vehicle: { make: 
       <p className="mt-1 text-xl font-bold">From {dollars(rate.baseCents)}<span className="text-sm font-medium">/day</span></p>
       <p className="mt-1 text-xs">0 miles/day · Deposit required</p>
       <div className="mt-2 grid gap-1 text-xs">
-        {mileagePlans.slice(1).map(plan => <p key={plan.name} className="flex flex-wrap justify-between gap-x-2"><span>{plan.name}</span><span className="font-semibold">{dollars(rate.baseCents + plan.supplementCents)}/day</span></p>)}
+        {mileagePlans.slice(1).map(plan => <p key={plan.name} className="flex flex-wrap justify-between gap-x-2"><span>{plan.name}</span><span className="font-semibold">{dollars(getVehicleMileageRate(vehicle, plan.name) ?? 0)}/day</span></p>)}
       </div>
       <p className="mt-2 text-xs opacity-80">Class and final terms confirmed at booking.</p>
     </div>

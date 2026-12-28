@@ -19,7 +19,7 @@ import {
   withVehiclePreferences,
 } from "@/lib/vehiclePreferences";
 import { confirmedInventory } from "@/lib/confirmedFleet";
-import { dollars, getVehicleRentalRate, mileagePlans } from "@/lib/rentalRates";
+import { dollars, getVehicleMileageRate, getVehicleRentalRate, mileagePlans } from "@/lib/rentalRates";
 import "./fleet.css";
 
 export const allVehicles = confirmedInventory;
@@ -100,7 +100,7 @@ export default function VehicleDetail() {
                         <span>{plan.name}</span>
                         <span>
                           <b>
-                            {dollars(rate.baseCents + plan.supplementCents)}
+                            {dollars(getVehicleMileageRate(vehicle, plan.name) ?? 0)}
                           </b>{" "}
                           / day
                         </span>
