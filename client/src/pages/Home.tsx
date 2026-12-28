@@ -425,12 +425,12 @@ export default function Home() {
 <div className="pills"><span>No credit check to apply for Rent-to-Own</span><span>Build your TrustScore™</span><span>Earn toward ownership</span></div>
 </div></section>
           <div className="strip"><div className="wrap">
-<h2 className="payment-benefit-title">Every on-time, verified rental payment can:</h2>
+<h2 className="payment-benefit-title">What your rental can offer</h2>
 <div className="benefit-strip payment-benefits">
-<div><strong><span className="benefit-num">1.</span> Help build your good credit standing with Dream Carz.</strong></div>
+<div><strong><span className="benefit-num">1.</span> Build your Dream Carz TrustScore™ with verified, on-time payments.</strong></div>
 <div><strong><span className="benefit-num">2.</span> Earn eligible credits toward ownership.</strong></div>
-<div><strong><span className="benefit-num">3.</span> Explore future personal credit-building through Credit Builder™.*</strong></div>
-</div><p className="payment-note">*Credit Builder is planned; external bureau reporting is not yet active. Personal credit building requires enrollment in an eligible account with qualifying reportable payment activity. Score increases are not guaranteed. TrustScore and ownership credits are separate from personal credit bureau reporting.</p>
+<div><strong><span className="benefit-num">3.</span> Lower an eligible deposit by $100 with optional Credit Builder™ enrollment.</strong></div>
+</div><p className="payment-note">Complete enrollment in your application before we issue a quote or you request a deposit hold. Credit bureau reporting is inactive and would require separate consent.</p>
 </div></div>
 
         </div>
@@ -442,23 +442,23 @@ export default function Home() {
 <div className="question-panel"><h3>What can we help you with?</h3><div className="question-grid">
 <a  className="question concierge-trigger" data-topic="rent" href="/concierge?ask=How does Rent-to-Own work?">How does Rent-to-Own work?</a>
 <a  className="question concierge-trigger" data-topic="trust" href="/concierge?ask=How do I build my TrustScore?">How do I build my TrustScore?</a>
-<a  className="question concierge-trigger" data-topic="credit" href="/concierge?ask=How can I build personal credit?">How can I build personal credit?</a>
+<Link className="question" href="/credit-builder">How can I lower my deposit by $100?</Link>
 <a  className="question concierge-trigger" data-topic="down" href="/concierge?ask=What goes toward ownership?">What goes toward ownership?</a>
 <a  className="question concierge-trigger" data-topic="rates" href="/concierge?ask=What are the rental rates?">What are the rental rates?</a>
 <a  className="question concierge-trigger" data-topic="vehicle" href="/concierge?ask=Which vehicle is right for me?">Which vehicle is right for me?</a>
-</div><p className="question-caption">Get help with vehicles, payments, deposits, mileage, credit-building and ownership.</p></div>
+</div><p className="question-caption">Get help with vehicles, payments, deposits, mileage, Credit Builder and ownership.</p></div>
 </div></section>
 
           <section id="trustscore" className="trust"><div className="wrap trust-wrap">
-<div className="trust-copy"><p className="eyebrow">Dream Carz TrustScore™</p><h2>You don't have to bring good credit.<br/><span>Build it with us.</span></h2>
-<p>With Dream Carz TrustScore™, your rental payment performance helps establish your internal credit standing. We give you an opportunity to show us how you pay today, instead of letting your past define your future.</p>
+<div className="trust-copy"><p className="eyebrow">Dream Carz TrustScore™</p><h2>Your rental payments<br/><span>tell your story.</span></h2>
+<p>Dream Carz TrustScore™ tracks your payment history with us. Our team can review that record when you ask about ownership.</p>
 <ul className="checks">
 <li><span className="check">✓</span><span>Build your internal score through verified, consistent rental payments.</span></li>
 <li><span className="check">✓</span><span>Ask our team to review your payment history and ownership progress.</span></li>
 <li><span className="check">✓</span><span>Work toward eligibility for internal vehicle ownership review, subject to applicable requirements.</span></li>
 </ul>
 <a className="btn primary concierge-trigger"  data-topic="trust" href="/concierge?ask=How do I build my TrustScore?">Discover my path to ownership</a>
-<p className="note">TrustScore is an informational measure of reconciled rental payment reliability, not a FICO score or an external credit report. Ownership eligibility depends on applicable payment history, down payment, affordability, vehicle and lender requirements.</p>
+<p className="note">TrustScore is an internal measure of rental payment reliability. It is separate from your credit bureau file. Ownership eligibility depends on applicable payment history, down payment, affordability, vehicle and lender requirements.</p>
 </div>
 <div className="dashboard" aria-label="How Dream Carz TrustScore works">
 <div className="dash-top"><strong>Dream Carz TrustScore™</strong><span className="status">Internal</span></div>
@@ -474,12 +474,12 @@ export default function Home() {
 </div></section>
 
           <section id="credit-builder" className="credit"><div className="wrap"><div className="credit-card">
-<div><p className="eyebrow">Dream Carz Credit Builder™</p><h2>Drive today.<br/>Build credit.<br/>Own tomorrow.™</h2><p>Dream Carz Credit Builder is a planned opportunity to build personal credit history through qualifying accounts. Ask our team about internal rental payment progress and future credit-building options.</p><a className="btn light concierge-trigger"  data-topic="credit" href="/concierge?ask=How can I build personal credit?">Ask about Credit Builder</a><p className="fine">External credit bureau reporting is not yet active and is separate from TrustScore and ownership credits. Reporting depends on qualifying accounts and applicable terms; personal credit score improvements are not guaranteed.</p></div>
-<div className="credit-list"><div>Dream Carz TrustScore™ — internal payment reliability.</div><div>Ownership credits — eligible value toward a future vehicle.</div><div>Credit Builder™ — separate personal credit reporting.</div></div>
+<div><p className="eyebrow">DreamCarz Credit Builder™</p><h2>Lower your deposit<br/>by $100.</h2><p>Join during your rental or rent-to-own application before we issue your quote or you request a deposit hold. Only drivers who join enter the last four digits of their Social Security number. You can skip enrollment and continue with the standard deposit.</p><Link className="btn light" href="/credit-builder">See how to enroll</Link><p className="fine">The reduction applies to eligible deposits. Credit bureau reporting is inactive and would require your separate consent. A credit score increase is not guaranteed.</p></div>
+<div className="credit-list"><div>Dream Carz TrustScore™ tracks your payment history with us.</div><div>Ownership credits can count toward a future vehicle under your agreement.</div><div>Credit Builder™ reduces your eligible deposit by $100. Your rental rate stays the same.</div></div>
 </div></div></section>
 
           <section className="compare"><div className="wrap"><div className="section-heading"><div><p className="eyebrow">A different way to drive</p><h2>Not just a better rental.<br/>A better opportunity.</h2></div></div>
-<div className="table-wrap"><table><thead><tr><th>What you're working toward</th><th>Typical short-term rental</th><th>Dream Carz Rent-to-Own</th></tr></thead><tbody><tr><td>Use of a rental vehicle</td><td>Yes</td><td>Yes</td></tr><tr><td>Eligible rental payments toward future ownership</td><td>Not typically included</td><td>Up to 50%, subject to agreement</td></tr><tr><td>Internal payment-performance tracking toward ownership</td><td>Not typically included</td><td>Build your Dream Carz TrustScore™</td></tr><tr><td>Personal credit-building opportunity</td><td>Not typically included</td><td>Planned Credit Builder™ — qualifying accounts</td></tr></tbody></table></div>
+<div className="table-wrap"><table><thead><tr><th>What you're working toward</th><th>Typical short-term rental</th><th>Dream Carz Rent-to-Own</th></tr></thead><tbody><tr><td>Use of a rental vehicle</td><td>Yes</td><td>Yes</td></tr><tr><td>Eligible rental payments toward future ownership</td><td>Not typically included</td><td>Up to 50%, subject to agreement</td></tr><tr><td>Internal payment-performance tracking toward ownership</td><td>Not typically included</td><td>Build your Dream Carz TrustScore™</td></tr><tr><td>Credit Builder™ deposit reduction</td><td>Not typically included</td><td>$100 on eligible deposits with optional enrollment</td></tr></tbody></table></div>
 </div></section>
 
           <section><div className="wrap faq"><div><p className="eyebrow">Your questions, answered</p><h2>Ready to make your next move?</h2><p className="note">Ask our personal Concierge about any question, and discover how Dream Carz can help you move forward.</p><a className="btn primary concierge-trigger"  data-topic="general" style={{marginTop:"20px"}} href="/concierge">Ask our Concierge</a></div><div>

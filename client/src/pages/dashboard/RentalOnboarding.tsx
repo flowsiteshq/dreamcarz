@@ -132,12 +132,13 @@ function fieldError(condition: boolean, message: string) {
 export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: boolean }) {
   const { user, loading } = useAuth();
   const applicationType = rentToOwn ? "rent_to_own" as const : "rental" as const;
-  const preferences = useMemo(() => readVehiclePreferences(new URLSearchParams(rentToOwn ? window.location.search : "")), [rentToOwn]);
+  const search = typeof window === "undefined" ? "" : window.location.search;
+  const preferences = useMemo(() => readVehiclePreferences(new URLSearchParams(search)), [search]);
   const selectedVehicleId = rentToOwn ? new URLSearchParams(window.location.search).get("vehicle") : null;
   const selectedVehicle = confirmedInventory.find(vehicle => vehicle.id === selectedVehicleId);
   const rentToOwnPath = withVehiclePreferences(
     selectedVehicle ? `/dashboard/rent-to-own-application?vehicle=${encodeURIComponent(selectedVehicle.id)}` : "/dashboard/rent-to-own-application",
-    new URLSearchParams(window.location.search),
+    new URLSearchParams(search),
     "rent-to-own",
   );
   const programTitle = rentToOwn ? "Rent-to-Own Application" : "Rental Setup";
@@ -165,6 +166,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
     ...blankForm,
     pickupLocation: preferences.rentalPickup || blankForm.pickupLocation,
     requestedStartDate: preferences.start,
+    requestedEndDate: rentToOwn ? "" : preferences.end,
   }));
   const [consents, setConsents] = useState({ identity: false, liveness: false, rentalTerms: false });
   const [livenessCompleted, setLivenessCompleted] = useState(false);
@@ -223,7 +225,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
       rentalPurpose: application.rentalPurpose || "",
       pickupLocation: application.pickupLocation || preferences.rentalPickup || blankForm.pickupLocation,
       requestedStartDate: application.requestedStartDate || preferences.start,
-      requestedEndDate: application.requestedEndDate || "",
+      requestedEndDate: rentToOwn ? "" : application.requestedEndDate || preferences.end || "",
     });
     setUploadedDocuments(new Set(documents.map(document => document.documentType)));
     setLivenessCompleted(application.verificationProvider === "aws_face_liveness" && application.identityVerificationStatus === "manual_review");
@@ -395,6 +397,8 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
   const startAwsFaceLiveness = trpc.rentalOnboarding.startAwsFaceLiveness.useMutation();
   const requestAwsFaceLivenessBrowserCredentials = trpc.rentalOnboarding.requestAwsFaceLivenessBrowserCredentials.useMutation();
   const checkAwsFaceLiveness = trpc.rentalOnboarding.checkAwsFaceLiveness.useMutation();
+  const cameraBusy = startAwsFaceLiveness.isPending || requestAwsFaceLivenessBrowserCredentials.isPending || checkAwsFaceLiveness.isPending;
+  const hasCameraSession = application?.verificationProvider === "aws_face_liveness" || startAwsFaceLiveness.data?.started === true;
 
   const startLivenessCheck = async () => {
     if (!consents.liveness) {
@@ -414,11 +418,15 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
   };
 
   const finishLivenessCheck = async () => {
+    if (checkAwsFaceLiveness.isPending || livenessCompleted) return;
     try {
+      setDocumentError("");
       const result = await checkAwsFaceLiveness.mutateAsync(applicationQueryInput);
       setLivenessCredentials(null);
       if (!result.completed) {
-        setDocumentError("The live camera check is still processing. Please try again shortly.");
+        setDocumentError(result.configured
+          ? "Your camera result isn’t ready. Check the result again in a moment, or restart the camera check."
+          : "The live camera check is temporarily unavailable. Contact DreamCarz for manual review.");
         return;
       }
       setLivenessCompleted(true);
@@ -457,8 +465,9 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
   const inputClass = "w-full bg-white border border-gray-200 rounded-2xl px-4 py-3.5 text-[14px] text-black outline-none transition-colors placeholder:text-gray-300 focus:border-black";
   const labelClass = "mb-2 block text-[12px] font-semibold text-black";
 
-  if (rentToOwn && !loading && !user) {
-    return <Redirect to={`/login?next=${encodeURIComponent(rentToOwnPath)}`} />;
+  if (!loading && !user) {
+    const next = rentToOwn ? rentToOwnPath : withVehiclePreferences("/dashboard/rental-setup", new URLSearchParams(search), "rent");
+    return <Redirect to={`/login?next=${encodeURIComponent(next)}`} />;
   }
 
   if (rentToOwn && (isAwaitingReview || isApproved)) {
@@ -683,7 +692,19 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
                         <div><p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#a7770c]">Primary identity check</p><p id="rental-face-liveness-title" className="mt-1 text-lg font-bold text-black">Amazon Face Liveness</p><p className="mt-1 text-xs leading-5 text-gray-600">Use the guided camera challenge to prove you are physically present. DreamCarz does not store a facial template or liveness video, and a successful result still goes to separate manual identity review.</p></div>
                       </div>
                       <label className="mt-5 flex items-start gap-3 rounded-xl border border-[#ead9a6] bg-white p-4 text-sm leading-6 text-gray-700"><input checked={consents.liveness} onChange={event => setConsents(current => ({ ...current, liveness: event.target.checked }))} type="checkbox" className="mt-1 h-4 w-4 accent-black" /><span>I consent to the Amazon Face Liveness camera check for identity verification. If the camera check cannot be completed, my application may require authorized manual review.</span></label>
-                      {livenessCredentials ? <div className="mt-4"><AwsFaceLivenessCheck region={livenessCredentials.region} sessionId={livenessCredentials.sessionId} credentials={livenessCredentials.credentials} onAnalysisComplete={finishLivenessCheck} onError={message => { setLivenessCredentials(null); setDocumentError(message); }} onCancel={() => setLivenessCredentials(null)} /></div> : <button type="button" onClick={() => void startLivenessCheck()} disabled={startAwsFaceLiveness.isPending || requestAwsFaceLivenessBrowserCredentials.isPending || livenessCompleted || !consents.liveness} className="mt-4 inline-flex h-12 items-center gap-2 rounded-full bg-black px-5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{startAwsFaceLiveness.isPending || requestAwsFaceLivenessBrowserCredentials.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : livenessCompleted ? <CheckCircle2 size={16} /> : <ScanFace size={16} />} {livenessCompleted ? "Face Liveness completed" : "Begin Face Liveness camera check"}</button>}
+                      {livenessCredentials ? <div className="mt-4"><AwsFaceLivenessCheck region={livenessCredentials.region} sessionId={livenessCredentials.sessionId} credentials={livenessCredentials.credentials} onAnalysisComplete={finishLivenessCheck} onError={message => { setLivenessCredentials(null); setDocumentError(message); }} onCancel={() => setLivenessCredentials(null)} /></div> : (
+                        <div className="mt-4 flex flex-wrap items-center gap-4">
+                          {hasCameraSession && !livenessCompleted && (
+                            <button type="button" disabled={cameraBusy} onClick={() => void finishLivenessCheck()} className="text-sm font-semibold underline underline-offset-4 disabled:opacity-50">
+                              {checkAwsFaceLiveness.isPending ? "Checking camera result…" : "Check camera result"}
+                            </button>
+                          )}
+                          <button type="button" onClick={() => void startLivenessCheck()} disabled={cameraBusy || livenessCompleted || !consents.liveness} className="inline-flex h-12 items-center gap-2 rounded-full bg-black px-5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
+                            {cameraBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : livenessCompleted ? <CheckCircle2 size={16} /> : <ScanFace size={16} />}
+                            {livenessCompleted ? "Face Liveness completed" : hasCameraSession ? "Restart camera check" : "Begin Face Liveness camera check"}
+                          </button>
+                        </div>
+                      )}
                     </section>
 
                     <div className="grid sm:grid-cols-2 gap-3">
@@ -708,7 +729,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
                       })}
                     </div>
                     <div className="rounded-2xl border border-gray-100 bg-white p-4 flex gap-3"><LockKeyhole size={17} className="text-gray-400 shrink-0 mt-0.5" /><p className="text-[11px] leading-5 text-gray-400">License images are stored privately for eligibility review. The Amazon Face Liveness stream is used for the provider check; DreamCarz stores only the provider status and opaque session reference.</p></div>
-                    {documentError && <p className="rounded-xl bg-red-50 px-4 py-3 text-[12px] text-red-600">{documentError}</p>}
+                    {documentError && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-[12px] text-red-600">{documentError}</p>}
                   </div>
                 )}
 

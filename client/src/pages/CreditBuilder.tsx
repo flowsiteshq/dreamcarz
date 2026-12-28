@@ -19,18 +19,18 @@ export default function CreditBuilder() {
   const [consent, setConsent] = useState(false);
   const [reference, setReference] = useState("");
   const [error, setError] = useState("");
-  const join = trpc.supportRequests.contact.useMutation();
+  const contact = trpc.supportRequests.contact.useMutation();
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (join.isPending) return;
+    if (contact.isPending) return;
     setError("");
     if (!consent) {
       setError("Please confirm that we may contact you about the program.");
       return;
     }
     try {
-      const result = await join.mutateAsync({
+      const result = await contact.mutateAsync({
         name,
         email,
         phone,
@@ -62,17 +62,36 @@ export default function CreditBuilder() {
           <div className="dc-wrap dc-credit-hero-grid">
             <div className="dc-credit-hero-copy">
               <p className="dc-eyebrow">
-                Dream Carz Credit Builder™
+                DreamCarz Credit Builder™
               </p>
               <h1 className="dc-title">
-                Your past doesn't have to <em>define your future.</em>
+                Lower your deposit <em>by $100.</em>
               </h1>
               <p>
-                Our Credit Builder program aims to help you build
-                personal credit history through qualifying accounts as you work
-                toward owning a vehicle.
+                Choose Credit Builder in your rental or rent-to-own application.
+                Complete enrollment before we issue your quote or you request
+                a deposit hold to reduce your eligible deposit by $100.
+                Your rental rate stays the same.
               </p>
-              <a className="dc-credit-skip" href="#priority-list">
+              <p>
+                Only drivers who join need to enter the last four digits of
+                their Social Security number. You can skip this step and
+                continue with the standard deposit.
+              </p>
+              <p className="dc-credit-disclosure">
+                <strong>Credit bureau reporting is inactive.</strong> DreamCarz
+                would ask for your separate consent before reporting any
+                payments. A credit score increase is not guaranteed.
+              </p>
+              <div className="mt-5 flex flex-wrap gap-3">
+                <Link href="/dashboard/rental-setup" className="dc-btn dc-dark">
+                  Apply for a rental <ArrowRight size={17} aria-hidden />
+                </Link>
+                <Link href="/dashboard/rent-to-own-application" className="dc-btn dc-outline">
+                  Apply for rent-to-own <ArrowRight size={17} aria-hidden />
+                </Link>
+              </div>
+              <a className="dc-credit-skip" href="#request-details">
                 Request details <ArrowDown size={17} aria-hidden />
               </a>
               <img
@@ -81,26 +100,20 @@ export default function CreditBuilder() {
                 height={1150}
                 alt="A smiling driver holding her keys beside a white SUV with a red bow"
               />
-              <p className="dc-credit-disclosure">
-                <strong>Credit bureau reporting is pending approval. No payments are currently submitted to credit bureaus through DreamCarz.</strong> This form does not enroll you in reporting. Pricing,
-                eligibility, credit bureau participation and program benefits
-                are subject to final confirmation. Credit score improvements are
-                not guaranteed.
-              </p>
             </div>
-            <div className="dc-credit-form" id="priority-list">
+            <div className="dc-credit-form" id="request-details">
               <h2>Request details</h2>
               <p>
-                Ask about qualifying accounts, terms and reporting. No payment or credit check is required to
-                register interest.
+                Use this form to ask our team about the program. Please leave
+                out all Social Security number digits.
               </p>
               {reference ? (
                 <div role="status">
                   <CheckCircle2 size={25} className="mb-2 text-green-700" />
                   <strong>We received your request.</strong>
                   <p>
-                    We have recorded your interest. Our team can contact you
-                    with program updates.
+                    Our team can contact you with details. To enroll, choose
+                    Credit Builder in your application.
                   </p>
                   <p>Reference: {reference}</p>
                   <Link
@@ -156,7 +169,7 @@ export default function CreditBuilder() {
                     />
                     <span>
                       I agree that DreamCarz may contact me about Credit Builder
-                      and program availability. See the{" "}
+                      details. See the{" "}
                       <Link href="/privacy-policy">Privacy Policy</Link>.
                     </span>
                   </label>
@@ -164,34 +177,31 @@ export default function CreditBuilder() {
                   <button
                     type="submit"
                     className="dc-btn dc-credit-cta"
-                    disabled={join.isPending}
+                    disabled={contact.isPending}
                   >
-                    {join.isPending ? "Sending…" : "Request details"}{" "}
+                    {contact.isPending ? "Sending…" : "Request details"}{" "}
                     <ArrowRight size={18} />
                   </button>
                   <p className="text-xs text-gray-500">
-                    Registering interest is free and does not enroll you in a
-                    financial product or authorize credit reporting. No
-                    sensitive financial or identification information is
-                    required.
+                    Requesting details does not enroll you, reduce your
+                    deposit or authorize credit reporting.
                   </p>
                 </form>
               )}
             </div>
           </div>
         </section>
-        <section className="dc-wrap dc-credit-details"><Link className="dc-btn dc-dark" href="/concierge?ask=How can I build personal credit?">Ask our AI Concierge</Link>
+        <section className="dc-wrap dc-credit-details">
           <h2>
-            Drive today. Build credit. <em>Own tomorrow.™</em>
+            What changes <em>when you join?</em>
           </h2>
           <div className="dc-credit-details-grid">
             <article>
               <ChartNoAxesCombined aria-hidden />
-              <h3>Personal credit</h3>
+              <h3>Your deposit</h3>
               <p>
-                Qualifying reported payments may help
-                you establish a personal credit history through qualifying
-                accounts and track your payment progress.
+                For example, an eligible $300 deposit drops to $200.
+                Existing quotes and previously requested holds stay unchanged.
               </p>
             </article>
             <article>

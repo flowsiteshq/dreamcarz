@@ -4,11 +4,13 @@ import DashboardShell from "@/components/DashboardShell";
 import CustomerRecordsBackoffice from "@/components/CustomerRecordsBackoffice";
 import InsuranceProofUpload from "@/components/InsuranceProofUpload";
 import { AwsFaceLivenessCheck } from "@/components/AwsFaceLivenessCheck";
+import { CreditBuilderChoice } from "@/components/CreditBuilderChoice";
+import { TRANSACTION_MEMBERSHIP_PLANS } from "@shared/transactionLifecycle";
 import { trpc } from "@/lib/trpc";
 import type { AwsCredentials } from "@aws-amplify/ui-react-liveness";
 import { ArrowRight, BadgeCheck, CalendarClock, CheckCircle2, CircleAlert, ClipboardCheck, FilePenLine, Loader2, LockKeyhole, MapPin, ShieldCheck, Upload, UserRound } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useLocation } from "wouter";
+import { Link, Redirect, useLocation, useSearchParams } from "wouter";
 
 const rentalSteps = [["vehicle", "Vehicle selected"], ["dates", "Dates & handoff"], ["profile", "Profile & address"], ["contact_verification", "Phone & email"], ["identity", "Identity & license"], ["eligibility", "Driving eligibility"], ["insurance", "Insurance & protection"], ["additional_drivers", "Additional drivers"], ["membership", "Membership review"], ["pricing", "Pricing & deposit"], ["payment", "Payment method"], ["review", "Review & authorization"], ["agreement", "Rental agreement"], ["confirmation", "Confirmation"], ["pickup", "Pickup or delivery"], ["active_rental", "Active rental"], ["return", "Return & inspection"], ["settlement", "Final settlement"]] as const;
 const purchaseSteps = [["vehicle", "Vehicle selected"], ["profile", "Profile & address"], ["identity", "Identity verification"], ["trade_in", "Trade-in"], ["payment_path", "Cash or finance"], ["financing", "Financing review"], ["down_payment", "Down payment"], ["insurance", "Insurance"], ["review", "Review & authorization"], ["agreement", "Purchase documents"], ["confirmation", "Confirmation"], ["delivery", "Delivery or pickup"]] as const;
@@ -40,10 +42,9 @@ function RentalScheduleStage({ form, error, saving, onChange, onSubmit }: { form
 }
 
 export default function TransactionOnboarding() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const [, setLocation] = useLocation();
-  const search = typeof window === "undefined" ? "" : window.location.search;
-  const parameters = useMemo(() => new URLSearchParams(search), [search]);
+  const [parameters] = useSearchParams();
   const reference = parameters.get("ref") ?? "";
   const preferences = useMemo(() => vehiclePreferences(parameters), [parameters]);
   const intent = parameters.get("intent") === "purchase" ? "purchase" : parameters.get("intent") === "rental" ? "rental" : null;
@@ -311,6 +312,21 @@ export default function TransactionOnboarding() {
     }
   };
 
+  if (!loading && !user) {
+    // Carry only rental selectors through sign-in. Never forward payment return values.
+    const rental = new URLSearchParams();
+    if (/^DCR-[A-Za-z0-9_-]{4,28}$/.test(reference)) {
+      rental.set("ref", reference);
+    } else if (!reference && intent === "rental" && /^[a-z0-9-]{1,90}$/.test(vehicleId)) {
+      rental.set("intent", "rental");
+      rental.set("vehicle", vehicleId);
+      if (membershipPlan && TRANSACTION_MEMBERSHIP_PLANS.some(plan => plan === membershipPlan)) rental.set("plan", membershipPlan);
+    }
+    if (rental.size) {
+      const next = withVehiclePreferences("/dashboard/transactions?" + rental.toString(), parameters, "rent");
+      return <Redirect to={`/login?next=${encodeURIComponent(next)}`} />;
+    }
+  }
   if (!user) return <DashboardShell title="Transaction onboarding"><div /></DashboardShell>;
 
   if (!reference && intent && vehicleId) return <DashboardShell title="Transaction onboarding"><div className="mx-auto grid max-w-2xl place-items-center py-20 text-center"><Loader2 className="h-8 w-8 animate-spin text-[#a8832d]" /><h2 className="mt-6 font-display text-3xl font-bold">Preparing your transaction</h2><p className="mt-3 max-w-md text-sm leading-6 text-gray-500">We are securely creating your saved rental or purchase path.</p>{startTransaction.error && <><p className="mt-5 max-w-md text-sm leading-6 text-red-600">{startTransaction.error.message}</p><Link href="/fleet" className="mt-5 inline-flex text-sm font-semibold underline underline-offset-4">Return to confirmed inventory</Link></>}</div></DashboardShell>;
@@ -415,6 +431,10 @@ export default function TransactionOnboarding() {
               </>
             )}
           </section>
+
+          {transaction.transactionType === "rental" && !transaction.pricingSnapshot &&
+            !["completed", "canceled", "declined"].includes(transaction.status) &&
+            <CreditBuilderChoice applicationType="rental" />}
 
           <div className="border-t border-gray-200 pt-5">
             {documentError && <p role="alert" className="mb-3 text-sm text-red-700">{documentError}</p>}

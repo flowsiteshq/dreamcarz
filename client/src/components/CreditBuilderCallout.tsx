@@ -11,28 +11,31 @@ export default function CreditBuilderCallout() {
       <div className="dc-wrap dc-credit-promo-grid">
         <div>
           <p className="dc-eyebrow">
-            Dream Carz Credit Builder™
+            DreamCarz Credit Builder™
           </p>
           <h2 id="dc-credit-promo-title">
-            Drive today. Build credit.
+            Lower your deposit
             <br />
-            <em>Own tomorrow.™</em>
+            <em>by $100.</em>
           </h2>
           <p>
-            Our program can help you build personal credit history
-            through qualifying accounts as you work toward your next vehicle.
+            Complete optional enrollment in your rental or rent-to-own
+            application before we issue your quote or you request a deposit
+            hold. Your rental rate stays the same.
           </p>
           <Link href="/credit-builder" className="dc-btn dc-dark">
-            Request details <ArrowUpRight size={19} />
+            See how to enroll <ArrowUpRight size={19} />
           </Link>
         </div>
         <div className="dc-credit-promo-benefits">
           <article>
             <ChartNoAxesCombined aria-hidden />
             <div>
-              <h3>Build your credit</h3>
+              <h3>Choose whether to join</h3>
               <p>
-                Personal credit history through eligible account reporting.
+                To enroll, enter only the last four digits of your Social
+                Security number in the application. You can also skip enrollment
+                and continue with the standard deposit.
               </p>
             </div>
           </article>
@@ -48,10 +51,9 @@ export default function CreditBuilderCallout() {
           </article>
         </div>
         <p className="dc-credit-notice">
-          Coming soon. Pricing, eligibility, credit bureau participation and
-          program benefits are subject to final confirmation. Credit score
-          improvements are not guaranteed. DreamCarz ownership credits are
-          separate from personal credit bureau reporting.
+          The $100 reduction applies to eligible deposits. Credit bureau
+          reporting is inactive and would require your separate consent.
+          A credit score increase is not guaranteed.
         </p>
       </div>
     </section>

@@ -1012,7 +1012,7 @@ export const metaLeadTestRuns = mysqlTable("meta_lead_test_runs", {
 
 // ── Rental Onboarding & Identity Verification ───────────────────────────────
 
-// Only opaque correlation and evidence timestamps. SSNs stay on the enrollment provider's site.
+// Opaque account-bound match token for local memberships. verifiedAt is reserved for hosted verification.
 export const creditBuilderEnrollments = mysqlTable("credit_builder_enrollments", {
   userId: int("userId").primaryKey(),
   reference: varchar("reference", { length: 64 }).notNull().unique(),

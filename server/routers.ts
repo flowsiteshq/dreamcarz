@@ -354,12 +354,13 @@ function containsRestrictedSupportContent(value: string) {
   const likelyCardNumber = /\d{13,19}/.test(digitsOnly);
   const likelyPassword = /\b(?:password|passcode|pin)\b\s*(?:is|:|=)\s*\S+/i.test(value);
   const likelyLicenseNumber = /\b(?:driver'?s?\s*licen[cs]e|dl)\s*(?:number|no\.?|#|:|=)\s*(?::|=)?\s*[a-z0-9-]{4,}/i.test(value);
-  return likelyCardNumber || likelyPassword || likelyLicenseNumber;
+  const likelySsn = /(?:^|[^0-9])\d{3}[- ]?\d{2}[- ]?\d{4}(?![0-9])/.test(value);
+  return likelyCardNumber || likelyPassword || likelyLicenseNumber || likelySsn;
 }
 
 function assertSafeRestrictedContent(value: string, destination: "support message" | "operational report" | "private lead note" | "condition report") {
   if (containsRestrictedSupportContent(value)) {
-    throw new TRPCError({ code: "BAD_REQUEST", message: `Please remove payment-card numbers, passwords, and driver-license numbers before sending this ${destination}.` });
+    throw new TRPCError({ code: "BAD_REQUEST", message: `Please remove Social Security numbers, payment-card numbers, passwords and driver-license numbers before sending this ${destination}.` });
   }
 }
 
@@ -958,7 +959,7 @@ export const appRouter = router({
         };
         if (/trust[ -]?score|credit builder|build (?:my )?personal credit|guarantee ownership|ownership credits|toward ownership/i.test(input.question) && !/rent.to.own/i.test(input.question)) {
           const answer=/credit builder|build (?:my )?personal credit/i.test(input.question)
-            ? "Credit Builder is separate from renting. Only qualifying activity on an enrolled account may be reported. A score increase is never guaranteed. Contact our team to confirm eligibility and terms."
+            ? "You can join Credit Builder in your rental or rent-to-own application for a $100 lower deposit before your quote is issued or your hold is requested. Only enter the last four digits of your SSN in the optional enrollment field. Never send them in chat. Credit bureau reporting is pending and requires separate consent."
             : /toward ownership|ownership credits/i.test(input.question)
             ? "Up to 50% of eligible rental payments may count toward a future lease under your written agreement. Credits are separate from cash and do not guarantee approval."
             : "TrustScore reflects verified on-time payments, consistency, paid rental history and account standing with Dream Carz. It is separate from personal credit scores. Ownership requires individual review and is never guaranteed.";

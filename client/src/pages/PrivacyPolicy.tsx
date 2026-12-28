@@ -13,6 +13,7 @@ Please read this policy carefully. If you disagree with its terms, please discon
     content: `We collect information you provide directly to us, including:
 
 • **Personal Identifiers:** Full name, email address, phone number, mailing address, and date of birth.
+• **Optional Credit Builder enrollment** uses only the last four digits of your Social Security number to create an account-specific match code. We retain the code, enrollment date and consent version. We do not store the digits themselves. You can apply without joining. Enrollment reduces eligible new security deposits by $100. It does not authorize a credit inquiry or credit reporting. Reporting is currently inactive and would require separate consent.
 • **Account Information:** Username, password, membership tier, and membership start date.
 • **Financial Information:** Payment card details (processed securely through our payment processor; we do not store full card numbers), billing address, and transaction history.
 • **Vehicle & Program Data:** Vehicle preferences, DCP (Dream Carz Points) balance, program participation history, and booking records.
@@ -99,7 +100,7 @@ export default function PrivacyPolicy() {
   return (
     <PolicyLayout
       title={<>Privacy <em>Policy.</em></>}
-      updated="December 7, 2026"
+      updated="December 28, 2026"
       introduction="This Privacy Policy describes how DreamCarz Network collects, uses, and shares information about you when you use our website and membership services. By using our services, you agree to the collection and use of information in accordance with this policy."
       contactTitle="Questions about this policy?"
       contactLabel="Email us"
