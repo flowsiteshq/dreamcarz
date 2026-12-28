@@ -3,6 +3,10 @@ import { afterEach, expect, it, vi } from "vitest";
 import { getDb } from "./db";
 import { appRouter } from "./routers";
 
+vi.mock("./creditBuilder", async original => ({
+  ...await original<typeof import("./creditBuilder")>(),
+  creditBuilderEnrolled: vi.fn(async () => false),
+}));
 vi.mock("./db", () => ({ getDb: vi.fn() }));
 vi.mock("./rentToOwnDeposit", async original => ({
   ...await original<typeof import("./rentToOwnDeposit")>(),
@@ -32,7 +36,7 @@ it("accepts a rent-to-own application without a credit inquiry while enforcing i
   const app = { id: 11, status: "in_progress", applicationType, softCreditConsentAt: null,
     verificationProvider: "aws_face_liveness", identityVerificationStatus: "manual_review" };
   const set = vi.fn((values: Record<string, unknown>) => ({
-    where: async () => { Object.assign(app, values); },
+    where: async () => { Object.assign(app, values); return [{ affectedRows: 1 }]; },
   }));
   const select = (fields?: {documentType?: unknown}) => ({ from: () => ({
     where: () => fields?.documentType ? [{ documentType: "license_front" }] : { limit: async () => [app] },

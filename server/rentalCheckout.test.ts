@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { publishedRentalEstimate, rentalQuoteSku, readRentalSaleQuote, rentalQuoteIsPayable, validRentalChargeLines } from "../shared/rentalCheckout";
+import { publishedRentalEstimate, rentalDepositForPlan, readRentalEstimate, rentalQuoteSku, readRentalSaleQuote, rentalQuoteIsPayable, validRentalChargeLines } from "../shared/rentalCheckout";
 import { verifyRentalSaleXml, verifyRentalSale, verifyRentalHoldXml } from "./rentalSaleVerification";
 
 const start=new Date("2026-12-24T12:00:00Z"), end=(n:number)=>new Date(+start+n*86400000);
@@ -13,6 +13,18 @@ describe("Rental estimates and verified payment",()=>{
   expect(publishedRentalEstimate("2024 Chevrolet Malibu","hundred",start,end(7))).toMatchObject({chartTotalCents:31465});
   expect(publishedRentalEstimate("2024 Chevrolet Malibu","hundred",start,end(2))?.chartTotalCents).toBeNull();
   expect(publishedRentalEstimate("unknown","hundred",start,end(1))).toBeNull();
+ });
+ it.each([
+  ["zero", 40000, 30000], ["hundred", 30000, 20000], ["unlimited", 20000, 10000],
+ ] as const)("applies the verified member reduction once to the %s deposit only", (plan, standard, reduced) => {
+  const base = publishedRentalEstimate("2024 Chevrolet Malibu", plan, start, end(7))!;
+  const member = publishedRentalEstimate("2024 Chevrolet Malibu", plan, start, end(7), true)!;
+  expect(base.refundableDepositCents).toBe(standard);
+  expect(member).toEqual({ ...base, depositReductionCents: 10000, refundableDepositCents: reduced });
+  const saved = readRentalEstimate(JSON.stringify(member))!;
+  expect(rentalDepositForPlan(saved.planId, true)).toBe(reduced);
+  expect(rentalDepositForPlan(saved.planId, false)).not.toBe(saved.refundableDepositCents);
+  expect(readRentalEstimate(JSON.stringify(quote))).toBeNull();
  });
  it("requires the exact active quote and separate deposit authorization",()=>{
   const parsed=readRentalSaleQuote(JSON.stringify(quote));
@@ -29,6 +41,10 @@ describe("Rental estimates and verified payment",()=>{
  it("separately verifies a refundable authorization, never a sale or captured deposit",()=>{
   const hold=xml.replace("complete","pending").replace(quote.sku,quote.sku+"-DEPOSIT").replace(">sale<",">auth<").replace("134.85","300.00").replace("</condition>","</condition><authorization_code>1234</authorization_code>");
   expect(verifyRentalHoldXml(hold,"txn1234",quote.sku+"-DEPOSIT",30000)).toBe(true);
+  const reduced = hold.replace("300.00", "200.00");
+  expect(verifyRentalHoldXml(reduced,"txn1234",quote.sku+"-DEPOSIT",20000)).toBe(true);
+  expect(verifyRentalHoldXml(reduced,"txn1234",quote.sku+"-DEPOSIT",30000)).toBe(false);
+  expect(verifyRentalHoldXml(hold,"txn1234",quote.sku+"-DEPOSIT",20000)).toBe(false);
   expect(verifyRentalHoldXml(hold.replace(">auth<",">sale<"),"txn1234",quote.sku+"-DEPOSIT",30000)).toBe(false);
   expect(verifyRentalHoldXml(hold,"txn1234",quote.sku+"-DEPOSIT",40000)).toBe(false);
  });

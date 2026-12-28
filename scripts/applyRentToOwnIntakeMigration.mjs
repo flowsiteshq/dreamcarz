@@ -18,6 +18,7 @@ try {
     insuranceExpiry: "VARCHAR(10) NULL",
     softCreditConsentAt: "TIMESTAMP NULL",
     depositConsentAt: "TIMESTAMP NULL",
+    depositAmountCents: "INT NULL",
     depositCheckoutSku: "VARCHAR(96) NULL",
     depositHoldVerifiedAt: "TIMESTAMP NULL",
     depositGatewayTransactionId: "VARCHAR(160) NULL",
@@ -36,6 +37,10 @@ try {
       await connection.execute(`ALTER TABLE rental_applications ADD COLUMN ${name} ${definition}`);
     }
   }
+  await connection.execute('CREATE TABLE IF NOT EXISTS credit_builder_enrollments (' +
+    'userId INT PRIMARY KEY, reference VARCHAR(64) NOT NULL UNIQUE, ' +
+    "applicationType ENUM('rental','rent_to_own') NOT NULL, " +
+    'consentVersion VARCHAR(48) NOT NULL, requestedAt TIMESTAMP NOT NULL, verifiedAt TIMESTAMP NULL)');
   const [indexes] = await connection.query("SHOW INDEX FROM rental_applications");
   if (!indexes.some(index => index.Key_name === "rental_application_user_type_unique")) {
     await connection.execute("ALTER TABLE rental_applications ADD UNIQUE INDEX rental_application_user_type_unique (userId, applicationType)");

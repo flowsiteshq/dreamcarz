@@ -34,6 +34,7 @@ export default function Payments() {
       </section>
       <section className="rounded-xl border border-gray-200 bg-white p-5">
         <h3 className="text-lg font-bold">Rent-to-own security authorization</h3>
+        {data?.deposit?.depositConsentAt && <p className="mt-2 text-sm font-semibold">Requested hold of {"$" + ((data.deposit.depositAmountCents ?? 30000) / 100)}{data.deposit.depositAmountCents === 20000 ? " with the $100 Credit Builder reduction" : ""}</p>}
         <p className="mt-2 text-sm leading-6 text-gray-600">{data?.deposit?.depositHoldVerifiedAt ? `Authorization previously recorded on ${new Date(data.deposit.depositHoldVerifiedAt).toLocaleDateString()}. This is not proof of an active hold or a settled payment.` : data?.deposit?.depositConsentAt ? "Your authorization request has been recorded. Complete the protected onboarding workflow or contact the team for the next step." : "Your deposit is handled separately within the rent-to-own application."}</p>
         <Link href="/dashboard/rent-to-own-application" className="mt-3 inline-flex items-center gap-2 text-sm font-semibold underline">Open rent-to-own application <ArrowRight size={14}/></Link>
       </section>

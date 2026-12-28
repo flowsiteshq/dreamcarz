@@ -121,6 +121,13 @@ export function validateRentToOwnInsurance(input: {
 
 export const RTO_DEPOSIT_CENTS = 30000;
 export const RTO_APPLICATION_POLICY = "No credit check is required to apply for rent-to-own.";
-export const RTO_DEPOSIT_CONSENT = "I authorize a $300 temporary card hold for the security deposit, not a purchase or an immediate charge. My available card balance may be reduced until the authorization expires or is released. DreamCarz will confirm the deposit terms and any release conditions separately.";
+export function rtoDepositConsent(cents: number = RTO_DEPOSIT_CENTS) {
+  return `I authorize a $${cents / 100} temporary card hold for the security deposit. This does not authorize a purchase or an immediate charge. My available card balance may be reduced until the authorization expires or is released. DreamCarz will confirm the deposit terms and any release conditions separately.`;
+}
 
-export const RTO_DAILY_INSURANCE_CONSENT = "I authorize DreamCarz to store my payment method securely with CoCard and charge $25 USD for each day of confirmed DreamCarz-arranged insurance coverage while my vehicle is in use. Billing starts only after confirmed coverage and pickup and stops when the vehicle is returned, replacement insurance is verified, or coverage ends. This is separate from the $300 temporary authorization hold. No insurance payment is taken during this application.";
+export function rtoDailyInsuranceConsent(cents: number = RTO_DEPOSIT_CENTS) {
+  return `I authorize DreamCarz to store my payment method securely with CoCard and charge $${RENT_TO_OWN_INSURANCE_DAILY_CENTS / 100} USD for each day of confirmed DreamCarz-arranged insurance coverage while my vehicle is in use. Billing starts only after confirmed coverage and pickup and stops when the vehicle is returned, replacement insurance is verified, or coverage ends. This is separate from the $${cents / 100} temporary authorization hold. No insurance payment is taken during this application.`;
+}
+
+export const RTO_DEPOSIT_CONSENT = rtoDepositConsent();
+export const RTO_DAILY_INSURANCE_CONSENT = rtoDailyInsuranceConsent();

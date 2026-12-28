@@ -12,7 +12,9 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { SettlementStatementPanel } from "@/components/SettlementStatementPanel";
 import { HandoffAcknowledgementPanel } from "@/components/HandoffAcknowledgementPanel";
-import { publishedRentalEstimate, rentalMileagePlans, readRentalSaleQuote, rentalQuoteIsPayable, type RentalMileagePlan } from "@shared/rentalCheckout";
+import { CreditBuilderChoice } from "./CreditBuilderChoice";
+import { creditBuilderDepositCents } from "@shared/creditBuilder";
+import { publishedRentalEstimate, rentalDepositForPlan, readRentalEstimate, rentalMileagePlans, readRentalSaleQuote, rentalQuoteIsPayable, type RentalMileagePlan } from "@shared/rentalCheckout";
 import { saveHomepageConciergePrompt } from "@/lib/conciergePromptHandoff";
 
 declare global {
@@ -73,21 +75,63 @@ const sidebarLinks = [
 const money = (cents: number) => new Intl.NumberFormat("en-US", {style:"currency",currency:"USD"}).format(cents / 100);
 
 function RentalPricingPanel({ reference }: { reference: string }) {
-  const [plan, setPlan] = useState<RentalMileagePlan>("hundred");
+  const [selection, setSelection] = useState<RentalMileagePlan | null>(null);
   const [message, setMessage] = useState("");
   const query = trpc.transactions.get.useQuery({ reference }, { refetchOnWindowFocus: true });
-  const save = trpc.transactions.saveRentalPricingPreference.useMutation({onSuccess: async () => { await query.refetch(); setMessage("Mileage preference saved. DreamCarz will review your final itemized quote."); }, onError: e => setMessage(e.message)});
-  const advance = trpc.transactions.saveStep.useMutation({onSuccess: async () => { await query.refetch(); }, onError: e => setMessage(e.message)});
   const r = query.data?.transaction, schedule = query.data?.schedule;
+  const quote = readRentalSaleQuote(r?.pricingSnapshot);
+  const enrollment = trpc.creditBuilder.status.useQuery(undefined, {
+    enabled: r?.transactionType === "rental" && r.currentStep === "pricing" && !quote,
+    refetchOnWindowFocus: true,
+  });
+  const save = trpc.transactions.saveRentalPricingPreference.useMutation({
+    onSuccess: async result => {
+      await Promise.all([query.refetch(), enrollment.refetch()]);
+      setMessage("Mileage choice saved. Your separate refundable deposit is " + money(result.refundableDepositCents) + ". DreamCarz will review the final quote.");
+    },
+    onError: e => setMessage(e.message),
+  });
+  const advance = trpc.transactions.saveStep.useMutation({onSuccess: async () => { await query.refetch(); }, onError: e => setMessage(e.message)});
   if (!r || r.transactionType !== "rental" || !["pricing","payment"].includes(r.currentStep)) return null;
-  const quote = readRentalSaleQuote(r.pricingSnapshot);
   const payable = rentalQuoteIsPayable(quote, r.reference, r.cocardProductSku);
-  const estimate = schedule?.requestedStartAt && schedule?.requestedEndAt ? publishedRentalEstimate(r.vehicleName, plan, new Date(schedule.requestedStartAt), new Date(schedule.requestedEndAt)) : null;
+  const saved = readRentalEstimate(r.pricingSnapshot);
+  const plan = selection ?? saved?.planId ?? "hundred";
+  const enrolled = enrollment.data?.enrolled === true;
+  const depositChanged = saved && enrollment.data && saved.refundableDepositCents !== rentalDepositForPlan(saved.planId, enrolled);
+  const estimate = schedule?.requestedStartAt && schedule?.requestedEndAt
+    ? publishedRentalEstimate(r.vehicleName, plan, new Date(schedule.requestedStartAt), new Date(schedule.requestedEndAt), enrolled)
+    : null;
   return <section className="mx-auto mt-8 max-w-6xl rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
     <p className="text-xs font-bold uppercase tracking-wider text-[#a8832d]">Rental pricing</p>
     <h2 className="mt-2 text-2xl font-bold">{quote ? "Your itemized rental quote" : "Choose your mileage plan"}</h2>
-    {quote ? <><div className="mt-4 divide-y divide-gray-100">{query.data?.quoteLines.map(line => <div key={line.id} className="flex justify-between gap-4 py-3 text-sm"><span>{line.label}{line.isConditional ? " (separate / conditional)" : ""}</span><strong>{money(line.amountCents)}</strong></div>)}</div><p className="mt-4 text-2xl font-bold">Rental due now: {money(quote.totalDueNowCents)}</p><p className="mt-1 text-sm text-gray-600">Separate conditional items: {money(quote.conditionalTotalCents)}. Vehicle release requires staff confirmation.</p><p className="mt-2 text-xs text-gray-500">Quote valid until {new Date(quote.validUntil).toLocaleString()}</p>{r.currentStep === "pricing" && <button disabled={!payable || advance.isPending} onClick={() => advance.mutate({reference,currentStep:"payment"})} className="mt-4 rounded-lg bg-black px-5 py-3 text-sm font-semibold text-white disabled:opacity-40">Accept quote & continue</button>}{!payable && <p className="mt-3 text-sm text-red-700">This quote has expired. Contact DreamCarz for an updated quote.</p>}</> : <><div className="mt-4 grid gap-3 sm:grid-cols-3">{rentalMileagePlans.map(p => <label key={p.id} className={"rounded-lg border p-4 cursor-pointer "+(plan===p.id?"border-black bg-gray-50":"border-gray-200")}><input type="radio" name="rental-mileage" checked={plan===p.id} onChange={()=>setPlan(p.id)} className="mr-2"/><strong>{p.label}</strong><p className="mt-2 text-sm text-gray-600">+{money(p.supplementCents)}/day · {money(p.depositCents)} refundable deposit</p></label>)}</div>{estimate && <div className="mt-4 rounded-lg bg-gray-50 p-4"><p>Published daily rate: <strong>{money(estimate.dailyRateCents)}</strong></p><p>Requested duration: {estimate.days} day(s)</p><p>Published estimate: <strong>{estimate.chartTotalCents === null ? "Staff quote required for this duration" : money(estimate.chartTotalCents)}</strong></p><p className="mt-1 text-xs text-gray-600">Taxes, fees and availability are confirmed in your final quote. A separate deposit is not included in the rental payment.</p></div>}<button disabled={!estimate||save.isPending||r.currentStep!=="pricing"} onClick={()=>save.mutate({reference,plan})} className="mt-4 rounded-lg bg-black px-5 py-3 font-semibold text-white disabled:opacity-40">Save mileage & request final quote</button></>}
-    {message && <p role="status" className="mt-3 text-sm text-gray-700">{message}</p>}
+    {quote ? <><div className="mt-4 divide-y divide-gray-100">{query.data?.quoteLines.map(line => <div key={line.id} className="flex justify-between gap-4 py-3 text-sm"><span>{line.label}{line.isConditional ? " (separate / conditional)" : ""}</span><strong>{money(line.amountCents)}</strong></div>)}</div><p className="mt-4 text-2xl font-bold">Rental due now: {money(quote.totalDueNowCents)}</p><p className="mt-1 text-sm text-gray-600">Separate conditional items: {money(quote.conditionalTotalCents)}. Vehicle release requires staff confirmation.</p><p className="mt-2 text-xs text-gray-500">Quote valid until {new Date(quote.validUntil).toLocaleString()}</p>{r.currentStep === "pricing" && <button disabled={!payable || advance.isPending} onClick={() => advance.mutate({reference,currentStep:"payment"})} className="mt-4 rounded-lg bg-black px-5 py-3 text-sm font-semibold text-white disabled:opacity-40">Accept quote & continue</button>}{!payable && <p className="mt-3 text-sm text-red-700">This quote has expired. Contact DreamCarz for an updated quote.</p>}</> : <>
+      {r.currentStep === "pricing" && <CreditBuilderChoice applicationType="rental" />}
+      {depositChanged && <p role="status" className="mt-3 text-sm font-semibold text-[#890a2a]">Your deposit has changed. Save your mileage choice again for an updated quote.</p>}
+      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        {rentalMileagePlans.map(p => (
+          <label key={p.id} className={"rounded-lg border p-4 cursor-pointer "+(plan===p.id?"border-black bg-gray-50":"border-gray-200")}>
+            <input type="radio" name="rental-mileage" checked={plan===p.id} onChange={()=>{setSelection(p.id); setMessage("");}} className="mr-2"/>
+            <strong>{p.label}</strong>
+            <p className="mt-2 text-sm text-gray-600">+{money(p.supplementCents)}/day</p>
+            <p className="mt-1 text-sm text-gray-700">
+              {enrolled && <del className="mr-1 text-gray-500">{money(p.depositCents)}</del>}
+              <strong>{money(creditBuilderDepositCents(p.depositCents, enrolled))}</strong> refundable deposit
+            </p>
+          </label>
+        ))}
+      </div>
+      {estimate && <div className="mt-4 rounded-lg bg-gray-50 p-4">
+        <p>Published daily rate: <strong>{money(estimate.dailyRateCents)}</strong></p>
+        <p>Requested duration: {estimate.days} day(s)</p>
+        <p>Published estimate: <strong>{estimate.chartTotalCents === null ? "Staff quote required for this duration" : money(estimate.chartTotalCents)}</strong></p>
+        <p>Separate refundable deposit: <strong>{money(estimate.refundableDepositCents)}</strong>
+          {estimate.depositReductionCents > 0 && <span className="ml-1 text-sm text-[#890a2a]">({money(estimate.depositReductionCents)} reduction applied)</span>}
+        </p>
+        <p className="mt-1 text-xs text-gray-600">Taxes, fees and availability are confirmed in your final quote. The deposit is held separately from the rental payment.</p>
+      </div>}
+      <button disabled={!estimate || save.isPending || r.currentStep !== "pricing"} onClick={() => save.mutate({reference,plan})} className="mt-4 rounded-lg bg-black px-5 py-3 font-semibold text-white disabled:opacity-40">Save mileage & request final quote</button>
+    </>}
+    {message && (quote || !depositChanged) && <p role="status" className="mt-3 text-sm text-gray-700">{message}</p>}
   </section>;
 }
 
@@ -390,7 +434,7 @@ export default function DashboardShell({ children, title }: DashboardShellProps)
         <main className="dc-account-content">
           {children}
           {location.startsWith("/dashboard/transactions") && transactionReference && <details className="mx-auto mt-8 max-w-3xl border-t border-gray-200 pt-5"><summary className="cursor-pointer text-sm font-semibold">Privacy options</summary><p className="mt-3 text-xs leading-5 text-gray-500">Need to change your mind about identity processing? Withdrawing consent pauses this transaction and routes it to manual review. You may also request record deletion; DreamCarz will first evaluate applicable legal and retention obligations.</p><div className="mt-3 flex flex-wrap gap-3"><button type="button" disabled={withdrawal.isPending} onClick={() => void withdrawIdentityConsent("identity_document")} className="text-xs font-semibold underline underline-offset-4 disabled:opacity-50">Withdraw license-document consent</button><button type="button" disabled={withdrawal.isPending} onClick={() => void withdrawIdentityConsent("identity_biometric")} className="text-xs font-semibold underline underline-offset-4 disabled:opacity-50">Withdraw biometric consent</button><button type="button" disabled={deletionRequest.isPending} onClick={() => void requestIdentityDeletion()} className="text-xs font-semibold underline underline-offset-4 disabled:opacity-50">Request identity-record deletion</button></div>{withdrawal.error && <p className="mt-3 text-xs text-red-600">{withdrawal.error.message}</p>}{deletionRequest.error && <p className="mt-3 text-xs text-red-600">{deletionRequest.error.message}</p>}</details>}
-          {location.startsWith("/dashboard/transactions") && transactionReference && <RentalPricingPanel reference={transactionReference} />}
+          {location.startsWith("/dashboard/transactions") && transactionReference && <RentalPricingPanel key={transactionReference} reference={transactionReference} />}
           {location.startsWith("/dashboard/transactions") && transactionReference && <PaymentMethodSetupLauncher reference={transactionReference} />}
           {location.startsWith("/dashboard/transactions") && transactionReference && <RentalConditionReportPanel reference={transactionReference} />}
           {location.startsWith("/dashboard/transactions") && transactionReference && <HandoffAcknowledgementPanel reference={transactionReference} />}

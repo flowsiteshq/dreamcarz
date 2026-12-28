@@ -1,4 +1,4 @@
-import { rentalQuoteSku, readRentalSaleQuote } from "@shared/rentalCheckout";
+import { rentalQuoteSku, readRentalSaleQuote, readRentalEstimate } from "@shared/rentalCheckout";
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 
@@ -16,11 +16,20 @@ function formattedCurrency(cents?: number | null) {
 }
 
 export function TransactionQuoteManager({ detail }: { detail: any }) {
+  // A fresh draft prevents a previous estimate's amount from surviving a refetch.
+  return <QuoteDraft key={JSON.stringify([detail.transaction.reference, detail.transaction.pricingSnapshot])} detail={detail} />;
+}
+
+function QuoteDraft({ detail }: { detail: any }) {
   const utils = trpc.useUtils();
   const rental = detail.transaction.transactionType === "rental";
   const [confirmed, setConfirmed] = useState(false);
   const [lines, setLines] = useState<QuoteLineDraft[]>(() => {
-    try { const e = JSON.parse(detail.transaction.pricingSnapshot || "{}"); if (rental && e.kind === "published_rental_estimate") return [{lineType:"base_rental",label:"Rental · "+e.planLabel,amount:e.chartTotalCents == null ? "" : String(e.chartTotalCents/100),isConditional:false},{lineType:"deposit_authorization", label:"Refundable deposit (separate authorization)",amount:String(e.refundableDepositCents/100),isConditional:true}]; } catch {}
+    const e = rental && readRentalEstimate(detail.transaction.pricingSnapshot);
+    if (e) return [
+      { lineType:"base_rental", label:"Rental · "+e.planLabel, amount:e.chartTotalCents == null ? "" : String(e.chartTotalCents/100), isConditional:false },
+      { lineType:"deposit_authorization", label:e.depositReductionCents ? "Refundable deposit ($100 reduction applied)" : "Refundable deposit (separate authorization)", amount:String(e.refundableDepositCents/100), isConditional:true },
+    ];
     return [blankQuoteLine];
   });
   const [sku, setSku] = useState(rental ? rentalQuoteSku(detail.transaction.reference, Math.max(0,...(detail.quotes??[]).map((q:any)=>q.version))+1) : detail.transaction.cocardProductSku || "");

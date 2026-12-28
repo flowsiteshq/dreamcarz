@@ -5,7 +5,9 @@ import { creditReportingSimulationRouter } from "./creditReportingSimulationRout
 import { rentToOwnInsuranceReady } from "./rentToOwnInsuranceBilling";
 import { BILLING_TIMEZONES, isValidBillingDate, localBillingDate } from "@shared/rentToOwnBilling";
 import { createRentToOwnDepositProduct, rentToOwnDepositReady, verifyRentToOwnHold } from "./rentToOwnDeposit";
-import { RTO_APPLICATION_POLICY, validateRentToOwnInsurance } from "@shared/rentalOnboarding";
+import { creditBuilderRouter, creditBuilderEnrolled } from "./creditBuilder";
+import { creditBuilderDepositCents } from "@shared/creditBuilder";
+import { RTO_DEPOSIT_CENTS, RTO_APPLICATION_POLICY, validateRentToOwnInsurance } from "@shared/rentalOnboarding";
 import {intake,inquiryStatus,gatedGuide} from "./intake";
 import { fleetTicketsRouter } from "./fleetTickets";
 import { COOKIE_NAME, DIRECT_SESSION_COOKIE, DIRECT_SESSION_MAX_AGE_MS } from "@shared/const";
@@ -119,7 +121,7 @@ import { canMemberCancelReservation, hasValidReservationDateRange } from "../sha
 import { hasCompleteRentalInquiry, vehicleInquiryReferencePrefix } from "../shared/vehicleInquiry";
 import { createStripeIdentityVerificationSession, getIdentityProviderStatus } from "./identityProvider";
 import { createAwsFaceLivenessBrowserCredentials, createAwsFaceLivenessSession, getAwsFaceLivenessResult, getAwsFaceLivenessStatus } from "./awsFaceLiveness";
-import { publishedRentalEstimate, readRentalSaleQuote, rentalQuoteIsPayable, rentalQuoteSku, validRentalChargeLines } from "../shared/rentalCheckout";
+import { publishedRentalEstimate, rentalDepositForPlan, readRentalSaleQuote, rentalQuoteIsPayable, rentalQuoteSku, validRentalChargeLines } from "../shared/rentalCheckout";
 import { verifyRentalSale, verifyRentalHold } from "./rentalSaleVerification";
 import { cocardPaymentSetupBlocker, getPaymentProviderStatus, verifyCoCardCheckoutReturn } from "./paymentProvider";
 import { invokeLLM, listLLMModels } from "./_core/llm";
@@ -547,6 +549,7 @@ async function hasVerifiedRentalDeposit(db: NonNullable<Awaited<ReturnType<typeo
 export const appRouter = router({
   trustScore: trustScoreRouter,
   creditReportingSimulation: creditReportingSimulationRouter,
+  creditBuilder: creditBuilderRouter,
   fleetTickets: fleetTicketsRouter,
   fleetPilot: fleetPilotRouter,
   system: systemRouter,
@@ -2101,26 +2104,58 @@ export const appRouter = router({
 
     depositProviderStatus: protectedProcedure.query(() => ({ ready: rentToOwnDepositReady(), insuranceReady: rentToOwnInsuranceReady() })),
 
-    requestSecurityDeposit: protectedProcedure.input(z.object({ authorizeHold: z.literal(true), authorizeDailyInsurance: z.literal(true).optional() })).mutation(async ({ ctx, input }) => {
+    requestSecurityDeposit: protectedProcedure.input(z.object({
+      authorizeHold: z.literal(true),
+      authorizeDailyInsurance: z.literal(true).optional(),
+      expectedAmountCents: z.number().int().positive().default(RTO_DEPOSIT_CENTS),
+    })).mutation(async ({ ctx, input }) => {
       const limit = consumeRateLimit({ key: rateLimitKey(ctx.req, "rto_deposit_request", String(ctx.user.id)), limit: 5, windowMs: 60 * 60_000 });
       if (!limit.allowed) throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Please contact DreamCarz before starting another authorization." });
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Deposit setup is unavailable." });
       const application = (await db.select().from(rentalApplications).where(and(eq(rentalApplications.userId, ctx.user.id), eq(rentalApplications.applicationType, "rent_to_own"))).limit(1))[0];
-      if (!application || application.currentStep !== 5 || application.status !== "in_progress" || validateRentToOwnInsurance(application)) {
+      if (!application || application.currentStep !== 5 || application.status !== "in_progress" || !application.insuranceChoice || validateRentToOwnInsurance(application)) {
         throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Complete the application and insurance details before requesting a deposit." });
       }
-      if (application.insuranceChoice === "needs_insurance" && !application.insuranceDailyConsentAt && input.authorizeDailyInsurance !== true) throw new TRPCError({ code: "BAD_REQUEST", message: "Authorize the separate $25 daily insurance billing before continuing." });
-      await db.update(rentalApplications).set({ depositConsentAt: application.depositConsentAt || new Date(), ...(application.insuranceChoice === "needs_insurance" && input.authorizeDailyInsurance === true && !application.insuranceDailyConsentAt ? { insuranceDailyConsentAt: new Date() } : {}) }).where(eq(rentalApplications.id, application.id));
-      if (application.depositHoldVerifiedAt || application.depositCheckoutSku) return { started: false as const, message: "A deposit authorization already exists or is awaiting reconciliation. Contact DreamCarz before making another attempt." };
+      const needsDailyConsent = application.insuranceChoice === "needs_insurance" && !application.insuranceDailyConsentAt;
+      if (needsDailyConsent && input.authorizeDailyInsurance !== true) throw new TRPCError({ code: "BAD_REQUEST", message: "Authorize the separate $25 daily insurance billing before continuing." });
+
+      // Never reprice an existing request. Older consents and SKUs were all for $300.
+      const pendingOrVerified = Boolean(application.depositHoldVerifiedAt || application.depositCheckoutSku);
+      const amountCents = application.depositConsentAt || pendingOrVerified
+        ? application.depositAmountCents ?? RTO_DEPOSIT_CENTS
+        : creditBuilderDepositCents(RTO_DEPOSIT_CENTS, await creditBuilderEnrolled(db, ctx.user.id));
+      if (input.expectedAmountCents !== amountCents ||
+          (amountCents !== RTO_DEPOSIT_CENTS && amountCents !== creditBuilderDepositCents(RTO_DEPOSIT_CENTS, true))) {
+        throw new TRPCError({ code: "CONFLICT", message: "Your deposit amount changed. Refresh and review the authorization before continuing." });
+      }
       const provider = getPaymentProviderStatus();
-      if (!rentToOwnDepositReady() || !provider.checkoutKey) return { started: false as const, message: "Deposit authorization requested. DreamCarz will contact you to arrange the $300 temporary hold. Nothing has been charged or held." };
-      const sku = `DCRTO${nanoid(28).replace(/[^a-zA-Z0-9]/g, "A")}`;
-      // Claim exactly one checkout attempt before calling the gateway. Any
-      // uncertain or cancelled attempt is reviewed before another hold.
-      const claimed = await db.update(rentalApplications).set({ depositCheckoutSku: sku }).where(and(eq(rentalApplications.id, application.id), isNull(rentalApplications.depositCheckoutSku), isNull(rentalApplications.depositHoldVerifiedAt)));
-      if (claimed[0].affectedRows !== 1) return { started: false as const, message: "A deposit attempt is already pending." };
-      const created = await createRentToOwnDepositProduct(sku);
+      const sku = !pendingOrVerified && rentToOwnDepositReady() && provider.checkoutKey
+        ? `DCRTO${nanoid(28).replace(/[^a-zA-Z0-9]/g, "A")}` : null;
+      // Save consent, amount and any checkout claim together. A losing request
+      // must not overwrite the first authorization or create another product.
+      if (!application.depositConsentAt || application.depositAmountCents == null || needsDailyConsent || sku) {
+        const claimed = await db.update(rentalApplications).set({
+          depositAmountCents: amountCents,
+          ...(!application.depositConsentAt ? { depositConsentAt: new Date() } : {}),
+          ...(needsDailyConsent ? { insuranceDailyConsentAt: new Date() } : {}),
+          ...(sku ? { depositCheckoutSku: sku } : {}),
+        }).where(and(
+          eq(rentalApplications.id, application.id),
+          eq(rentalApplications.currentStep, 5),
+          eq(rentalApplications.status, "in_progress"),
+          eq(rentalApplications.insuranceChoice, application.insuranceChoice),
+          needsDailyConsent ? isNull(rentalApplications.insuranceDailyConsentAt) : undefined,
+          application.depositConsentAt ? isNotNull(rentalApplications.depositConsentAt) : isNull(rentalApplications.depositConsentAt),
+          application.depositAmountCents == null ? isNull(rentalApplications.depositAmountCents) : eq(rentalApplications.depositAmountCents, application.depositAmountCents),
+          application.depositCheckoutSku ? eq(rentalApplications.depositCheckoutSku, application.depositCheckoutSku) : isNull(rentalApplications.depositCheckoutSku),
+          application.depositHoldVerifiedAt ? isNotNull(rentalApplications.depositHoldVerifiedAt) : isNull(rentalApplications.depositHoldVerifiedAt),
+        ));
+        if (claimed[0].affectedRows !== 1) throw new TRPCError({ code: "CONFLICT", message: "Your application changed. Refresh to check the authorization status before continuing." });
+      }
+      if (pendingOrVerified) return { started: false as const, message: "A deposit authorization already exists or is awaiting reconciliation. Contact DreamCarz before making another attempt." };
+      if (!sku || !provider.checkoutKey) return { started: false as const, message: `Deposit authorization requested. DreamCarz will contact you to arrange the $${amountCents / 100} temporary hold. Nothing has been charged or held.` };
+      const created = await createRentToOwnDepositProduct(sku, amountCents);
       if (!created) return { started: false as const, message: "Secure authorization is awaiting gateway review. DreamCarz will contact you; no hold was confirmed." };
       const origin = verifiedDreamCarzOrigin(ctx.req);
       return { started: true as const, checkoutKey: provider.checkoutKey, scriptUrl: provider.checkoutScriptUrl, sku, vaultForInsurance: application.insuranceChoice === "needs_insurance",
@@ -2138,10 +2173,22 @@ export const appRouter = router({
       if (application.depositHoldVerifiedAt) return { verified: application.depositGatewayTransactionId === input.gatewayTransactionId };
       const priorUse = (await db.select({ id: rentalApplications.id }).from(rentalApplications).where(eq(rentalApplications.depositGatewayTransactionId, input.gatewayTransactionId)).limit(1))[0];
       if (priorUse && priorUse.id !== application.id) return { verified: false };
-      const result = await verifyRentToOwnHold(input.gatewayTransactionId, application.depositCheckoutSku);
+      const amountCents = application.depositAmountCents ?? RTO_DEPOSIT_CENTS;
+      const result = await verifyRentToOwnHold(input.gatewayTransactionId, application.depositCheckoutSku, amountCents);
       if (!result.verified) return { verified: false };
-      await db.update(rentalApplications).set({ depositHoldVerifiedAt: new Date(), depositGatewayTransactionId: input.gatewayTransactionId, ...(application.insuranceChoice === "needs_insurance" && application.insuranceDailyConsentAt && result.vaultId ? { insuranceVaultId: result.vaultId } : {}) }).where(eq(rentalApplications.id, application.id));
-      return { verified: true };
+      const recorded = await db.update(rentalApplications).set({
+        depositHoldVerifiedAt: new Date(),
+        depositGatewayTransactionId: input.gatewayTransactionId,
+        depositAmountCents: amountCents,
+        ...(application.insuranceChoice === "needs_insurance" && application.insuranceDailyConsentAt && result.vaultId ? { insuranceVaultId: result.vaultId } : {}),
+      }).where(and(
+        eq(rentalApplications.id, application.id),
+        eq(rentalApplications.depositCheckoutSku, application.depositCheckoutSku),
+        application.depositAmountCents == null ? isNull(rentalApplications.depositAmountCents) : eq(rentalApplications.depositAmountCents, amountCents),
+        isNotNull(rentalApplications.depositConsentAt),
+        isNull(rentalApplications.depositHoldVerifiedAt),
+      ));
+      return { verified: recorded[0].affectedRows === 1 };
     }),
 
     uploadDocument: protectedProcedure
@@ -3068,7 +3115,8 @@ export const appRouter = router({
         const transaction = (await db.select().from(vehicleTransactions).where(and(eq(vehicleTransactions.reference,input.reference),eq(vehicleTransactions.userId,ctx.user.id))).limit(1))[0];
         if (!transaction || transaction.transactionType !== "rental" || transaction.currentStep !== "pricing" || transaction.cocardCheckoutAttemptToken || readRentalSaleQuote(transaction.pricingSnapshot)) throw new TRPCError({code:"PRECONDITION_FAILED",message:"Mileage can be selected before DreamCarz issues your final quote."});
         const schedule = (await db.select().from(transactionSchedules).where(eq(transactionSchedules.transactionId,transaction.id)).limit(1))[0];
-        const estimate = schedule?.requestedStartAt && schedule?.requestedEndAt && publishedRentalEstimate(transaction.vehicleName,input.plan,schedule.requestedStartAt,schedule.requestedEndAt);
+        const enrolled = await creditBuilderEnrolled(db, transaction.userId);
+        const estimate = schedule?.requestedStartAt && schedule?.requestedEndAt && publishedRentalEstimate(transaction.vehicleName,input.plan,schedule.requestedStartAt,schedule.requestedEndAt,enrolled);
         if (!estimate) throw new TRPCError({code:"BAD_REQUEST",message:"A valid rental schedule and published vehicle class are required."});
         const saved = await db.update(vehicleTransactions).set({pricingSnapshot:JSON.stringify(estimate)}).where(and(eq(vehicleTransactions.id,transaction.id),eq(vehicleTransactions.currentStep,"pricing"),isNull(vehicleTransactions.cocardCheckoutAttemptToken),transaction.pricingSnapshot ? eq(vehicleTransactions.pricingSnapshot,transaction.pricingSnapshot) : isNull(vehicleTransactions.pricingSnapshot)));
         if(saved[0].affectedRows !== 1) throw new TRPCError({code:"CONFLICT",message:"Pricing was updated. Refresh your transaction."});
@@ -3089,6 +3137,7 @@ export const appRouter = router({
         db.select({
           status: rentalApplications.status, currentStep: rentalApplications.currentStep,
           depositConsentAt: rentalApplications.depositConsentAt,
+          depositAmountCents: rentalApplications.depositAmountCents,
           depositHoldVerifiedAt: rentalApplications.depositHoldVerifiedAt,
         }).from(rentalApplications).where(and(eq(rentalApplications.userId, ctx.user.id), eq(rentalApplications.applicationType, "rent_to_own"))).limit(1),
       ]);
@@ -3134,7 +3183,7 @@ export const appRouter = router({
           if (!rentalQuoteIsPayable(rentalQuote, transaction.reference, transaction.cocardProductSku) || !rentalQuote) throw new TRPCError({code:"PRECONDITION_FAILED",message:"A current approved itemized rental quote with its unique CoCard product is required."});
           if (transaction.cocardCheckoutAttemptToken || transaction.paymentProviderTransactionId || !["pending","failed"].includes(transaction.paymentStatus)) throw new TRPCError({code:"PRECONDITION_FAILED",message:"A checkout was already started. DreamCarz must reconcile that attempt before another payment can be opened."});
           const quote = (await db.select().from(transactionQuotes).where(and(eq(transactionQuotes.id,rentalQuote.quoteId),eq(transactionQuotes.transactionId,transaction.id))).limit(1))[0];
-          if (!quote || quote.status !== "approved" || quote.totalDueNowCents !== rentalQuote.totalDueNowCents || quote.currency !== "USD" || quote.version !== rentalQuote.version || !quote.validUntil || quote.validUntil <= new Date()) throw new TRPCError({code:"PRECONDITION_FAILED",message:"The rental quote has changed or expired. Ask DreamCarz to issue a new quote."});
+          if (!quote || quote.status !== "approved" || quote.totalDueNowCents !== rentalQuote.totalDueNowCents || quote.conditionalTotalCents !== rentalQuote.conditionalTotalCents || quote.currency !== "USD" || quote.version !== rentalQuote.version || !quote.validUntil || quote.validUntil <= new Date()) throw new TRPCError({code:"PRECONDITION_FAILED",message:"The rental quote has changed or expired. Ask DreamCarz to issue a new quote."});
           const template = (await db.select().from(agreementTemplates).where(and(eq(agreementTemplates.agreementType,"rental"),eq(agreementTemplates.isActive,true))).limit(1))[0];
           if (!template?.legalApprovedAt || !template.legalApprovalReference) throw new TRPCError({code:"PRECONDITION_FAILED",message:"Rental signing is not available yet. Please contact DreamCarz before paying."});
           if (template.content && (containsAgreementReviewMarkers(template.content) || (template.content.includes("{{RENTAL_SCHEDULE}}") && (!transaction.contactName || !await resolveRentalAgreementSchedule(db, transaction))))) throw new TRPCError({code:"PRECONDITION_FAILED",message:"Your rental agreement details must be complete before payment. Please contact DreamCarz."});
@@ -5159,7 +5208,7 @@ export const appRouter = router({
           insuranceCoverageStart: rentalApplications.insuranceCoverageStart,
           insuranceCoverageThrough: rentalApplications.insuranceCoverageThrough,
           insurancePaymentReady: isNotNull(rentalApplications.insuranceVaultId),
-
+          depositAmountCents: rentalApplications.depositAmountCents,
           depositConsentAt: rentalApplications.depositConsentAt,
           depositHoldVerifiedAt: rentalApplications.depositHoldVerifiedAt,
           phone: rentalApplications.phone,
@@ -6362,8 +6411,14 @@ export const appRouter = router({
         if (transaction.transactionType === "rental") {
           const estimated = transaction.pricingSnapshot ? JSON.parse(transaction.pricingSnapshot) : null;
           if (estimated?.kind !== "published_rental_estimate") throw new TRPCError({code:"PRECONDITION_FAILED",message:"The customer must save a mileage preference before issuing a rental quote."});
+          // Only a completed enrollment for the renter can lower a new hold. Once issued, the quote stays locked.
+          const enrolled = await creditBuilderEnrolled(lockedDb, transaction.userId);
+          const expectedDeposit = rentalDepositForPlan(estimated.planId, enrolled);
+          if (expectedDeposit === null || estimated.refundableDepositCents !== expectedDeposit) {
+            throw new TRPCError({ code: "CONFLICT", message: "The deposit has changed. Ask the renter to save their mileage choice again, then refresh this quote." });
+          }
           const deposits = input.lines.filter(l=>l.lineType==="deposit_authorization");
-          if (deposits.length !== 1 || deposits[0].amountCents !== estimated.refundableDepositCents || input.lines.some(l=>l.isConditional && l.lineType !== "deposit_authorization")) throw new TRPCError({code:"BAD_REQUEST",message:"Record the published refundable deposit separately."});
+          if (deposits.length !== 1 || deposits[0].amountCents !== expectedDeposit || input.lines.some(l=>l.isConditional && l.lineType !== "deposit_authorization")) throw new TRPCError({code:"BAD_REQUEST",message:"Record the exact refundable deposit from the saved estimate as a separate hold."});
           if (estimated.chartTotalCents !== null && input.lines.find(l=>l.lineType==="base_rental")?.amountCents !== estimated.chartTotalCents) throw new TRPCError({code:"BAD_REQUEST",message:"The base rental must match the published estimate. Use separate approved tax or fee lines."});
         }
         if (priorQuotes.length) await lockedDb.update(transactionQuotes).set({ status: "superseded" }).where(and(eq(transactionQuotes.transactionId, transaction.id), inArray(transactionQuotes.status, ["draft", "approved"])));

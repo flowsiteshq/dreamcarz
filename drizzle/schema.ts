@@ -1012,6 +1012,16 @@ export const metaLeadTestRuns = mysqlTable("meta_lead_test_runs", {
 
 // ── Rental Onboarding & Identity Verification ───────────────────────────────
 
+// Only opaque correlation and evidence timestamps. SSNs stay on the enrollment provider's site.
+export const creditBuilderEnrollments = mysqlTable("credit_builder_enrollments", {
+  userId: int("userId").primaryKey(),
+  reference: varchar("reference", { length: 64 }).notNull().unique(),
+  applicationType: mysqlEnum("applicationType", ["rental", "rent_to_own"]).notNull(),
+  consentVersion: varchar("consentVersion", { length: 48 }).notNull(),
+  requestedAt: timestamp("requestedAt").notNull(),
+  verifiedAt: timestamp("verifiedAt"),
+});
+
 export const rentalApplications = mysqlTable("rental_applications", {
   id: int("id").autoincrement().primaryKey(),
   userId: int("userId").notNull(),
@@ -1043,6 +1053,7 @@ export const rentalApplications = mysqlTable("rental_applications", {
   insuranceExpiry: varchar("insuranceExpiry", { length: 10 }),
   softCreditConsentAt: timestamp("softCreditConsentAt"),
   depositConsentAt: timestamp("depositConsentAt"),
+  depositAmountCents: int("depositAmountCents"),
   depositCheckoutSku: varchar("depositCheckoutSku", { length: 96 }),
   depositHoldVerifiedAt: timestamp("depositHoldVerifiedAt"),
   depositGatewayTransactionId: varchar("depositGatewayTransactionId", { length: 160 }),
