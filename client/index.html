@@ -52,6 +52,8 @@
       @media (prefers-reduced-motion: reduce) { .dreamcarz-boot__progress::after { animation: none; transform: translateX(60%); } }
     </style>
     <script type="text/javascript">
+      // Keep advertising scripts outside account, enrollment and sign-in screens.
+      if (!/^\/(?:dashboard|admin|login|credit-builder)(?:\/|$)/i.test(location.pathname)) {
       window.adroll_adv_id = "PRESWOSMZRACVEOTTZVKK3";
       window.adroll_pix_id = "VPYTI7B2RJDGZMI4IQZ2V4";
       window.adroll_version = "2.0";
@@ -72,6 +74,7 @@
         o.parentNode.insertBefore(e, o);
       })(window, document);
       window.adroll.track("pageView");
+      }
     </script>
   
     <!-- Static social sharing metadata: accessible to link preview crawlers. -->

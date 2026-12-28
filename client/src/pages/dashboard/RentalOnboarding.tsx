@@ -579,6 +579,9 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
               <p className="text-sm leading-6 text-gray-500 mt-3 max-w-xl">
                 {rentToOwn ? <><strong>{RTO_APPLICATION_POLICY}</strong> Add your contact and driving information, then upload your license and complete the live camera check for DreamCarz review.</> : "Complete your rental profile to help DreamCarz review your application and prepare you for future reservations."}
               </p>
+              {step === 1 && !holdLocked && builder.data?.available && !builder.data.enrolled && (
+                <p className="mt-3 text-sm font-semibold text-[#93102b]">In Step 2, you can lower your deposit by $100 with optional Credit Builder enrollment.</p>
+              )}
               {selectedVehicle && <p className="mt-3 text-sm font-semibold text-black">Selected vehicle: {selectedVehicle.year} {selectedVehicle.make} {selectedVehicle.model} · {selectedVehicle.color}</p>}
             </div>
             <div className="hidden sm:flex items-center gap-2 shrink-0 bg-white rounded-full border border-gray-100 px-4 py-2.5 shadow-sm">

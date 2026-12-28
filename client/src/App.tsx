@@ -77,6 +77,15 @@ function ScrollToTop() {
 }
 
 function Router() {
+  const [path] = useLocation();
+  // A client-side transition from a public page would retain its ad scripts.
+  // Enter private screens in a fresh document before mounting the form.
+  const enterPrivatePage = /^\/(?:dashboard|admin|login|credit-builder)(?:\/|$)/i.test(path) &&
+    Boolean((window as Window & { __adroll_loaded?: boolean }).__adroll_loaded);
+  useEffect(() => {
+    if (enterPrivatePage) window.location.reload();
+  }, [enterPrivatePage]);
+  if (enterPrivatePage) return <PageLoading />;
   return (
     <Switch>
       <Route path="/" component={Home} />
