@@ -97,6 +97,6 @@ export default function Footer() {
           <Link href="/admin">Admin</Link>
         </div>
       </div>
-    </footer>
+    <div style={{textAlign:"center",fontSize:"0.8125rem",padding:"12px 16px",color:"#cbd5e1"}}><a href="https://flow-sites.com/free-website-offer" target="_blank" rel="noopener noreferrer" style={{color:"inherit",textDecoration:"underline"}}>Created by FlowSites</a></div></footer>
   );
 }
