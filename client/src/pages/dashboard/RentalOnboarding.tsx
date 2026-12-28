@@ -39,7 +39,7 @@ import {
   RENT_TO_OWN_INSURANCE_DAILY_CENTS,
   RTO_DEPOSIT_CENTS,
   RTO_DAILY_INSURANCE_CONSENT,
-  RTO_SOFT_CREDIT_CONSENT,
+  RTO_APPLICATION_POLICY,
   RTO_DEPOSIT_CONSENT,
   validateRentToOwnInsurance,
   type RentToOwnInsuranceChoice,
@@ -149,7 +149,6 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
   const depositProvider = trpc.rentalOnboarding.depositProviderStatus.useQuery(undefined, { enabled: rentToOwn && Boolean(user) });
   const requestDeposit = trpc.rentalOnboarding.requestSecurityDeposit.useMutation();
   const verifyDeposit = trpc.rentalOnboarding.verifySecurityDeposit.useMutation();
-  const [softCreditConsent, setSoftCreditConsent] = useState(false);
   const [depositConsent, setDepositConsent] = useState(false);
   const [dailyInsuranceConsent, setDailyInsuranceConsent] = useState(false);
   const [depositMessage, setDepositMessage] = useState("");
@@ -185,8 +184,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
   useEffect(() => {
     if (!application) return;
     const savedStep = Math.min(5, Math.max(1, application.currentStep || 1));
-    setStep(rentToOwn && savedStep > 2 && (validateRentToOwnInsurance(application) || !application.softCreditConsentAt) ? 2 : savedStep);
-    setSoftCreditConsent(Boolean(application.softCreditConsentAt));
+    setStep(rentToOwn && savedStep > 2 && validateRentToOwnInsurance(application) ? 2 : savedStep);
     setDepositConsent(Boolean(application.depositConsentAt));
     setDailyInsuranceConsent(Boolean(application.insuranceDailyConsentAt));
     setForm({
@@ -268,7 +266,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
   };
 
   const persistDraft = async (currentStep: number) => {
-    await saveDraft.mutateAsync({ ...form, insuranceChoice: form.insuranceChoice || undefined, softCreditConsent: rentToOwn ? softCreditConsent : undefined, currentStep, applicationType });
+    await saveDraft.mutateAsync({ ...form, insuranceChoice: form.insuranceChoice || undefined, currentStep, applicationType });
     await utils.rentalOnboarding.getApplication.invalidate(applicationQueryInput);
   };
 
@@ -286,7 +284,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
         fieldError(Boolean(form.licenseState && form.licenseExpiresOn), "Add your license jurisdiction and expiration date.") ||
         fieldError(new Date(`${form.licenseExpiresOn}T00:00:00`) > new Date(), "Your driver's license must be current to apply.") ||
         fieldError(Boolean(form.drivingExperience), "Tell us about your driving experience.") ||
-        (rentToOwn ? validateRentToOwnInsurance({ ...form, insuranceChoice: form.insuranceChoice || undefined }) || fieldError(softCreditConsent, "Authorize the soft credit inquiry before continuing.") : null)
+        (rentToOwn ? validateRentToOwnInsurance({ ...form, insuranceChoice: form.insuranceChoice || undefined }) : null)
       );
     }
     if (step === 3) {
@@ -418,7 +416,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
       setPageError(error);
       return;
     }
-    if (rentToOwn && (!application?.softCreditConsentAt || !application?.depositConsentAt || (form.insuranceChoice === "needs_insurance" && !application?.insuranceDailyConsentAt))) {
+    if (rentToOwn && (!application?.depositConsentAt || (form.insuranceChoice === "needs_insurance" && !application?.insuranceDailyConsentAt))) {
       setPageError("Complete the security deposit request before submitting.");
       return;
     }
@@ -550,7 +548,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
                 {rentToOwn ? "Complete your application" : "Your fastest path to the keys."}
               </h2>
               <p className="text-sm leading-6 text-gray-500 mt-3 max-w-xl">
-                {rentToOwn ? "Add your contact and driving information, then upload your license and complete the live camera check for DreamCarz review." : "Complete your rental profile to help DreamCarz review your application and prepare you for future reservations."}
+                {rentToOwn ? <><strong>{RTO_APPLICATION_POLICY}</strong> Add your contact and driving information, then upload your license and complete the live camera check for DreamCarz review.</> : "Complete your rental profile to help DreamCarz review your application and prepare you for future reservations."}
               </p>
               {selectedVehicle && <p className="mt-3 text-sm font-semibold text-black">Selected vehicle: {selectedVehicle.year} {selectedVehicle.make} {selectedVehicle.model} · {selectedVehicle.color}</p>}
             </div>
@@ -648,11 +646,6 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
                       </div>}
                       {form.insuranceChoice === "needs_insurance" && <div className="rounded-xl bg-gray-50 p-4"><p className="font-semibold text-black">DreamCarz-arranged insurance: ${(RENT_TO_OWN_INSURANCE_DAILY_CENTS / 100).toFixed(2)} per day</p><p className="mt-1 text-xs leading-5 text-gray-600">Coverage will be confirmed for your vehicle and driving use before pickup. The daily insurance fee applies with the rental; no insurance charge is taken in this application.</p></div>}
                     </section>}
-                    {rentToOwn && !validateRentToOwnInsurance({ ...form, insuranceChoice: form.insuranceChoice || undefined }) && <section className="rounded-2xl border border-gray-200 p-5">
-                      <h4 className="font-bold text-black">DreamCarz Credit Builder™</h4>
-                      <p className="mt-2 text-xs leading-5 text-gray-600">Drive today. Build credit. Own tomorrow. Our upcoming Credit Builder program is designed to help you build positive credit history through qualifying payment activity while working toward vehicle ownership. Credit reporting is not active yet, and score improvements are not guaranteed. Any separate credit inquiry requires your informed authorization below.</p>
-                      <label className="mt-4 flex items-start gap-3 text-sm leading-6 text-gray-700"><input type="checkbox" className="mt-1 h-4 w-4 accent-black" checked={softCreditConsent} onChange={event => setSoftCreditConsent(event.target.checked)} />{RTO_SOFT_CREDIT_CONSENT}</label>
-                    </section>}
                   </div>
                 )}
 
@@ -736,7 +729,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
                         <div><p className="text-gray-400">Preferred dates</p><p className="mt-1 font-medium text-black">{form.requestedStartDate}{form.requestedEndDate ? ` → ${form.requestedEndDate}` : ""}</p></div>
                       </div>
                     </div>
-                    {rentToOwn && application?.softCreditConsentAt && <section className="rounded-2xl border border-gray-200 p-5">
+                    {rentToOwn && application && <section className="rounded-2xl border border-gray-200 p-5">
                       <div className="flex items-start justify-between gap-4"><div><h4 className="font-bold text-black">Security deposit</h4><p className="mt-1 text-xs leading-5 text-gray-600">Temporary card authorization — not a purchase</p></div><p className="text-2xl font-bold tabular-nums text-black">${(RTO_DEPOSIT_CENTS / 100).toFixed(2)}</p></div>
                       {form.insuranceChoice === "needs_insurance" && <div className="mt-4 rounded-xl border border-gray-200 p-4"><p className="font-bold text-black">$25/day insurance billing</p><label className="mt-2 flex items-start gap-3 text-xs leading-5 text-gray-700"><input type="checkbox" className="mt-1 h-4 w-4 accent-black" checked={dailyInsuranceConsent} disabled={Boolean(application.insuranceDailyConsentAt)} onChange={event => setDailyInsuranceConsent(event.target.checked)} />{RTO_DAILY_INSURANCE_CONSENT}</label></div>}
                       {application.depositHoldVerifiedAt ? <p className="mt-4 rounded-xl bg-green-50 p-3 text-sm font-semibold text-green-800">Authorization verified at {new Date(application.depositHoldVerifiedAt).toLocaleDateString()}. Availability is subject to the card issuer.</p> : application.depositAttemptPending ? <p className="mt-4 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">Authorization requested — awaiting gateway confirmation or DreamCarz follow-up. A hold is not yet confirmed.</p> : <>

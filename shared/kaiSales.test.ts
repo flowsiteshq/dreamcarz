@@ -32,9 +32,9 @@ describe("Kai test mode", () => {
     expect(kaiPreviewReply("STOP, what is the 50% program credit?").disposition).toBe("opt_out");
     expect(kaiPreviewReply("I want a human to discuss rental credit").disposition).toBe("handoff");
   });
-  it("still answers a personal credit check question with the rent-to-own policy", () => {
-    const reply = kaiPreviewReply("Do you check my credit?");
-    expect(reply.text).toContain("personal credit check for rent-to-own");
+  it.each(["Do you check my credit?", "Is a soft pull needed?", "Do I need good credit to rent?"])("explains the rent-to-own application policy for %s", question => {
+    const reply = kaiPreviewReply(question);
+    expect(reply.text).toContain("No credit check is required to apply for rent-to-own.");
     expect(reply.text).not.toContain("50%");
   });
   it.each([

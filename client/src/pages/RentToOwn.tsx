@@ -1,3 +1,4 @@
+import { RTO_APPLICATION_POLICY } from "@shared/rentalOnboarding";
 import CreditBuilderCallout from "@/components/CreditBuilderCallout";
 import { RentalCreditCallout } from "@/components/RentalCreditCallout";
 import Footer from "@/components/Footer";
@@ -54,8 +55,8 @@ const questions = [
       "Deposit required. A DreamCarz team member will confirm the final terms. Review the recurring payments, total cost to own, and any final payment or fees before signing.",
   },
   {
-    question: "Is there a credit check?",
-    answer: "DreamCarz requires authorization for a soft credit inquiry for rent-to-own. A soft inquiry does not affect your credit score.",
+    question: "Do I need a credit check to apply?",
+    answer: RTO_APPLICATION_POLICY + " We verify your identity, driver’s license and insurance. A deposit is required, and our team reviews each application.",
   },
   {
     question: "What if I want to return the car early?",
@@ -83,7 +84,7 @@ export default function RentToOwn() {
             <ul>
               <li>
                 <Check aria-hidden />
-                No hard credit check
+                No credit check to apply
               </li>
               <li>
                 <Check aria-hidden />

@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// This suite exercises guidance after intake. Do not create real lead records.
+vi.mock("./intake", async importOriginal => ({
+  ...await importOriginal<typeof import("./intake")>(),
+  gatedGuide: (await import("./_core/trpc")).publicProcedure,
+}));
 vi.mock("./db", () => ({ getDb: vi.fn() }));
 vi.mock("./storage", () => ({ storageGetSignedUrl: vi.fn(), storagePut: vi.fn() }));
 vi.mock("./paymentProvider", () => ({ cocardPaymentSetupBlocker: vi.fn(), getPaymentProviderStatus: vi.fn(), verifyCoCardCheckoutReturn: vi.fn() }));
@@ -73,10 +78,10 @@ describe("public DreamCarz concierge", () => {
     expect(invokeLLM).not.toHaveBeenCalled();
   });
 
-  it.each(["Do you run a credit check for a rental?", "Do you check my credit for a rental?", "Is there a rental credit check?"])("distinguishes a rental credit-check question from program credit: %s", async question => {
+  it.each(["Do you run a credit check for a rental?", "Do you check my credit for a rental?", "Is there a rental credit check?", "Do I need good credit to rent?", "Is there a soft pull?", "Do you run my personal credit?"])("distinguishes a rental credit-check question from program credit: %s", async question => {
     const result = await appRouter.createCaller(guestContext as never).concierge.publicGuide({ question });
     expect(result.source).toBe("credit_policy_referral");
-    expect(result.answer).toContain("soft credit inquiry for rent-to-own");
+    expect(result.answer).toContain("No credit check is required to apply for rent-to-own.");
     expect(result.answer).not.toContain("50%");
     expect(invokeLLM).not.toHaveBeenCalled();
   });

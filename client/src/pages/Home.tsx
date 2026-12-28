@@ -1,3 +1,4 @@
+import { RTO_APPLICATION_POLICY } from "@shared/rentalOnboarding";
 import Footer from "@/components/Footer";
 import Navigation from "@/components/Navigation";
 import { confirmedInventory } from "@/lib/confirmedFleet";
@@ -387,7 +388,7 @@ function ProgramGuide() {
             <h3>Review your terms</h3>
             <p>
               We’ll confirm availability, your deposit, payments, and insurance
-              before you sign. Rent-to-Own requires authorization for a soft credit inquiry; no hard credit inquiry is required.
+              before you sign. {RTO_APPLICATION_POLICY}
             </p>
           </li>
           <li>
@@ -421,7 +422,7 @@ export default function Home() {
 <h2 id="holiday-purpose-title">You have discovered the <span>best rental program on the planet!</span></h2>
 <p className="holiday-message"><strong>Why just rent a car when you can rent with a purpose?</strong> At Dream Carz, your rental payment can be a step toward a better financial and transportation future.</p>
 <div className="actions"><Link className="btn primary" href="/get-started?program=rent-to-own">Apply now</Link><Link className="btn ghost" href="/concierge">Ask our AI Concierge</Link></div>
-<div className="pills"><span>No hard credit check for Rent-to-Own</span><span>Build your TrustScore™</span><span>Earn toward ownership</span></div>
+<div className="pills"><span>No credit check to apply for Rent-to-Own</span><span>Build your TrustScore™</span><span>Earn toward ownership</span></div>
 </div></section>
           <div className="strip"><div className="wrap">
 <h2 className="payment-benefit-title">Every on-time, verified rental payment can:</h2>
