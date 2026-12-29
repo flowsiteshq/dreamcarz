@@ -589,23 +589,41 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
     );
   }
 
+  const checklist = (
+    <div className="border-t border-gray-200 px-4 py-3">
+      {RENTAL_ONBOARDING_STEPS.map(item => {
+        const complete = item.number < step;
+        const active = item.number === step;
+        return <div key={item.id} aria-current={active ? "step" : undefined} className="flex items-center gap-3 py-2"><span className={`h-6 w-6 rounded-full flex items-center justify-center text-[10px] font-bold ${complete ? "bg-emerald-100 text-emerald-800" : active ? "bg-[var(--account-red)] text-white" : "bg-gray-100 text-gray-600"}`}>{complete ? <Check size={12} /> : item.number}</span><span className={`text-[12px] ${active ? "font-semibold text-[var(--account-red)]" : complete ? "text-gray-700" : "text-gray-500"}`}>{item.title}</span></div>;
+      })}
+    </div>
+  );
+  const privacyNotice = (
+    <div className="m-4 rounded-2xl bg-[var(--account-sky)] p-4"><div className="flex items-center gap-2 text-[var(--account-red)]"><ShieldCheck size={15} /><span className="text-[11px] font-bold uppercase tracking-wider">Privacy first</span></div><p className="mt-2 text-[11px] leading-5 text-gray-600">Your identity images are held privately for eligibility review and are never visible to other members.</p></div>
+  );
+  const applicationContext = (
+    <>
+      <p className={step === 1 ? "text-sm leading-6 text-gray-500 mt-3 max-w-xl" : "hidden lg:block text-sm leading-6 text-gray-500 mt-3 max-w-xl"}>
+        {rentToOwn ? <><strong>{RTO_APPLICATION_POLICY}</strong> Add your contact and driving information, then upload your license and complete the live camera check for DreamCarz review.</> : "Complete your rental profile to help DreamCarz review your application and prepare you for future reservations."}
+      </p>
+      {step === 1 && !holdLocked && builder.data?.available && !builder.data.enrolled && (
+        <p className="mt-3 text-sm font-semibold text-[#93102b]">In Step 2, you can lower your deposit by $100 with optional Credit Builder enrollment.</p>
+      )}
+      {selectedVehicle && <p className="mt-3 text-sm font-semibold text-black">Selected vehicle: {selectedVehicle.year} {selectedVehicle.make} {selectedVehicle.model} · {selectedVehicle.color}</p>}
+    </>
+  );
+
   return (
     <DashboardShell title={programTitle}>
       <div className="dc-account-application max-w-6xl mx-auto pb-12">
-        <section className="pt-1 sm:pt-4 mb-6 lg:mb-8">
+        <section className="hidden lg:block pt-4 mb-8">
           <div className="flex items-start justify-between gap-5">
             <div className="max-w-2xl">
               <p className="text-[11px] uppercase tracking-[0.18em] font-bold text-[#b88918] mb-3">{rentToOwn ? "Rent-to-own application" : "Rental onboarding"}</p>
               <h2 className="text-3xl sm:text-4xl font-bold tracking-[-0.04em] text-black" style={{ fontFamily: "var(--font-display)" }}>
                 {rentToOwn ? "Complete your application" : "Your fastest path to the keys."}
               </h2>
-              <p className="text-sm leading-6 text-gray-500 mt-3 max-w-xl">
-                {rentToOwn ? <><strong>{RTO_APPLICATION_POLICY}</strong> Add your contact and driving information, then upload your license and complete the live camera check for DreamCarz review.</> : "Complete your rental profile to help DreamCarz review your application and prepare you for future reservations."}
-              </p>
-              {step === 1 && !holdLocked && builder.data?.available && !builder.data.enrolled && (
-                <p className="mt-3 text-sm font-semibold text-[#93102b]">In Step 2, you can lower your deposit by $100 with optional Credit Builder enrollment.</p>
-              )}
-              {selectedVehicle && <p className="mt-3 text-sm font-semibold text-black">Selected vehicle: {selectedVehicle.year} {selectedVehicle.make} {selectedVehicle.model} · {selectedVehicle.color}</p>}
+              {applicationContext}
             </div>
             <div className="hidden sm:flex items-center gap-2 shrink-0 bg-white rounded-full border border-gray-100 px-4 py-2.5 shadow-sm">
               <LockKeyhole size={14} className="text-gray-500" />
@@ -629,6 +647,17 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
                 </div>
                 <div className="mt-5 h-1.5 rounded-full bg-gray-100 overflow-hidden">
                   <div className="h-full rounded-full bg-[var(--account-red)] transition-all duration-300" style={{ width: `${progress}%` }} />
+                </div>
+                <div className="lg:hidden">
+                  <details key={step} className="group mt-2">
+                    <summary className="cursor-pointer py-3 text-sm font-semibold text-[var(--account-red)]">
+                      <span className="group-open:hidden">View all 5 steps</span>
+                      <span className="hidden group-open:inline">Hide steps</span>
+                    </summary>
+                    {checklist}
+                  </details>
+                  {step > 1 && rentToOwn && <p className="text-xs text-gray-600">{RTO_APPLICATION_POLICY}</p>}
+                  {applicationContext}
                 </div>
               </div>
 
@@ -827,23 +856,18 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
                 </div>
               </div>
             </div>
+            <div className="lg:hidden">{privacyNotice}</div>
           </div>
 
-          <aside className="lg:sticky lg:top-[94px]">
+          <aside className="hidden lg:block lg:sticky lg:top-[94px]">
             <div className="bg-white text-black border border-gray-100 rounded-[26px] overflow-hidden">
               <div className="p-5 sm:p-6">
                 <p className="text-[10px] uppercase tracking-[0.18em] text-[var(--account-red)] font-bold">{rentToOwn ? "Your application" : "Your rental profile"}</p>
                 <h3 className="mt-3 text-xl font-bold leading-6" style={{ fontFamily: "var(--font-display)" }}>{rentToOwn ? "From application to review" : "One setup. Every rental made easier."}</h3>
                 <p className="mt-3 text-[12px] leading-5 text-gray-600">Save your verified profile once, then move from vehicle selection to confirmed reservation with less friction.</p>
               </div>
-              <div className="border-t border-gray-200 px-4 py-3">
-                {RENTAL_ONBOARDING_STEPS.map(item => {
-                  const complete = item.number < step;
-                  const active = item.number === step;
-                  return <div key={item.id} className="flex items-center gap-3 py-2"><span className={`h-6 w-6 rounded-full flex items-center justify-center text-[10px] font-bold ${complete ? "bg-emerald-100 text-emerald-800" : active ? "bg-[var(--account-red)] text-white" : "bg-gray-100 text-gray-600"}`}>{complete ? <Check size={12} /> : item.number}</span><span className={`text-[12px] ${active ? "font-semibold text-[var(--account-red)]" : complete ? "text-gray-700" : "text-gray-500"}`}>{item.title}</span></div>;
-                })}
-              </div>
-              <div className="m-4 rounded-2xl bg-[var(--account-sky)] p-4"><div className="flex items-center gap-2 text-[var(--account-red)]"><ShieldCheck size={15} /><span className="text-[11px] font-bold uppercase tracking-wider">Privacy first</span></div><p className="mt-2 text-[11px] leading-5 text-gray-600">Your identity images are held privately for eligibility review and are never visible to other members.</p></div>
+              {checklist}
+              {privacyNotice}
             </div>
           </aside>
         </div>
