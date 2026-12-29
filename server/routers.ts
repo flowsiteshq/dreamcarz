@@ -2328,7 +2328,14 @@ export const appRouter = router({
           .set({
             currentStep: 3,
             status: "in_progress",
-            identityVerificationStatus: application[0].verificationProvider === "aws_face_liveness" && application[0].identityVerificationStatus === "manual_review" ? "manual_review" : "documents_uploaded",
+            // Uploading/replacing a license must not erase a completed identity result.
+            // Older applications may be marked verified by staff, while AWS liveness
+            // applications are held in manual_review after the provider succeeds.
+            identityVerificationStatus: application[0].identityVerificationStatus === "verified"
+              ? "verified"
+              : application[0].verificationProvider === "aws_face_liveness" && application[0].identityVerificationStatus === "manual_review"
+                ? "manual_review"
+                : "documents_uploaded",
           })
           .where(eq(rentalApplications.id, applicationId));
 
@@ -2447,9 +2454,12 @@ export const appRouter = router({
           .from(rentalApplicationDocuments)
           .where(eq(rentalApplicationDocuments.applicationId, application.id));
         const documentTypes = new Set(documents.map(document => document.documentType));
-        const hasLivenessReview = application.verificationProvider === "aws_face_liveness" && application.identityVerificationStatus === "manual_review";
+        const hasLivenessReview = application.identityVerificationStatus === "verified" ||
+          (application.verificationProvider === "aws_face_liveness" && application.identityVerificationStatus === "manual_review");
         if (!documentTypes.has("license_front") || (!hasLivenessReview && (input.applicationType === "rent_to_own" || !documentTypes.has("live_selfie")))) {
-          throw new Error("Complete the driver's license and Face Liveness steps before submitting");
+          throw new Error(!documentTypes.has("license_front")
+            ? "Attach the front of your driver's license before submitting."
+            : "Complete the Face Liveness camera check before submitting.");
         }
 
         const updated = await db
