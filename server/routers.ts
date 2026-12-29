@@ -1,5 +1,10 @@
 import { sql } from "drizzle-orm";
+import { agreementContentToken, drawnAgreementHash, makeSignedAgreementPdf } from "./signedAgreementPdf";
+import { validDrawnSignature } from "../shared/drawnSignature";
 import { pickupMethods, pickupLabels, eligiblePickupVehicle, pickupReference } from "../shared/pickupPayments";
+
+const drawnSignatureInput = z.array(z.array(z.tuple([z.number().int().min(0).max(1000),z.number().int().min(0).max(500)])).min(1).max(6000)).min(1).max(100).refine(validDrawnSignature,"Draw your signature in the signing area.");
+const documentTokenInput = z.string().regex(/^[a-f0-9]{64}$/);
 
 function receiptKey(method:string, reference?:string) {
   const normalized = pickupReference(reference ?? "");
@@ -2028,8 +2033,8 @@ export const appRouter = router({
         .from(rentalApplicationDocuments)
         .where(eq(rentalApplicationDocuments.applicationId, application.id));
 
-      const { identityProviderSessionId: _sessionId, pickupDepositReceivedBy: _receiver, depositCheckoutSku: _sku, depositGatewayTransactionId: _transactionId, insuranceVaultId: _vault, insuranceCoverageReference: _coverage, insuranceBillingActivatedBy: _staff, softCreditConsentAt: _legacyConsent, ...visibleApplication } = application;
-      return { application: { ...visibleApplication, depositAttemptPending: Boolean(_sku && !application.depositHoldVerifiedAt) }, documents };
+      const { identityProviderSessionId: _sessionId, pickupDepositReceivedBy: _receiver, depositCheckoutSku: _sku, depositGatewayTransactionId: _transactionId, insuranceVaultId: _vault, insuranceCoverageReference: _coverage, insuranceBillingActivatedBy: _staff, softCreditConsentAt: _legacyConsent, agreementSignedDocumentKey: _signedKey, agreementSignatureHash: _integrity, ...visibleApplication } = application;
+      return { application: { ...visibleApplication, agreementToken: application.agreementContentSnapshot ? agreementContentToken(application.agreementContentSnapshot) : null, hasSignedDocument: Boolean(_signedKey), depositAttemptPending: Boolean(_sku && !application.depositHoldVerifiedAt) }, documents };
     }),
 
     prepareApplicationAgreement: protectedProcedure
@@ -2038,28 +2043,37 @@ export const appRouter = router({
         const db = await getDb();
         if (!db) throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Agreement preparation is temporarily unavailable." });
         const application = (await db.select().from(rentalApplications).where(and(eq(rentalApplications.userId, ctx.user.id), eq(rentalApplications.applicationType, input.applicationType))).limit(1))[0];
-        if (!application || !["in_progress", "under_review", "needs_attention"].includes(application.status)) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Complete the application before preparing the agreement." });
+        if (!application || application.currentStep !== 5 || !["in_progress", "submitted", "under_review", "needs_attention", "approved"].includes(application.status) || application.agreementStatus === "signed") throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Complete the application before preparing the agreement." });
         const template = (await db.select().from(agreementTemplates).where(and(eq(agreementTemplates.agreementType, "rental"), eq(agreementTemplates.isActive, true))).limit(1))[0];
         if (!template || !isBusinessAgreement(template) || containsAgreementReviewMarkers(template.content)) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "The approved DreamCarz rental agreement is not available for signing." });
         const contentSnapshot = renderApplicationAgreementContent(template.content, application, ctx.user.name);
-        await db.update(rentalApplications).set({ agreementStatus: "awaiting_signature", agreementVersion: template.version, agreementContentSnapshot: contentSnapshot, status: application.status === "under_review" ? "needs_attention" : application.status }).where(and(eq(rentalApplications.id, application.id), eq(rentalApplications.userId, ctx.user.id), eq(rentalApplications.status, application.status)));
-        return { success: true, agreementStatus: "awaiting_signature" as const, version: template.version, contentSnapshot };
+        if (contentSnapshot.includes("{{")) throw new TRPCError({code:"PRECONDITION_FAILED",message:"The agreement contains incomplete fields."});
+        const saved = await db.update(rentalApplications).set({ agreementStatus: "awaiting_signature", agreementVersion: template.version, agreementContentSnapshot: contentSnapshot }).where(and(eq(rentalApplications.id, application.id), eq(rentalApplications.userId, ctx.user.id), eq(rentalApplications.status, application.status), eq(rentalApplications.agreementStatus, application.agreementStatus)));
+        if (saved[0].affectedRows !== 1) throw new TRPCError({code:"CONFLICT",message:"Refresh your agreement before signing."});
+        return { success: true, agreementStatus: "awaiting_signature" as const, version: template.version, contentSnapshot, documentToken: agreementContentToken(contentSnapshot) };
       }),
 
     signApplicationAgreement: protectedProcedure
-      .input(z.object({ applicationType: z.enum(["rental", "rent_to_own"]).default("rent_to_own"), signerName: z.string().trim().min(2).max(160), acknowledgesAgreement: z.literal(true), electronicSignatureConsent: z.literal(true) }))
-      .mutation(async ({ ctx, input }) => {
-        const db = await getDb();
-        if (!db) throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Agreement signing is temporarily unavailable." });
-        const application = (await db.select().from(rentalApplications).where(and(eq(rentalApplications.userId, ctx.user.id), eq(rentalApplications.applicationType, input.applicationType))).limit(1))[0];
-        if (!application || !application.agreementContentSnapshot || application.agreementStatus !== "awaiting_signature") throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Prepare the agreement and review it before signing." });
-        const signedAt = new Date();
-        const signatureHash = nativeSignatureHash({ agreementId: application.id, signerName: input.signerName, acknowledgedAt: signedAt, contentSnapshot: application.agreementContentSnapshot });
-        const signatureArtifact = `<!doctype html><html><head><meta charset="utf-8"><title>DreamCarz rental agreement</title></head><body><article><h1>DreamCarz rental agreement</h1><pre style="white-space:pre-wrap;font-family:inherit">${escapeAgreementHtml(application.agreementContentSnapshot)}</pre><hr><p>Signed by: ${escapeAgreementHtml(input.signerName)}</p><p>Signed at: ${signedAt.toISOString()}</p><p>Native signature record: ${signatureHash}</p></article></body></html>`;
-        const { key } = await storagePut(`rental-application-agreements/${ctx.user.id}/${application.id}/native-signed-${Date.now()}.html`, Buffer.from(signatureArtifact, "utf8"), "text/html");
-        await db.update(rentalApplications).set({ agreementStatus: "signed", agreementSignerName: input.signerName, agreementSignerAcknowledgedAt: signedAt, agreementSignatureHash: signatureHash, agreementSignedDocumentKey: key, agreementSignedAt: signedAt, rentalTermsConsentAt: signedAt, status: application.status === "needs_attention" ? "under_review" : application.status }).where(and(eq(rentalApplications.id, application.id), eq(rentalApplications.userId, ctx.user.id), eq(rentalApplications.agreementStatus, "awaiting_signature")));
-        return { success: true, agreementStatus: "signed" as const, signedAt };
+      .input(z.object({ applicationType: z.enum(["rental","rent_to_own"]).default("rent_to_own"), signerName:z.string().trim().min(2).max(160), documentToken:documentTokenInput, signature:drawnSignatureInput, acknowledgesAgreement:z.literal(true), electronicSignatureConsent:z.literal(true) }))
+      .mutation(async ({ctx,input})=>{
+        const signingLimit=consumeRateLimit({key:rateLimitKey(ctx.req,"application_agreement_signing",String(ctx.user.id)),limit:10,windowMs:30*60*1000});
+        if(!signingLimit.allowed)throw new TRPCError({code:"TOO_MANY_REQUESTS",message:"Too many signing attempts. Try again later."});
+        const db=await getDb();
+        if(!db)throw new TRPCError({code:"SERVICE_UNAVAILABLE"});
+        return db.transaction(async tx=>{
+          const [app]=await tx.select().from(rentalApplications).where(and(eq(rentalApplications.userId,ctx.user.id),eq(rentalApplications.applicationType,input.applicationType))).limit(1).for("update");
+          if(!app||app.currentStep!==5||!["in_progress","submitted","under_review","needs_attention","approved"].includes(app.status)||app.agreementStatus!=="awaiting_signature"||!app.agreementContentSnapshot||!app.agreementVersion||agreementContentToken(app.agreementContentSnapshot)!==input.documentToken)
+            throw new TRPCError({code:"CONFLICT",message:"Your agreement changed or is already signed. Refresh and review it."});
+          const signedAt=new Date(),reference=app.applicationType==="rent_to_own"?`DC-RTO${app.id}`:`DC-R${String(app.id).padStart(6,"0")}`;
+          const signatureHash=drawnAgreementHash({scope:"application",id:app.id,userId:ctx.user.id,version:app.agreementVersion,name:input.signerName,signedAt,content:app.agreementContentSnapshot,signature:input.signature});
+          const pdf=makeSignedAgreementPdf({reference,version:app.agreementVersion,content:app.agreementContentSnapshot,name:input.signerName,signedAt,hash:signatureHash,signature:input.signature});
+          const {key}=await storagePut(`rental-application-agreements/${ctx.user.id}/${app.id}/native-signed-${Date.now()}.pdf`,pdf,"application/pdf");
+          const updated=await tx.update(rentalApplications).set({agreementStatus:"signed",agreementSignerName:input.signerName,agreementSignerAcknowledgedAt:signedAt,agreementSignatureHash:signatureHash,agreementSignedDocumentKey:key,agreementSignedAt:signedAt,rentalTermsConsentAt:signedAt}).where(and(eq(rentalApplications.id,app.id),eq(rentalApplications.agreementStatus,"awaiting_signature")));
+          if(updated[0].affectedRows!==1)throw new TRPCError({code:"CONFLICT",message:"Refresh the agreement before continuing."});
+          return {success:true,agreementStatus:"signed" as const,signedAt,id:app.id};
+        });
       }),
+
 
     saveDraft: protectedProcedure
       .input(
@@ -2393,7 +2407,7 @@ export const appRouter = router({
         const application = applications[0];
         if (!application) throw new Error("Complete your application profile before submitting");
 
-        if (application.agreementStatus !== "signed") {
+        if (application.agreementStatus !== "signed" || !application.agreementSignedAt || !application.agreementSignedDocumentKey) {
           throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Review and sign the approved DreamCarz rental agreement before submitting for review." });
         }
 
@@ -3480,7 +3494,7 @@ export const appRouter = router({
       if (!backOfficeLimit.allowed) throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Too many private record requests. Please try again later." });
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Back-office records are temporarily unavailable." });
-      const [profiles, legacyLicenseDocuments, transactionLicenseDocuments, insuranceDocuments, agreements] = await Promise.all([
+      const [profiles, legacyLicenseDocuments, transactionLicenseDocuments, insuranceDocuments, agreements, applicationAgreements] = await Promise.all([
         db.select().from(customerProfiles).where(eq(customerProfiles.userId, ctx.user.id)).limit(1),
         db.select({
           id: rentalApplicationDocuments.id,
@@ -3528,6 +3542,7 @@ export const appRouter = router({
           .innerJoin(vehicleTransactions, eq(transactionAgreements.transactionId, vehicleTransactions.id))
           .where(eq(vehicleTransactions.userId, ctx.user.id))
           .orderBy(desc(transactionAgreements.createdAt)),
+        db.select({id:rentalApplications.id,applicationType:rentalApplications.applicationType,vehicle:rentalApplications.pickupDepositVehicle,version:rentalApplications.agreementVersion,status:rentalApplications.agreementStatus,signedAt:rentalApplications.agreementSignedAt,createdAt:rentalApplications.createdAt,key:rentalApplications.agreementSignedDocumentKey}).from(rentalApplications).where(and(eq(rentalApplications.userId,ctx.user.id),isNotNull(rentalApplications.agreementVersion))).orderBy(desc(rentalApplications.agreementSignedAt)),
       ]);
       return {
         profile: profiles[0] ?? null,
@@ -3536,17 +3551,22 @@ export const appRouter = router({
           ...transactionLicenseDocuments.map(document => ({ ...document, recordSource: "transaction_license_document" as const })),
         ],
         insuranceDocuments: insuranceDocuments.map(document => ({ ...document, recordSource: "transaction_insurance_document" as const })),
-        agreements: agreements.map(({ signedDocumentKey, ...agreement }) => ({ ...agreement, hasSignedDocument: Boolean(signedDocumentKey) })),
+        agreements: [...agreements.map(({ signedDocumentKey, ...agreement }) => ({ ...agreement, recordType:"agreement" as const, hasSignedDocument: Boolean(signedDocumentKey), isPdf: signedDocumentKey?.includes(".pdf") ?? false })), ...applicationAgreements.map(a=>({id:a.id,reference:a.applicationType==="rent_to_own"?`DC-RTO${a.id}`:`DC-R${String(a.id).padStart(6,"0")}`,vehicleName:a.applicationType==="rent_to_own"?"Rent-to-own application":"Rental application",agreementType:"rental" as const,version:a.version,status:a.status,signedAt:a.signedAt,createdAt:a.createdAt,recordType:"application_agreement" as const,hasSignedDocument:!!a.key&&a.status==="signed",isPdf:a.key?.includes(".pdf")??false}))],
       };
     }),
 
     getRecordLink: protectedProcedure
-      .input(z.object({ recordType: z.enum(["legacy_license_document", "transaction_license_document", "transaction_insurance_document", "condition_evidence", "agreement"]), id: z.number().int().positive() }))
+      .input(z.object({ recordType: z.enum(["legacy_license_document", "transaction_license_document", "transaction_insurance_document", "condition_evidence", "agreement", "application_agreement"]), id: z.number().int().positive() }))
       .mutation(async ({ ctx, input }) => {
         const recordLinkLimit = consumeRateLimit({ key: rateLimitKey(ctx.req, "secure_record_link", String(ctx.user.id)), limit: 30, windowMs: 60 * 60_000 });
         if (!recordLinkLimit.allowed) throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Too many secure record requests. Please try again later." });
         const db = await getDb();
         if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Secure records are temporarily unavailable." });
+        if(input.recordType==="application_agreement"){
+          const [app]=await db.select({key:rentalApplications.agreementSignedDocumentKey,status:rentalApplications.agreementStatus}).from(rentalApplications).where(and(eq(rentalApplications.id,input.id),ctx.user.role==="admin"?undefined:eq(rentalApplications.userId,ctx.user.id))).limit(1);
+          if(!app?.key||app.status!=="signed")throw new TRPCError({code:"NOT_FOUND",message:"Signed agreement not found."});
+          return {url:await storageGetSignedUrl(app.key)};
+        }
         if (input.recordType === "legacy_license_document") {
           const documents = await db.select({ storageKey: rentalApplicationDocuments.storageKey })
             .from(rentalApplicationDocuments)
@@ -4041,33 +4061,34 @@ export const appRouter = router({
         if (!transactionRows[0]) throw new TRPCError({ code: "NOT_FOUND", message: "Transaction not found." });
         const agreements = await db.select({ id: transactionAgreements.id, agreementType: transactionAgreements.agreementType, version: transactionAgreements.version, status: transactionAgreements.status, contentSnapshot: transactionAgreements.contentSnapshot, signerName: transactionAgreements.signerName, signerAcknowledgedAt: transactionAgreements.signerAcknowledgedAt, signedAt: transactionAgreements.signedAt })
           .from(transactionAgreements).where(eq(transactionAgreements.transactionId, transactionRows[0].id)).orderBy(desc(transactionAgreements.createdAt)).limit(1);
-        return agreements[0] ?? null;
+        return agreements[0] ? {...agreements[0],documentToken:agreements[0].contentSnapshot?agreementContentToken(agreements[0].contentSnapshot):null} : null;
       }),
 
     signNativeAgreement: protectedProcedure
-      .input(z.object({ reference: z.string().trim().min(8).max(32), agreementId: z.number().int().positive(), signerName: z.string().trim().min(2).max(160), acknowledgesAgreement: z.literal(true), electronicSignatureConsent: z.literal(true) }))
+      .input(z.object({ reference: z.string().trim().min(8).max(32), agreementId: z.number().int().positive(), signerName: z.string().trim().min(2).max(160), documentToken:documentTokenInput, signature:drawnSignatureInput, acknowledgesAgreement: z.literal(true), electronicSignatureConsent: z.literal(true) }))
       .mutation(async ({ ctx, input }) => {
         const signingLimit = consumeRateLimit({ key: rateLimitKey(ctx.req, "native_agreement_signing", String(ctx.user.id)), limit: 5, windowMs: 30 * 60 * 1000 });
         if (!signingLimit.allowed) throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Too many signing attempts. Please wait before trying again." });
         const db = await getDb();
         if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Native signing is temporarily unavailable." });
-        const transactionRows = await db.select().from(vehicleTransactions).where(and(eq(vehicleTransactions.reference, input.reference), eq(vehicleTransactions.userId, ctx.user.id))).limit(1);
-        const transaction = transactionRows[0];
-        if (!transaction) throw new TRPCError({ code: "NOT_FOUND", message: "Transaction not found." });
-        const agreementRows = await db.select().from(transactionAgreements).where(and(eq(transactionAgreements.id, input.agreementId), eq(transactionAgreements.transactionId, transaction.id))).limit(1);
-        const agreement = agreementRows[0];
-        if (!agreement?.contentSnapshot || agreement.status !== "awaiting_signature") throw new TRPCError({ code: "PRECONDITION_FAILED", message: "This agreement is not available for signing." });
-        const signedAt = new Date();
-        const signatureHash = nativeSignatureHash({ agreementId: agreement.id, signerName: input.signerName, acknowledgedAt: signedAt, contentSnapshot: agreement.contentSnapshot });
-        const forwardedFor = ctx.req.headers["x-forwarded-for"];
-        const signerIpHash = typeof forwardedFor === "string" && forwardedFor ? createHash("sha256").update(forwardedFor.split(",")[0].trim()).digest("hex") : null;
-        const signatureArtifact = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeAgreementHtml(agreement.agreementType)} agreement</title></head><body><article><h1>DreamCarz ${escapeAgreementHtml(agreement.agreementType)} agreement</h1><pre style="white-space:pre-wrap;font-family:inherit">${escapeAgreementHtml(agreement.contentSnapshot)}</pre><hr><p>Signed by: ${escapeAgreementHtml(input.signerName)}</p><p>Signed at: ${signedAt.toISOString()}</p><p>Native signature record: ${signatureHash}</p></article></body></html>`;
-        const { key } = await storagePut(`transaction-agreements/${ctx.user.id}/${transaction.id}/${agreement.id}/native-signed-${Date.now()}.html`, Buffer.from(signatureArtifact, "utf8"), "text/html");
-        await db.insert(transactionConsents).values({ transactionId: transaction.id, userId: ctx.user.id, consentType: "electronic_signature", policyVersion: "dreamcarz-native-signing-v1", source: "native_signing" });
-        await db.update(transactionAgreements).set({ status: "signed", signerUserId: ctx.user.id, signerName: input.signerName, signerAcknowledgedAt: signedAt, signatureHash, signerIpHash, signedDocumentKey: key, signedAt }).where(eq(transactionAgreements.id, agreement.id));
-        await db.update(vehicleTransactions).set({ status: "manual_review", currentStep: "confirmation", agreementStatus: "signed" }).where(eq(vehicleTransactions.id, transaction.id));
-        await db.insert(transactionEvents).values({ transactionId: transaction.id, actorUserId: ctx.user.id, actorType: "customer", eventType: "agreement.native_signed", fromStatus: transaction.status, toStatus: "manual_review", metadata: JSON.stringify({ agreementId: agreement.id, version: agreement.version, signatureHash }) });
-        return { success: true, signedAt };
+        return db.transaction(async tx=>{
+          const [transaction]=await tx.select().from(vehicleTransactions).where(and(eq(vehicleTransactions.reference,input.reference),eq(vehicleTransactions.userId,ctx.user.id))).limit(1).for("update");
+          if(!transaction||transaction.currentStep!=="agreement"||transaction.agreementStatus!=="awaiting_signature")throw new TRPCError({code:"PRECONDITION_FAILED",message:"This transaction is not awaiting a signature."});
+          const [agreement]=await tx.select().from(transactionAgreements).where(and(eq(transactionAgreements.id,input.agreementId),eq(transactionAgreements.transactionId,transaction.id))).limit(1).for("update");
+          if(!agreement?.contentSnapshot||agreement.status!=="awaiting_signature"||agreementContentToken(agreement.contentSnapshot)!==input.documentToken)throw new TRPCError({code:"CONFLICT",message:"Refresh and review the current agreement before signing."});
+          const signedAt=new Date();
+          const signatureHash=drawnAgreementHash({scope:"transaction",userId:ctx.user.id,id:agreement.id,version:agreement.version,name:input.signerName,signedAt,content:agreement.contentSnapshot,signature:input.signature});
+          const forwardedFor=ctx.req.headers["x-forwarded-for"];
+          const signerIpHash=typeof forwardedFor==="string"&&forwardedFor?createHash("sha256").update(forwardedFor.split(",")[0].trim()).digest("hex"):null;
+          const pdf=makeSignedAgreementPdf({reference:transaction.reference,version:agreement.version,content:agreement.contentSnapshot,name:input.signerName,signedAt,hash:signatureHash,signature:input.signature});
+          const {key}=await storagePut(`transaction-agreements/${ctx.user.id}/${transaction.id}/${agreement.id}/native-signed-${Date.now()}.pdf`,pdf,"application/pdf");
+          await tx.insert(transactionConsents).values({transactionId:transaction.id,userId:ctx.user.id,consentType:"electronic_signature",policyVersion:"dreamcarz-drawn-signing-v2",source:"native_signing"});
+          const recorded=await tx.update(transactionAgreements).set({status:"signed",signerUserId:ctx.user.id,signerName:input.signerName,signerAcknowledgedAt:signedAt,signatureHash,signerIpHash,signedDocumentKey:key,signedAt}).where(and(eq(transactionAgreements.id,agreement.id),eq(transactionAgreements.status,"awaiting_signature")));
+          if(recorded[0].affectedRows!==1)throw new TRPCError({code:"CONFLICT",message:"Refresh to check the signing status."});
+          await tx.update(vehicleTransactions).set({status:"manual_review",currentStep:"confirmation",agreementStatus:"signed"}).where(eq(vehicleTransactions.id,transaction.id));
+          await tx.insert(transactionEvents).values({transactionId:transaction.id,actorUserId:ctx.user.id,actorType:"customer",eventType:"agreement.native_signed",fromStatus:transaction.status,toStatus:"manual_review",metadata:JSON.stringify({agreementId:agreement.id,version:agreement.version,signatureHash,method:"drawn"})});
+          return {success:true,signedAt};
+        });
       }),
 
     saveStep: protectedProcedure
@@ -5278,6 +5299,9 @@ export const appRouter = router({
           status: rentalApplications.status,
           currentStep: rentalApplications.currentStep,
           applicationType: rentalApplications.applicationType,
+          agreementStatus:rentalApplications.agreementStatus,
+          agreementSignedAt:rentalApplications.agreementSignedAt,
+          hasSignedAgreement:isNotNull(rentalApplications.agreementSignedDocumentKey),
           insuranceChoice: rentalApplications.insuranceChoice,
           insuranceCarrier: rentalApplications.insuranceCarrier,
           insuranceExpiry: rentalApplications.insuranceExpiry,
@@ -6699,6 +6723,8 @@ export const appRouter = router({
         if (input.reviewNote) assertSafeRestrictedContent(input.reviewNote, "operational report");
         const db = await getDb();
         if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Operations are temporarily unavailable." });
+        const [application]=await db.select({status:rentalApplications.status,agreementStatus:rentalApplications.agreementStatus,signedAt:rentalApplications.agreementSignedAt,key:rentalApplications.agreementSignedDocumentKey}).from(rentalApplications).where(eq(rentalApplications.id,input.id)).limit(1);
+        if(!application||!["submitted","under_review","needs_attention","approved"].includes(application.status)||application.agreementStatus!=="signed"||!application.signedAt||!application.key)throw new TRPCError({code:"PRECONDITION_FAILED",message:"The customer must sign and submit the rental agreement before review."});
         await db.update(rentalApplications).set({
           status: input.status,
           ...(input.status !== "approved" ? { insuranceBillingStatus: "stopped" as const, insuranceBillingStoppedAt: new Date() } : {}),

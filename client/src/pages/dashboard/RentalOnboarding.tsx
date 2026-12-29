@@ -1,3 +1,5 @@
+import { DrawnSignaturePad, SignedAgreementDownload } from "@/components/DrawnSignaturePad";
+import { validDrawnSignature, type DrawnSignature } from "@shared/drawnSignature";
 import { eligiblePickupVehicle, isPickupMethod, methodLabel, pickupMethods, pickupLabels, type PickupMethod } from "@shared/pickupPayments";
 import { vehiclePreferences as readVehiclePreferences, withVehiclePreferences } from "@/lib/vehiclePreferences";
 import { CreditBuilderChoice } from "@/components/CreditBuilderChoice";
@@ -180,12 +182,14 @@ function ApplicationAgreementPanel({ applicationType, application, onSigned }: {
   const utils = trpc.useUtils();
   const [content, setContent] = useState<string>(application?.agreementContentSnapshot || "");
   const [signerName, setSignerName] = useState("");
+  const [signature,setSignature]=useState<DrawnSignature>([]);
+  const [documentToken,setDocumentToken]=useState<string>(application?.agreementToken||"");
   const [acknowledged, setAcknowledged] = useState(false);
   const [signatureConsent, setSignatureConsent] = useState(false);
   const [message, setMessage] = useState("");
-  const prepare = trpc.rentalOnboarding.prepareApplicationAgreement.useMutation({ onSuccess: async result => { setContent(result.contentSnapshot); await utils.rentalOnboarding.getApplication.invalidate({ applicationType }); } });
-  const sign = trpc.rentalOnboarding.signApplicationAgreement.useMutation({ onSuccess: async () => { await utils.rentalOnboarding.getApplication.invalidate({ applicationType }); onSigned?.(); setMessage("Agreement signed. DreamCarz can now review your application."); } });
-  useEffect(() => { if (application?.agreementContentSnapshot) setContent(application.agreementContentSnapshot); }, [application?.agreementContentSnapshot]);
+  const prepare = trpc.rentalOnboarding.prepareApplicationAgreement.useMutation({ onSuccess: async result => { setContent(result.contentSnapshot); setDocumentToken(result.documentToken); setSignature([]);setAcknowledged(false);setSignatureConsent(false); await utils.rentalOnboarding.getApplication.invalidate({ applicationType }); } });
+  const sign = trpc.rentalOnboarding.signApplicationAgreement.useMutation({ onSuccess: async () => { await utils.rentalOnboarding.getApplication.invalidate({ applicationType }); onSigned?.(); setMessage("Your signed copy is ready. Download it now or find it in My Records."); } });
+  useEffect(() => { if (application?.agreementContentSnapshot) setContent(application.agreementContentSnapshot);setDocumentToken(application?.agreementToken||"");setSignature([]);setAcknowledged(false);setSignatureConsent(false); }, [application?.agreementToken]);
   const status = application?.agreementStatus || "not_prepared";
   return <section className="mt-5 rounded-2xl border-2 border-[#ad102b] bg-white p-5">
     <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#ad102b]">Required before review</p>
@@ -194,11 +198,12 @@ function ApplicationAgreementPanel({ applicationType, application, onSigned }: {
     {!content && <button type="button" disabled={prepare.isPending} onClick={() => { setMessage(""); prepare.mutate({ applicationType }); }} className="mt-4 rounded-full bg-black px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">{prepare.isPending ? "Preparing agreement…" : "Open rental agreement"}</button>}
     {content && <>
       <div className="mt-4 max-h-80 overflow-y-auto rounded-xl border border-gray-300 bg-gray-50 p-4"><pre className="whitespace-pre-wrap font-sans text-xs leading-5 text-gray-700">{content}</pre></div>
-      {status === "signed" ? <p className="mt-4 rounded-lg bg-green-50 p-3 text-sm font-semibold text-green-800">Rental agreement signed. Your application may now be reviewed.</p> : <div className="mt-4 space-y-3">
+      {status === "signed" ? <div className="mt-4 rounded-lg bg-green-50 p-3 text-sm text-green-800"><p className="font-semibold">Rental agreement signed. Your copy is saved in My Records.</p>{application?.hasSignedDocument && <SignedAgreementDownload application id={application.id}/>}<Link href="/dashboard/transactions" className="mt-3 block underline">My Records</Link></div> : <div className="mt-4 space-y-3">
         <label className="grid gap-1 text-xs font-semibold text-gray-700">Type your full legal name<input value={signerName} onChange={event => setSignerName(event.target.value)} maxLength={160} className="h-11 rounded-lg border border-gray-300 bg-white px-3 text-sm font-normal text-black" /></label>
+        <DrawnSignaturePad value={signature} onChange={setSignature} disabled={sign.isPending}/>
         <label className="flex gap-2 text-xs leading-5 text-gray-700"><input checked={acknowledged} onChange={event => setAcknowledged(event.target.checked)} type="checkbox" className="mt-0.5 accent-black" />I have read the rental agreement and addendum and intend to sign it electronically.</label>
-        <label className="flex gap-2 text-xs leading-5 text-gray-700"><input checked={signatureConsent} onChange={event => setSignatureConsent(event.target.checked)} type="checkbox" className="mt-0.5 accent-black" />I consent to DreamCarz recording my typed signature, acknowledgement timestamp, and integrity record.</label>
-        <button type="button" disabled={sign.isPending || signerName.trim().length < 2 || !acknowledged || !signatureConsent} onClick={() => { setMessage(""); sign.mutate({ applicationType, signerName: signerName.trim(), acknowledgesAgreement: true, electronicSignatureConsent: true }); }} className="rounded-full bg-[#ad102b] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">{sign.isPending ? "Recording signature…" : "Sign rental agreement"}</button>
+        <label className="flex gap-2 text-xs leading-5 text-gray-700"><input checked={signatureConsent} onChange={event => setSignatureConsent(event.target.checked)} type="checkbox" className="mt-0.5 accent-black" />I consent to DreamCarz recording my drawn signature, acknowledgement timestamp, and integrity record.</label>
+        <button type="button" disabled={sign.isPending || signerName.trim().length < 2 || !acknowledged || !signatureConsent || !documentToken || !validDrawnSignature(signature)} onClick={() => { setMessage(""); sign.mutate({ applicationType, signerName: signerName.trim(), signature, documentToken, acknowledgesAgreement: true, electronicSignatureConsent: true }); }} className="rounded-full bg-[#ad102b] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">{sign.isPending ? "Recording signature…" : "Sign rental agreement"}</button>
       </div>}
     </>}
     {message && <p className="mt-3 text-xs text-gray-600">{message}</p>}
@@ -588,17 +593,17 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
     return <Redirect to={`/login?next=${encodeURIComponent(next)}`} />;
   }
 
-  if (rentToOwn && (isAwaitingReview || isApproved)) {
+  if ((rentToOwn || !agreementReady) && (isAwaitingReview || isApproved)) {
     return (
       <DashboardShell title={programTitle}>
         <section className="mx-auto my-8 max-w-2xl rounded-2xl border border-gray-200 bg-white p-8">
-          <h2 className="text-3xl font-bold">{isApproved ? "Application reviewed" : "Application received"}</h2>
+          <h2 className="text-3xl font-bold">{isApproved ? "Application reviewed" : agreementReady ? "Application received" : "Signature required"}</h2>
           {savedMethod && <p className="mt-3 font-semibold">Security deposit · {holdDisplay} via {methodLabel(savedMethod)} · {application?.pickupDepositReceivedAt ? "Received" : "Due at pickup"}</p>}
-          {agreementReady ? <div className="mt-5 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-900"><p className="font-semibold">Rental agreement · Signed</p><p className="mt-1">Your signed agreement is recorded. DreamCarz may now review your application.</p></div> : <ApplicationAgreementPanel applicationType={applicationType} application={application} onSigned={() => setAgreementSigned(true)} />}
-          <p className="mt-3 text-gray-700">{isApproved ? "DreamCarz has reviewed your application. Contact the team about vehicle availability and next steps." : "DreamCarz will review your application and identity documents. You can return here to check your status."}</p>
+          {agreementReady ? <div className="mt-5 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-900"><p className="font-semibold">Rental agreement · Signed</p><p className="mt-1">Your signed agreement is recorded. DreamCarz may now review your application.</p>{application?.hasSignedDocument && <SignedAgreementDownload application id={application.id}/>}<Link href="/dashboard/transactions" className="mt-3 block underline">My Records</Link></div> : <ApplicationAgreementPanel applicationType={applicationType} application={application} onSigned={() => setAgreementSigned(true)} />}
+          <p className="mt-3 text-gray-700">{isApproved ? "DreamCarz has reviewed your application. Contact the team about vehicle availability and next steps." : agreementReady ? "DreamCarz will review your application and identity documents. You can return here to check your status." : "Sign the agreement below to make your application available for review."}</p>
           {application?.insuranceChoice === "needs_insurance" && <div className="mt-5 rounded-xl border p-4 text-sm"><p className="font-semibold">$25/day insurance · {application.insuranceBillingStatus.replaceAll("_", " ")}</p><p className="mt-1 text-gray-600">{application.insuranceCoverageThrough ? `Confirmed coverage through ${application.insuranceCoverageThrough}.` : "Billing starts only after DreamCarz confirms coverage and vehicle pickup."}</p></div>}
 
-          <p className="mt-4 text-sm">Reference: DC-RTO{application?.id}</p>
+          <p className="mt-4 text-sm">Reference: {rentToOwn ? "DC-RTO"+application?.id : reviewReference}</p>
           <Link href="/dashboard" className="mt-5 inline-block font-semibold underline">Back to My Account</Link>
         </section>
       </DashboardShell>
@@ -655,6 +660,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
             </div>
           </div>
 
+          {application?.hasSignedDocument && <SignedAgreementDownload application id={application.id}/>}
           <section className="mt-5 border border-[#ded8cf] bg-[#fbfaf7] p-5 sm:p-6">
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#a8832d]">Vehicle transaction</p>
             <h3 className="mt-2 text-lg font-bold text-black">Continue your vehicle-specific setup.</h3>

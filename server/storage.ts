@@ -4,7 +4,7 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 const PRIVATE_LICENSE_PREFIX = "private-license-v1/";
 const PRIVATE_AGREEMENT_PREFIX = "private-agreement-v1/";
 const licensePath = /^(?:rental-applications|transaction-documents)\/\d+\/\d+\/license_(?:front|back)_\d+\.[a-z0-9]+$/i;
-const signedAgreementPath = /^transaction-agreements\/\d+\/\d+\/\d+\/native-signed-\d+\.html$/;
+const signedAgreementPath = /^(?:transaction-agreements\/\d+\/\d+\/\d+|rental-application-agreements\/\d+\/\d+)\/native-signed-\d+\.(?:html|pdf)$/;
 
 function isPrivateKey(key: string) {
   return key.startsWith(PRIVATE_LICENSE_PREFIX) || key.startsWith(PRIVATE_AGREEMENT_PREFIX);
@@ -88,7 +88,7 @@ export async function storagePut(
       Body: typeof data === "string" ? data : Buffer.from(data),
       ContentType: contentType,
       ...(signedAgreement && {
-        ContentDisposition: 'attachment; filename="DreamCarz-signed-agreement.html"',
+        ContentDisposition: 'attachment; filename="DreamCarz-signed-agreement.'+(path.endsWith(".pdf")?"pdf":"html")+'"',
         CacheControl: "private, no-store",
       }),
     }), { abortSignal: requestSignal() }).catch(() => {
