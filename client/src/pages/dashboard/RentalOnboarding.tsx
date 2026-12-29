@@ -130,6 +130,52 @@ function fieldError(condition: boolean, message: string) {
   return condition ? null : message;
 }
 
+function DepositVehicleGallery({value, locked, disabled, onSelect}: {
+  value: string;
+  locked: boolean;
+  disabled: boolean;
+  onSelect: (id: string) => void;
+}) {
+  const vehicles = confirmedInventory.filter(v => eligiblePickupVehicle(v.id) && (!locked || v.id === value));
+  return <fieldset disabled={disabled || locked} className="min-w-0">
+    <legend className="mb-2 font-bold">{locked ? "Selected vehicle" : "Choose your vehicle"}</legend>
+    <div className="dc-deposit-gallery">
+      {vehicles.map(v => <label key={v.id} data-selected={value === v.id}>
+        <input type="radio" name="depositVehicle" value={v.id} checked={value === v.id}
+          onChange={() => onSelect(v.id)} />
+        <img src={v.image} alt="" width={320} height={240} decoding="async" />
+        <span>
+          <small>{v.year} · {v.color}</small>
+          <strong>{v.make} {v.model}</strong>
+        </span>
+      </label>)}
+    </div>
+    <style>{`
+      .dc-deposit-gallery {
+        display:grid; gap:10px;
+        grid-template-columns:repeat(auto-fit,minmax(min(112px,100%),1fr));
+      }
+      .dc-deposit-gallery label {
+        position:relative; min-width:0; overflow:hidden; border:1px solid #dedfe4;
+        background:white; border-radius:14px; cursor:pointer; color:#151821;
+      }
+      .dc-deposit-gallery label:only-child {max-width:280px}
+      .dc-deposit-gallery label[data-selected=true] {
+        border-color:#ad102b; box-shadow:0 0 0 1px #ad102b; background:#fff4f5;
+      }
+      .dc-deposit-gallery label:focus-within {outline:2px solid #151821; outline-offset:3px}
+      .dc-deposit-gallery input[type=radio] {
+        position:absolute; top:6px; right:6px; width:17px; height:17px;
+        margin:0; accent-color:#ad102b; cursor:inherit;
+      }
+      .dc-deposit-gallery img {display:block; width:100%; aspect-ratio:4/3; height:auto; object-fit:contain}
+      .dc-deposit-gallery span {display:block; padding:9px; line-height:1.25; overflow-wrap:anywhere}
+      .dc-deposit-gallery small {display:block; font-size:12px; color:#535968}
+      .dc-deposit-gallery strong {display:block; margin-top:3px; font-size:14px; font-weight:700}
+    `}</style>
+  </fieldset>;
+}
+
 export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: boolean }) {
   const { user, loading } = useAuth();
   const applicationType = rentToOwn ? "rent_to_own" as const : "rental" as const;
@@ -851,13 +897,9 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
                         </div>
                         <p className="mt-2 text-xs text-gray-600">Pickup options apply to entry-level vehicles only.</p>
                       </fieldset>}
-                      {usingPickup ? <div className="mt-3 space-y-3 rounded-xl bg-gray-50 p-4 text-sm">
-                        {!selectedVehicleId && !savedMethod && <label className="block font-semibold">Select an eligible vehicle
-                          <select className="mt-2 w-full min-w-0 rounded-lg border bg-white p-2 text-base" disabled={saveDraft.isPending || submitApplication.isPending} value={vehicleChoice} onChange={e=>setVehicleChoice(e.target.value)}>
-                            <option value="">Choose a vehicle</option>
-                            {confirmedInventory.filter(v=>eligiblePickupVehicle(v.id)).map(v=><option key={v.id} value={v.id}>{v.year} {v.make} {v.model} · {v.color}</option>)}
-                          </select>
-                        </label>}
+                      {usingPickup ? <div className="mt-3 space-y-3 rounded-xl bg-gray-50 p-2 sm:p-4 text-sm">
+                        <DepositVehicleGallery value={depositVehicle} locked={Boolean(selectedVehicleId || savedMethod)}
+                          disabled={saveDraft.isPending || submitApplication.isPending} onSelect={setVehicleChoice} />
                         {application.pickupDepositReceivedAt ? <strong>Deposit received via {methodLabel(depositMethod)}.</strong> : <>
                         <p className="font-semibold">{holdDisplay} due at pickup via {methodLabel(depositMethod)}</p>
                         <p>Submit for review without a card hold. Wait for DreamCarz staff to confirm the vehicle and provide payment instructions in person. No money is collected here.</p>
