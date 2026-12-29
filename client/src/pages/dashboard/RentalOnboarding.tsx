@@ -176,6 +176,37 @@ function DepositVehicleGallery({value, locked, disabled, onSelect}: {
   </fieldset>;
 }
 
+function ApplicationAgreementPanel({ applicationType, application, onSigned }: { applicationType: "rental" | "rent_to_own"; application: any; onSigned?: () => void }) {
+  const utils = trpc.useUtils();
+  const [content, setContent] = useState<string>(application?.agreementContentSnapshot || "");
+  const [signerName, setSignerName] = useState("");
+  const [acknowledged, setAcknowledged] = useState(false);
+  const [signatureConsent, setSignatureConsent] = useState(false);
+  const [message, setMessage] = useState("");
+  const prepare = trpc.rentalOnboarding.prepareApplicationAgreement.useMutation({ onSuccess: async result => { setContent(result.contentSnapshot); await utils.rentalOnboarding.getApplication.invalidate({ applicationType }); } });
+  const sign = trpc.rentalOnboarding.signApplicationAgreement.useMutation({ onSuccess: async () => { await utils.rentalOnboarding.getApplication.invalidate({ applicationType }); onSigned?.(); setMessage("Agreement signed. DreamCarz can now review your application."); } });
+  useEffect(() => { if (application?.agreementContentSnapshot) setContent(application.agreementContentSnapshot); }, [application?.agreementContentSnapshot]);
+  const status = application?.agreementStatus || "not_prepared";
+  return <section className="mt-5 rounded-2xl border-2 border-[#ad102b] bg-white p-5">
+    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#ad102b]">Required before review</p>
+    <h3 className="mt-2 text-xl font-bold text-black">Review and sign the DreamCarz rental agreement</h3>
+    <p className="mt-2 text-sm leading-6 text-gray-600">Your application cannot be sent to DreamCarz for review until you read and electronically sign the approved rental agreement and addendum.</p>
+    {!content && <button type="button" disabled={prepare.isPending} onClick={() => { setMessage(""); prepare.mutate({ applicationType }); }} className="mt-4 rounded-full bg-black px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">{prepare.isPending ? "Preparing agreement…" : "Open rental agreement"}</button>}
+    {content && <>
+      <div className="mt-4 max-h-80 overflow-y-auto rounded-xl border border-gray-300 bg-gray-50 p-4"><pre className="whitespace-pre-wrap font-sans text-xs leading-5 text-gray-700">{content}</pre></div>
+      {status === "signed" ? <p className="mt-4 rounded-lg bg-green-50 p-3 text-sm font-semibold text-green-800">Rental agreement signed. Your application may now be reviewed.</p> : <div className="mt-4 space-y-3">
+        <label className="grid gap-1 text-xs font-semibold text-gray-700">Type your full legal name<input value={signerName} onChange={event => setSignerName(event.target.value)} maxLength={160} className="h-11 rounded-lg border border-gray-300 bg-white px-3 text-sm font-normal text-black" /></label>
+        <label className="flex gap-2 text-xs leading-5 text-gray-700"><input checked={acknowledged} onChange={event => setAcknowledged(event.target.checked)} type="checkbox" className="mt-0.5 accent-black" />I have read the rental agreement and addendum and intend to sign it electronically.</label>
+        <label className="flex gap-2 text-xs leading-5 text-gray-700"><input checked={signatureConsent} onChange={event => setSignatureConsent(event.target.checked)} type="checkbox" className="mt-0.5 accent-black" />I consent to DreamCarz recording my typed signature, acknowledgement timestamp, and integrity record.</label>
+        <button type="button" disabled={sign.isPending || signerName.trim().length < 2 || !acknowledged || !signatureConsent} onClick={() => { setMessage(""); sign.mutate({ applicationType, signerName: signerName.trim(), acknowledgesAgreement: true, electronicSignatureConsent: true }); }} className="rounded-full bg-[#ad102b] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">{sign.isPending ? "Recording signature…" : "Sign rental agreement"}</button>
+      </div>}
+    </>}
+    {message && <p className="mt-3 text-xs text-gray-600">{message}</p>}
+    {prepare.error && <p className="mt-3 text-xs text-red-700">{prepare.error.message}</p>}
+    {sign.error && <p className="mt-3 text-xs text-red-700">{sign.error.message}</p>}
+  </section>;
+}
+
 export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: boolean }) {
   const { user, loading } = useAuth();
   const applicationType = rentToOwn ? "rent_to_own" as const : "rental" as const;
@@ -230,6 +261,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
   const application = applicationQuery.data?.application;
   const [choice,setChoice] = useState<PickupMethod | "card">("card");
   const [vehicleChoice,setVehicleChoice] = useState("");
+  const [agreementSigned, setAgreementSigned] = useState(false);
   const depositVehicle = application?.pickupDepositVehicle || selectedVehicleId || vehicleChoice;
   const savedMethod = application?.pickupDepositMethod;
   const canChoosePickup = rentToOwn && !application?.depositConsentAt && !application?.depositAttemptPending && !application?.depositHoldVerifiedAt &&
@@ -248,6 +280,8 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
     setDailyInsuranceConsent(Boolean(application?.insuranceDailyConsentAt));
     setDepositMessage("");
   }, [holdCents]);
+  useEffect(() => { setAgreementSigned(application?.agreementStatus === "signed"); }, [application?.agreementStatus]);
+  const agreementReady = agreementSigned || application?.agreementStatus === "signed";
   const documents = applicationQuery.data?.documents ?? [];
   const isAwaitingReview = application?.status === "submitted" || application?.status === "under_review";
   const isApproved = application?.status === "approved";
@@ -527,6 +561,10 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
       setPageError("Complete the security deposit request before submitting.");
       return;
     }
+    if (!agreementReady) {
+      setPageError("Review and sign the rental agreement before submitting for review.");
+      return;
+    }
     if (!consents.identity || !consents.rentalTerms) {
       setPageError("Review and accept both authorizations before submitting your application.");
       return;
@@ -556,10 +594,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
         <section className="mx-auto my-8 max-w-2xl rounded-2xl border border-gray-200 bg-white p-8">
           <h2 className="text-3xl font-bold">{isApproved ? "Application reviewed" : "Application received"}</h2>
           {savedMethod && <p className="mt-3 font-semibold">Security deposit · {holdDisplay} via {methodLabel(savedMethod)} · {application?.pickupDepositReceivedAt ? "Received" : "Due at pickup"}</p>}
-          <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
-            <p className="font-semibold">Rental agreement · Not signed</p>
-            <p className="mt-1">This application confirmation is not a rental agreement. DreamCarz will provide a vehicle-specific agreement for your review and electronic signature before pickup.</p>
-          </div>
+          {agreementReady ? <div className="mt-5 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-900"><p className="font-semibold">Rental agreement · Signed</p><p className="mt-1">Your signed agreement is recorded. DreamCarz may now review your application.</p></div> : <ApplicationAgreementPanel applicationType={applicationType} application={application} onSigned={() => setAgreementSigned(true)} />}
           <p className="mt-3 text-gray-700">{isApproved ? "DreamCarz has reviewed your application. Contact the team about vehicle availability and next steps." : "DreamCarz will review your application and identity documents. You can return here to check your status."}</p>
           {application?.insuranceChoice === "needs_insurance" && <div className="mt-5 rounded-xl border p-4 text-sm"><p className="font-semibold">$25/day insurance · {application.insuranceBillingStatus.replaceAll("_", " ")}</p><p className="mt-1 text-gray-600">{application.insuranceCoverageThrough ? `Confirmed coverage through ${application.insuranceCoverageThrough}.` : "Billing starts only after DreamCarz confirms coverage and vehicle pickup."}</p></div>}
 
@@ -917,6 +952,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
                       {form.insuranceChoice === "needs_insurance" && <div className="mt-4 rounded-xl border border-gray-200 p-4"><p className="font-bold text-black">$25/day DreamCarz-arranged insurance</p><p className="mt-2 text-xs leading-5 text-gray-700">Insurance is paid directly to DreamCarz in cash. Staff will confirm coverage and collect the daily insurance payment before pickup. No insurance card charge or stored-card billing is required in this application.</p></div>}
                       {depositMessage && <p role="status" className="mt-4 text-xs text-gray-700">{depositMessage}</p>}
                     </section>}
+                    <ApplicationAgreementPanel applicationType={applicationType} application={application} onSigned={() => setAgreementSigned(true)} />
                     <div className="rounded-2xl border border-gray-100 overflow-hidden divide-y divide-gray-100">
                       <div className="p-4 flex items-start gap-3"><CheckCircle2 size={18} className="text-green-600 shrink-0 mt-0.5" /><div><p className="text-[13px] font-semibold text-black">Identity documents ready</p><p className="mt-1 text-[11px] text-gray-400">License front is attached and Amazon Face Liveness is complete for review.</p></div></div>
                       <label className="p-4 flex gap-3 cursor-pointer hover:bg-gray-50 transition-colors"><input type="checkbox" checked={consents.identity} onChange={event => setConsents(current => ({ ...current, identity: event.target.checked }))} className="mt-0.5 h-4 w-4 accent-black" /><span className="text-[12px] leading-5 text-gray-600">{rentToOwn ? "I authorize DreamCarz to process my driver’s license and Amazon Face Liveness result for the identity review of my rent-to-own application." : RENTAL_CONSENT_COPY.identity}</span></label>
@@ -930,7 +966,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
 
                 <div className="mt-8 pt-5 border-t border-gray-100 flex flex-col-reverse sm:flex-row gap-3 sm:items-center sm:justify-between">
                   <button type="button" onClick={goBack} disabled={step === 1 || saveDraft.isPending || submitApplication.isPending} className={`rounded-full px-4 py-3 text-sm font-semibold flex items-center justify-center gap-1.5 ${step === 1 ? "text-gray-300 cursor-not-allowed" : "text-gray-600 hover:text-black"}`}><ArrowLeft size={15} /> Back</button>
-                  {step < 5 ? <button type="button" onClick={goForward} disabled={saveDraft.isPending || uploadDocument.isPending} className="rounded-full bg-black text-white px-5 py-3 text-sm font-semibold flex items-center justify-center gap-2 hover:bg-gray-800 transition-colors disabled:bg-gray-300"><span>{saveDraft.isPending ? "Saving" : step === 2 && !builder.data?.enrolled ? (rentToOwn ? "Continue application" : "Continue with regular rental") : "Continue"}</span>{saveDraft.isPending ? <Loader2 size={15} className="animate-spin" /> : <ArrowRight size={15} />}</button> : <button type="button" onClick={submitForReview} disabled={saveDraft.isPending || submitApplication.isPending || !consents.identity || !consents.rentalTerms || (rentToOwn && !depositReady)} className="rounded-full bg-black text-white px-5 py-3 text-sm font-semibold flex items-center justify-center gap-2 hover:bg-gray-800 transition-colors disabled:bg-gray-300"><span>{submitApplication.isPending ? "Submitting" : "Submit for review"}</span>{submitApplication.isPending ? <Loader2 size={15} className="animate-spin" /> : <ShieldCheck size={15} />}</button>}
+                  {step < 5 ? <button type="button" onClick={goForward} disabled={saveDraft.isPending || uploadDocument.isPending} className="rounded-full bg-black text-white px-5 py-3 text-sm font-semibold flex items-center justify-center gap-2 hover:bg-gray-800 transition-colors disabled:bg-gray-300"><span>{saveDraft.isPending ? "Saving" : step === 2 && !builder.data?.enrolled ? (rentToOwn ? "Continue application" : "Continue with regular rental") : "Continue"}</span>{saveDraft.isPending ? <Loader2 size={15} className="animate-spin" /> : <ArrowRight size={15} />}</button> : <button type="button" onClick={submitForReview} disabled={saveDraft.isPending || submitApplication.isPending || !consents.identity || !consents.rentalTerms || !agreementReady || (rentToOwn && !depositReady)} className="rounded-full bg-black text-white px-5 py-3 text-sm font-semibold flex items-center justify-center gap-2 hover:bg-gray-800 transition-colors disabled:bg-gray-300"><span>{submitApplication.isPending ? "Submitting" : "Submit for review"}</span>{submitApplication.isPending ? <Loader2 size={15} className="animate-spin" /> : <ShieldCheck size={15} />}</button>}
                 </div>
               </div>
             </div>

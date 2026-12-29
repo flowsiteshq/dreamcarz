@@ -237,6 +237,14 @@ function renderAgreementContent(template: string, transaction: { reference: stri
   });
 }
 
+function renderApplicationAgreementContent(template: string, application: { id: number; pickupDepositVehicle?: string | null; requestedStartDate?: string | null; requestedEndDate?: string | null }, customerName?: string | null) {
+  const vehicleName = application.pickupDepositVehicle || "Vehicle to be selected by DreamCarz";
+  const requestedDates = application.requestedStartDate
+    ? `Requested pickup date: ${application.requestedStartDate}${application.requestedEndDate ? ` through ${application.requestedEndDate}` : ""}. Vehicle-specific availability, pricing, mileage, deposit and insurance terms will be confirmed by DreamCarz before pickup.`
+    : "Vehicle-specific pickup, pricing, mileage, deposit and insurance terms will be confirmed by DreamCarz before pickup.";
+  return renderAgreementContent(template, { reference: `DC-RTO${application.id}`, vehicleName, contactName: customerName ?? null }, requestedDates);
+}
+
 async function resolveRentalAgreementSchedule(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, transaction: { id: number; pricingSnapshot: string | null }) {
   const snapshot = readRentalSaleQuote(transaction.pricingSnapshot);
   if (!snapshot) return null;
@@ -2024,6 +2032,35 @@ export const appRouter = router({
       return { application: { ...visibleApplication, depositAttemptPending: Boolean(_sku && !application.depositHoldVerifiedAt) }, documents };
     }),
 
+    prepareApplicationAgreement: protectedProcedure
+      .input(z.object({ applicationType: z.enum(["rental", "rent_to_own"]).default("rent_to_own") }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await getDb();
+        if (!db) throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Agreement preparation is temporarily unavailable." });
+        const application = (await db.select().from(rentalApplications).where(and(eq(rentalApplications.userId, ctx.user.id), eq(rentalApplications.applicationType, input.applicationType))).limit(1))[0];
+        if (!application || !["in_progress", "under_review", "needs_attention"].includes(application.status)) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Complete the application before preparing the agreement." });
+        const template = (await db.select().from(agreementTemplates).where(and(eq(agreementTemplates.agreementType, "rental"), eq(agreementTemplates.isActive, true))).limit(1))[0];
+        if (!template || !isBusinessAgreement(template) || containsAgreementReviewMarkers(template.content)) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "The approved DreamCarz rental agreement is not available for signing." });
+        const contentSnapshot = renderApplicationAgreementContent(template.content, application, ctx.user.name);
+        await db.update(rentalApplications).set({ agreementStatus: "awaiting_signature", agreementVersion: template.version, agreementContentSnapshot: contentSnapshot, status: application.status === "under_review" ? "needs_attention" : application.status }).where(and(eq(rentalApplications.id, application.id), eq(rentalApplications.userId, ctx.user.id), eq(rentalApplications.status, application.status)));
+        return { success: true, agreementStatus: "awaiting_signature" as const, version: template.version, contentSnapshot };
+      }),
+
+    signApplicationAgreement: protectedProcedure
+      .input(z.object({ applicationType: z.enum(["rental", "rent_to_own"]).default("rent_to_own"), signerName: z.string().trim().min(2).max(160), acknowledgesAgreement: z.literal(true), electronicSignatureConsent: z.literal(true) }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await getDb();
+        if (!db) throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Agreement signing is temporarily unavailable." });
+        const application = (await db.select().from(rentalApplications).where(and(eq(rentalApplications.userId, ctx.user.id), eq(rentalApplications.applicationType, input.applicationType))).limit(1))[0];
+        if (!application || !application.agreementContentSnapshot || application.agreementStatus !== "awaiting_signature") throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Prepare the agreement and review it before signing." });
+        const signedAt = new Date();
+        const signatureHash = nativeSignatureHash({ agreementId: application.id, signerName: input.signerName, acknowledgedAt: signedAt, contentSnapshot: application.agreementContentSnapshot });
+        const signatureArtifact = `<!doctype html><html><head><meta charset="utf-8"><title>DreamCarz rental agreement</title></head><body><article><h1>DreamCarz rental agreement</h1><pre style="white-space:pre-wrap;font-family:inherit">${escapeAgreementHtml(application.agreementContentSnapshot)}</pre><hr><p>Signed by: ${escapeAgreementHtml(input.signerName)}</p><p>Signed at: ${signedAt.toISOString()}</p><p>Native signature record: ${signatureHash}</p></article></body></html>`;
+        const { key } = await storagePut(`rental-application-agreements/${ctx.user.id}/${application.id}/native-signed-${Date.now()}.html`, Buffer.from(signatureArtifact, "utf8"), "text/html");
+        await db.update(rentalApplications).set({ agreementStatus: "signed", agreementSignerName: input.signerName, agreementSignerAcknowledgedAt: signedAt, agreementSignatureHash: signatureHash, agreementSignedDocumentKey: key, agreementSignedAt: signedAt, rentalTermsConsentAt: signedAt, status: application.status === "needs_attention" ? "under_review" : application.status }).where(and(eq(rentalApplications.id, application.id), eq(rentalApplications.userId, ctx.user.id), eq(rentalApplications.agreementStatus, "awaiting_signature")));
+        return { success: true, agreementStatus: "signed" as const, signedAt };
+      }),
+
     saveDraft: protectedProcedure
       .input(
         z.object({
@@ -2355,6 +2392,10 @@ export const appRouter = router({
           .limit(1);
         const application = applications[0];
         if (!application) throw new Error("Complete your application profile before submitting");
+
+        if (application.agreementStatus !== "signed") {
+          throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Review and sign the approved DreamCarz rental agreement before submitting for review." });
+        }
 
         const choice = input.pickupDeposit;
         if (choice) {
