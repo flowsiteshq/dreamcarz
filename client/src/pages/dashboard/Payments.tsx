@@ -1,3 +1,4 @@
+import {methodLabel} from "@shared/pickupPayments";
 import { CustomerTrustScorePanel } from "@/components/TrustScorePanel";
 import DashboardShell from "@/components/DashboardShell";
 import { ArrowRight, CreditCard, ShieldCheck } from "lucide-react";
@@ -35,9 +36,9 @@ export default function Payments() {
         </article>)}</div> : <div className="mt-4 rounded bg-[#f8f8f5] p-4"><p className="text-sm text-gray-600">There are no vehicle transactions on this account yet.</p><Link href="/fleet" className="mt-2 inline-flex text-sm font-semibold underline">Browse vehicles</Link></div>)}
       </section>
       <section className="rounded-xl border border-gray-200 bg-white p-5">
-        <h3 className="text-lg font-bold">Rent-to-own security authorization</h3>
+        <h3 className="text-lg font-bold">Rent-to-own security deposit</h3>
         {data?.deposit?.depositConsentAt && <p className="mt-2 text-sm font-semibold">Requested hold of {"$" + ((data.deposit.depositAmountCents ?? 30000) / 100)}{data.deposit.depositAmountCents === 20000 ? " with the $100 Credit Builder reduction" : ""}</p>}
-        <p className="mt-2 text-sm leading-6 text-gray-600">{data?.deposit?.depositHoldVerifiedAt ? `Authorization previously recorded on ${new Date(data.deposit.depositHoldVerifiedAt).toLocaleDateString()}. This is not proof of an active hold or a settled payment.` : data?.deposit?.depositConsentAt ? "Your authorization request has been recorded. Complete the protected onboarding workflow or contact the team for the next step." : "Your deposit is handled separately within the rent-to-own application."}</p>
+        <p className="mt-2 text-sm leading-6 text-gray-600">{data?.deposit?.pickupDepositMethod ? "$"+((data.deposit.depositAmountCents ?? 30000)/100)+" via "+methodLabel(data.deposit.pickupDepositMethod)+(data.deposit.pickupDepositReceivedAt?" · Received":" · Due at pickup. Wait for staff instructions.") : data?.deposit?.depositHoldVerifiedAt ? `Authorization previously recorded on ${new Date(data.deposit.depositHoldVerifiedAt).toLocaleDateString()}. This is not proof of an active hold or a settled payment.` : data?.deposit?.depositConsentAt ? "Your authorization request has been recorded. Complete the protected onboarding workflow or contact the team for the next step." : "Your deposit is handled separately within the rent-to-own application."}</p>
         <Link href="/dashboard/rent-to-own-application" className="mt-3 inline-flex items-center gap-2 text-sm font-semibold underline">Open rent-to-own application <ArrowRight size={14}/></Link>
       </section>
       <CustomerTrustScorePanel/>

@@ -1,3 +1,4 @@
+import {eligiblePickupVehicle,pickupMethods,pickupLabels,type PickupMethod} from "@shared/pickupPayments";
 import { InstallDreamCarz } from "@/components/InstallDreamCarz";
 /* Shared shell layout for all dashboard sidebar pages */
 import AccountFrame, { AccountBrand } from "./AccountFrame";
@@ -88,6 +89,7 @@ const sidebarLinks = [
 const money = (cents: number) => new Intl.NumberFormat("en-US", {style:"currency",currency:"USD"}).format(cents / 100);
 
 function RentalPricingPanel({ reference }: { reference: string }) {
+  const [payment,setPayment]=useState<PickupMethod|"card"|null>(null);
   const [selection, setSelection] = useState<RentalMileagePlan | null>(null);
   const [message, setMessage] = useState("");
   const query = trpc.transactions.get.useQuery({ reference }, { refetchOnWindowFocus: true });
@@ -100,7 +102,7 @@ function RentalPricingPanel({ reference }: { reference: string }) {
   const save = trpc.transactions.saveRentalPricingPreference.useMutation({
     onSuccess: async result => {
       await Promise.all([query.refetch(), enrollment.refetch()]);
-      setMessage("Mileage choice saved. Your separate refundable deposit is " + money(result.refundableDepositCents) + ". DreamCarz will review the final quote.");
+      setMessage(result.pickupMethod ? "Saved. Pay the rental and deposit via "+pickupLabels[result.pickupMethod]+" at pickup once staff confirms the total. No payment has been collected." : "Mileage choice saved. Your separate refundable deposit is " + money(result.refundableDepositCents) + ". DreamCarz will review the final quote.");
     },
     onError: e => setMessage(e.message),
   });
@@ -108,6 +110,8 @@ function RentalPricingPanel({ reference }: { reference: string }) {
   if (!r || r.transactionType !== "rental" || !["pricing","payment"].includes(r.currentStep)) return null;
   const payable = rentalQuoteIsPayable(quote, r.reference, r.cocardProductSku);
   const saved = readRentalEstimate(r.pricingSnapshot);
+  const eligible=eligiblePickupVehicle(r.vehicleId) && schedule?.pickupMethod==="pickup" && /\bLanham\b/i.test(schedule.pickupLocation??"") && schedule.handoffStatus!=="cancelled" && r.paymentStatus==="pending";
+  const method=eligible ? payment??saved?.pickupMethod??"card" : "card";
   const plan = selection ?? saved?.planId ?? "hundred";
   const enrolled = enrollment.data?.enrolled === true;
   const depositChanged = saved && enrollment.data && saved.refundableDepositCents !== rentalDepositForPlan(saved.planId, enrolled);
@@ -142,7 +146,14 @@ function RentalPricingPanel({ reference }: { reference: string }) {
         </p>
         <p className="mt-1 text-xs text-gray-600">Taxes, fees and availability are confirmed in your final quote. The deposit is held separately from the rental payment.</p>
       </div>}
-      <button disabled={!estimate || save.isPending || r.currentStep !== "pricing"} onClick={() => save.mutate({reference,plan})} className="mt-4 rounded-lg bg-black px-5 py-3 font-semibold text-white disabled:opacity-40">Save mileage & request final quote</button>
+      {eligible && <label className="mt-4 block font-semibold">Rental and refundable deposit
+        <select className="mt-2 block w-full rounded-lg border bg-white p-3" value={method} disabled={save.isPending} onChange={e=>{setPayment(e.target.value as PickupMethod|"card");setMessage("")}}>
+          <option value="card">Card checkout</option>
+          {pickupMethods.map(m=><option key={m} value={m}>{pickupLabels[m]} at pickup</option>)}
+        </select>
+        {method!=="card" && <span className="block mt-2 text-sm font-normal">Pay in person after staff confirms the vehicle and total. Saving this choice does not transfer funds.</span>}
+      </label>}
+      <button disabled={!estimate || save.isPending || r.currentStep !== "pricing"} onClick={() => save.mutate({reference,plan,pickupMethod:method==="card"?undefined:method})} className="mt-4 rounded-lg bg-black px-5 py-3 font-semibold text-white disabled:opacity-40">{method==="card"?"Save mileage & request final quote":"Save mileage & pickup payment choice"}</button>
     </>}
     {message && (quote || !depositChanged) && <p role="status" className="mt-3 text-sm text-gray-700">{message}</p>}
   </section>;

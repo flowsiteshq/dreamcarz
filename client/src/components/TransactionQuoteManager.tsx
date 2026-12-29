@@ -1,3 +1,4 @@
+import {eligiblePickupVehicle,pickupMethods,pickupLabels,type PickupMethod,pickupReference,methodLabel} from "@shared/pickupPayments";
 import { rentalQuoteSku, readRentalSaleQuote, readRentalEstimate } from "@shared/rentalCheckout";
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
@@ -17,14 +18,14 @@ function formattedCurrency(cents?: number | null) {
 
 export function TransactionQuoteManager({ detail }: { detail: any }) {
   const t = detail.transaction;
-  if (t.transactionType === "rental" && t.paymentProvider === "manual_cash") {
+  if (t.transactionType === "rental" && pickupMethods.some(m=>t.paymentProvider==="manual_"+m)) {
     const agreement = detail.agreements?.[0];
     const ready = t.paymentStatus === "paid" && t.currentStep === "agreement" &&
       t.agreementStatus === "awaiting_signature" && agreement?.status === "awaiting_signature" && agreement.contentSnapshot;
     return <section className="mt-5 space-y-2 border border-[#ded8cf] bg-white p-4 text-xs leading-5">
-      <h3 className="font-semibold">Cash payment and agreement · {t.reference}</h3>
+      <h3 className="font-semibold">{methodLabel(t.paymentProvider.slice(7))} payment and agreement · {t.reference}</h3>
       <p>{t.contactName} · {detail.customerEmail} · {t.vehicleName}</p>
-      <p>Cash {t.paymentStatus} · Agreement {t.agreementStatus.replaceAll("_", " ")} · {agreement?.version}</p>
+      <p>{methodLabel(t.paymentProvider.slice(7))} {t.paymentStatus} · Agreement {t.agreementStatus.replaceAll("_", " ")} · {agreement?.version}</p>
       {agreement?.contentSnapshot && <details>
         <summary className="cursor-pointer font-semibold">View agreement summary</summary>
         <pre className="mt-2 whitespace-pre-wrap break-words font-sans">{agreement.contentSnapshot.slice(0, 1200)}</pre>
@@ -40,7 +41,7 @@ export function TransactionQuoteManager({ detail }: { detail: any }) {
   // A fresh draft prevents a previous estimate's amount from surviving a refetch.
   return <>
     {canRecord && <CashRental key={JSON.stringify([t.reference, t.pricingSnapshot, detail.schedule, t.contactName, t.contactEmail, t.insuranceStatus])} detail={detail} estimate={estimate} />}
-    <QuoteDraft key={JSON.stringify([t.reference, t.pricingSnapshot])} detail={detail} />
+    {!(estimate && estimate.pickupMethod) && <QuoteDraft key={JSON.stringify([t.reference, t.pricingSnapshot])} detail={detail} />}
   </>;
 }
 
@@ -48,8 +49,8 @@ const cashFields = [
   ["dailyRateCents", "Daily rental rate"],
   ["waiverDailyCents", "Collision waiver per day"],
   ["taxCents", "Total tax"],
-  ["depositReceivedCents", "Cash deposit received"],
-  ["totalPaidCents", "Total cash received"],
+  ["depositReceivedCents", "Deposit received"],
+  ["totalPaidCents", "Total received"],
 ] as const;
 type DepositTreatment = "review" | "credit" | "adjusted";
 
@@ -63,6 +64,9 @@ function CashRental({ detail, estimate }: { detail: any; estimate: NonNullable<R
   const t = detail.transaction;
   const s = detail.schedule;
   const utils = trpc.useUtils();
+  const [method,setMethod]=useState<PickupMethod>(estimate.pickupMethod??"cash");
+  const [receipt,setReceipt]=useState("");
+  const eligible=eligiblePickupVehicle(t.vehicleId);
   const [values, setValues] = useState({ dailyRateCents: "", waiverDailyCents: "", taxCents: "", depositReceivedCents: "", totalPaidCents: "" });
   const [treatment, setTreatment] = useState<DepositTreatment | "">("");
   const [confirmed, setConfirmed] = useState(false);
@@ -75,7 +79,7 @@ function CashRental({ detail, estimate }: { detail: any; estimate: NonNullable<R
   const start = new Date(s?.requestedStartAt ?? NaN);
   const end = new Date(s?.requestedEndAt ?? NaN);
   const location = s?.pickupMethod === "pickup" ? s.pickupLocation : s?.pickupMethod === "delivery" ? s.deliveryAddress : null;
-  if (!(start < end) || !location) return <p className="mt-4 text-xs">A complete rental schedule is required to record a cash payment.</p>;
+  if (!(start < end) || !location) return <p className="mt-4 text-xs">A complete rental schedule is required to record a pickup payment.</p>;
   const startAt = start.toISOString(), endAt = end.toISOString();
   let insurer = "";
   try {
@@ -86,14 +90,25 @@ function CashRental({ detail, estimate }: { detail: any; estimate: NonNullable<R
   const total = (dailyRateCents + waiverDailyCents) * estimate.days + taxCents + depositReceivedCents;
   const difference = depositReceivedCents - estimate.refundableDepositCents;
   const depositTreatment = difference === 0 ? "exact" : treatment;
-  const valid = dailyRateCents > 0 && waiverDailyCents > 0 && total === totalPaidCents && difference >= 0 && !!depositTreatment;
+  const valid = (!eligible || !!pickupReference(receipt)) && dailyRateCents > 0 && waiverDailyCents > 0 && total === totalPaidCents && difference >= 0 && !!depositTreatment;
   const submit = () => {
     if (!valid || !confirmed || !depositTreatment || record.isPending || record.isSuccess) return;
-    record.mutate({ reference: t.reference, expectedSnapshot: t.pricingSnapshot, startAt, endAt, dailyRateCents,
+    record.mutate({ method,receipt:eligible?receipt:undefined,reference: t.reference, expectedSnapshot: t.pricingSnapshot, startAt, endAt, dailyRateCents,
       waiverDailyCents, taxCents, depositReceivedCents, totalPaidCents, depositTreatment, confirmed: true });
   };
   return <details className="mt-5 border border-[#ded8cf] bg-white p-4 text-xs leading-5 text-black">
-    <summary className="cursor-pointer text-sm font-bold">Cash payment and agreement</summary>
+    <summary className="cursor-pointer text-sm font-bold">Pickup payment and agreement</summary>
+    {eligible && <div className="my-3 space-y-2">
+      <label className="block">Rental and deposit received via
+        <select className="block border p-2" value={method} disabled={!!estimate.pickupMethod||record.isPending} onChange={e=>{setMethod(e.target.value as PickupMethod);setReceipt("");setConfirmed(false)}}>
+          {pickupMethods.map(m=><option key={m} value={m}>{pickupLabels[m]}</option>)}
+        </select>
+      </label>
+      <label className="block">Verified receipt reference (5–64 letters, digits, hyphens or underscores)
+        <input className="block border p-2" maxLength={64} value={receipt} onChange={e=>{setReceipt(e.target.value);setConfirmed(false)}}/>
+      </label>
+      Verify the business account or cash drawer before recording funds.
+    </div>}
     <div className="mt-3 space-y-1">
       <p className="font-semibold">{t.contactName} · {t.vehicleName} · {t.reference}</p>
       <p>Rental contact {t.contactEmail} · Portal account {detail.customerEmail}</p>
@@ -114,7 +129,7 @@ function CashRental({ detail, estimate }: { detail: any; estimate: NonNullable<R
             }}/>
         </label>)}
       </div>
-      {Number.isFinite(total) && <p className="font-bold">Itemized total {formattedCurrency(total)} {Number.isFinite(totalPaidCents) && total !== totalPaidCents && "· Check the cash total"}</p>}
+      {Number.isFinite(total) && <p className="font-bold">Itemized total {formattedCurrency(total)} {Number.isFinite(totalPaidCents) && total !== totalPaidCents && "· Check the payment total"}</p>}
       {Number.isFinite(dailyRateCents) && dailyRateCents !== estimate.dailyRateCents && <p className="text-amber-800">The entered rate differs from the saved daily estimate.</p>}
       {difference < 0 && <p className="text-red-700">The deposit received falls below the saved deposit.</p>}
       {difference > 0 && <label className="block">How should the {formattedCurrency(difference)} deposit difference be recorded?
@@ -129,14 +144,14 @@ function CashRental({ detail, estimate }: { detail: any; estimate: NonNullable<R
         </select>
       </label>}
       <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={confirmed} disabled={!valid} onChange={event => setConfirmed(event.target.checked)}/>
-        I confirm the cash received, the itemized rates, any deposit difference and staff approval of the DreamCarz insurance arrangement for signing.
+        I confirm the funds received via {pickupLabels[method]}, the itemized rates, any deposit difference and staff approval of the DreamCarz insurance arrangement for signing.
       </label>
       <p>This prepares the agreement for the renter’s signature. No card charge, card hold or vehicle release will occur.</p>
       <button type="button" className="bg-black px-4 py-2 font-semibold text-white disabled:opacity-50" disabled={!confirmed || !valid} onClick={submit}>
-        {record.isPending ? "Recording cash…" : "Record cash and prepare agreement"}
+        {record.isPending ? "Recording payment…" : "Record payment and prepare agreement"}
       </button>
       {record.error && <p role="alert" className="text-red-700">{record.error.message}</p>}
-      {record.isSuccess && <p role="status">Cash recorded. Refresh to view the agreement.</p>}
+      {record.isSuccess && <p role="status">Payment recorded. Refresh to view the agreement.</p>}
     </fieldset>
   </details>;
 }

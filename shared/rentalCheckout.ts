@@ -48,7 +48,7 @@ export function readRentalEstimate(snapshot?: string | null) {
     if (saved?.kind !== "published_rental_estimate" ||
         !rentalMileagePlans.some(p => p.id === saved.planId) ||
         !Number.isSafeInteger(saved.refundableDepositCents)) return null;
-    return saved as NonNullable<ReturnType<typeof publishedRentalEstimate>>;
+    return saved as NonNullable<ReturnType<typeof publishedRentalEstimate>> & {pickupMethod?: import('./pickupPayments').PickupMethod};
   } catch { return null; }
 }
 

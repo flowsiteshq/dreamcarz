@@ -1,3 +1,11 @@
+import { sql } from "drizzle-orm";
+import { pickupMethods, pickupLabels, eligiblePickupVehicle, pickupReference } from "../shared/pickupPayments";
+
+function receiptKey(method:string, reference?:string) {
+  const normalized = pickupReference(reference ?? "");
+  if (!normalized) throw new TRPCError({code:"BAD_REQUEST",message:"Use the merchant receipt reference, 5–64 letters, numbers, hyphens or underscores only."});
+  return method+":"+createHash("sha256").update(normalized).digest("hex");
+}
 import { isBusinessAgreement } from "./dreamCarzAgreement";
 import { cashRentalReceipt } from "./cashRental";
 import { readRentalEstimate } from "../shared/rentalCheckout";
@@ -2012,7 +2020,7 @@ export const appRouter = router({
         .from(rentalApplicationDocuments)
         .where(eq(rentalApplicationDocuments.applicationId, application.id));
 
-      const { identityProviderSessionId: _sessionId, depositCheckoutSku: _sku, depositGatewayTransactionId: _transactionId, insuranceVaultId: _vault, insuranceCoverageReference: _coverage, insuranceBillingActivatedBy: _staff, softCreditConsentAt: _legacyConsent, ...visibleApplication } = application;
+      const { identityProviderSessionId: _sessionId, pickupDepositReceivedBy: _receiver, depositCheckoutSku: _sku, depositGatewayTransactionId: _transactionId, insuranceVaultId: _vault, insuranceCoverageReference: _coverage, insuranceBillingActivatedBy: _staff, softCreditConsentAt: _legacyConsent, ...visibleApplication } = application;
       return { application: { ...visibleApplication, depositAttemptPending: Boolean(_sku && !application.depositHoldVerifiedAt) }, documents };
     }),
 
@@ -2118,7 +2126,7 @@ export const appRouter = router({
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Deposit setup is unavailable." });
       const application = (await db.select().from(rentalApplications).where(and(eq(rentalApplications.userId, ctx.user.id), eq(rentalApplications.applicationType, "rent_to_own"))).limit(1))[0];
-      if (!application || application.currentStep !== 5 || application.status !== "in_progress" || !application.insuranceChoice || validateRentToOwnInsurance(application)) {
+      if (!application || application.pickupDepositMethod || application.currentStep !== 5 || application.status !== "in_progress" || !application.insuranceChoice || validateRentToOwnInsurance(application)) {
         throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Complete the application and insurance details before requesting a deposit." });
       }
       // DreamCarz-arranged insurance is collected manually in cash for this flow.
@@ -2147,6 +2155,7 @@ export const appRouter = router({
           ...(sku ? { depositCheckoutSku: sku } : {}),
         }).where(and(
           eq(rentalApplications.id, application.id),
+          isNull(rentalApplications.pickupDepositMethod),
           eq(rentalApplications.currentStep, 5),
           eq(rentalApplications.status, "in_progress"),
           eq(rentalApplications.insuranceChoice, application.insuranceChoice),
@@ -2330,6 +2339,7 @@ export const appRouter = router({
       .input(
         z.object({
           applicationType: z.enum(["rental", "rent_to_own"]).default("rental"),
+          pickupDeposit: z.object({method:z.enum(pickupMethods),vehicle:z.string().max(96),amount:z.number().int()}).optional(),
           identityConsent: z.literal(true),
           rentalTermsConsent: z.literal(true),
         }),
@@ -2346,11 +2356,22 @@ export const appRouter = router({
         const application = applications[0];
         if (!application) throw new Error("Complete your application profile before submitting");
 
+        const choice = input.pickupDeposit;
+        if (choice) {
+          if (input.applicationType !== "rent_to_own" || !eligiblePickupVehicle(choice.vehicle) || application.currentStep !== 5 ||
+              application.depositConsentAt || application.depositCheckoutSku || application.depositHoldVerifiedAt || application.depositGatewayTransactionId ||
+              (application.pickupDepositMethod && (application.pickupDepositMethod !== choice.method || application.pickupDepositVehicle !== choice.vehicle))) {
+            throw new TRPCError({code:"CONFLICT",message:"Refresh your application and check the existing deposit before continuing."});
+          }
+          const expected = application.pickupDepositMethod ? application.depositAmountCents :
+            creditBuilderDepositCents(RTO_DEPOSIT_CENTS,await creditBuilderEnrolled(db,ctx.user.id));
+          if (!expected || expected !== choice.amount) throw new TRPCError({code:"CONFLICT",message:"The deposit changed. Refresh to review the new amount."});
+        }
         if (input.applicationType === "rent_to_own") {
           const insuranceError = validateRentToOwnInsurance(application);
           if (insuranceError) throw new TRPCError({ code: "BAD_REQUEST", message: insuranceError });
           if (application.status !== "in_progress") throw new TRPCError({ code: "PRECONDITION_FAILED", message: "This application is already submitted." });
-          if (!application.depositConsentAt) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Complete the security deposit request before submitting." });
+          if (!choice && !application.depositConsentAt) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Complete the security deposit request before submitting." });
         }
         const missingFields = [
           !application.phone && "mobile number",
@@ -2376,9 +2397,10 @@ export const appRouter = router({
           throw new Error("Complete the driver's license and Face Liveness steps before submitting");
         }
 
-        await db
+        const updated = await db
           .update(rentalApplications)
           .set({
+            ...(choice ? {pickupDepositMethod:choice.method,pickupDepositVehicle:choice.vehicle,depositAmountCents:choice.amount} : {}),
             status: "under_review",
             currentStep: 5,
             identityVerificationStatus: "pending_review",
@@ -2387,7 +2409,11 @@ export const appRouter = router({
             rentalTermsConsentAt: new Date(),
             submittedAt: new Date(),
           })
-          .where(eq(rentalApplications.id, application.id));
+          .where(and(eq(rentalApplications.id, application.id),
+            input.applicationType === "rent_to_own" ? eq(rentalApplications.status,"in_progress") : undefined,
+            choice ? and(isNull(rentalApplications.depositConsentAt),isNull(rentalApplications.depositCheckoutSku),isNull(rentalApplications.depositHoldVerifiedAt),
+              application.pickupDepositMethod ? eq(rentalApplications.pickupDepositMethod,choice.method) : isNull(rentalApplications.pickupDepositMethod)) : isNull(rentalApplications.pickupDepositMethod)));
+        if (!updated[0].affectedRows && input.applicationType === "rent_to_own") throw new TRPCError({code:"CONFLICT",message:"Refresh to review the current deposit."});
 
         return { success: true, status: "under_review" as const };
       }),
@@ -3113,7 +3139,7 @@ export const appRouter = router({
       }),
 
     saveRentalPricingPreference: protectedProcedure
-      .input(z.object({ reference: z.string().trim().min(8).max(32), plan: z.enum(["zero","hundred","unlimited"]) }))
+      .input(z.object({ reference: z.string().trim().min(8).max(32), plan: z.enum(["zero","hundred","unlimited"]), pickupMethod:z.enum(pickupMethods).optional() }))
       .mutation(async ({ctx,input}) => {
         const db = await getDb();
         if (!db) throw new TRPCError({code:"SERVICE_UNAVAILABLE"});
@@ -3123,10 +3149,13 @@ export const appRouter = router({
         const enrolled = await creditBuilderEnrolled(db, transaction.userId);
         const estimate = schedule?.requestedStartAt && schedule?.requestedEndAt && publishedRentalEstimate(transaction.vehicleName,input.plan,schedule.requestedStartAt,schedule.requestedEndAt,enrolled);
         if (!estimate) throw new TRPCError({code:"BAD_REQUEST",message:"A valid rental schedule and published vehicle class are required."});
-        const saved = await db.update(vehicleTransactions).set({pricingSnapshot:JSON.stringify(estimate)}).where(and(eq(vehicleTransactions.id,transaction.id),eq(vehicleTransactions.currentStep,"pricing"),isNull(vehicleTransactions.cocardCheckoutAttemptToken),transaction.pricingSnapshot ? eq(vehicleTransactions.pricingSnapshot,transaction.pricingSnapshot) : isNull(vehicleTransactions.pricingSnapshot)));
+        if(input.pickupMethod && (!eligiblePickupVehicle(transaction.vehicleId) || schedule?.pickupMethod!=="pickup" || !/\bLanham\b/i.test(schedule.pickupLocation??"") || schedule.handoffStatus==="cancelled" || transaction.paymentStatus!=="pending" || transaction.cocardCheckoutAttemptedAt || transaction.cocardProductSku))
+          throw new TRPCError({code:"CONFLICT",message:"This rental is unavailable for payment at pickup."});
+        const preference={...estimate,pickupMethod:input.pickupMethod};
+        const saved = await db.update(vehicleTransactions).set({pricingSnapshot:JSON.stringify(preference)}).where(and(eq(vehicleTransactions.id,transaction.id),eq(vehicleTransactions.currentStep,"pricing"),isNull(vehicleTransactions.cocardCheckoutAttemptToken),transaction.pricingSnapshot ? eq(vehicleTransactions.pricingSnapshot,transaction.pricingSnapshot) : isNull(vehicleTransactions.pricingSnapshot)));
         if(saved[0].affectedRows !== 1) throw new TRPCError({code:"CONFLICT",message:"Pricing was updated. Refresh your transaction."});
-        await db.insert(transactionEvents).values({transactionId:transaction.id,actorUserId:ctx.user.id,actorType:"customer",eventType:"rental.pricing_preference_saved",metadata:JSON.stringify(estimate)});
-        return estimate;
+        await db.insert(transactionEvents).values({transactionId:transaction.id,actorUserId:ctx.user.id,actorType:"customer",eventType:"rental.pricing_preference_saved",metadata:JSON.stringify(preference)});
+        return preference;
       }),
 
     paymentDashboard: protectedProcedure.query(async ({ ctx }) => {
@@ -3142,6 +3171,9 @@ export const appRouter = router({
         db.select({
           status: rentalApplications.status, currentStep: rentalApplications.currentStep,
           depositConsentAt: rentalApplications.depositConsentAt,
+          pickupDepositMethod: rentalApplications.pickupDepositMethod,
+          pickupDepositVehicle: rentalApplications.pickupDepositVehicle,
+          pickupDepositReceivedAt: rentalApplications.pickupDepositReceivedAt,
           depositAmountCents: rentalApplications.depositAmountCents,
           depositHoldVerifiedAt: rentalApplications.depositHoldVerifiedAt,
         }).from(rentalApplications).where(and(eq(rentalApplications.userId, ctx.user.id), eq(rentalApplications.applicationType, "rent_to_own"))).limit(1),
@@ -5213,6 +5245,9 @@ export const appRouter = router({
           insuranceCoverageStart: rentalApplications.insuranceCoverageStart,
           insuranceCoverageThrough: rentalApplications.insuranceCoverageThrough,
           insurancePaymentReady: isNotNull(rentalApplications.insuranceVaultId),
+          pickupDepositMethod: rentalApplications.pickupDepositMethod,
+          pickupDepositVehicle: rentalApplications.pickupDepositVehicle,
+          pickupDepositReceivedAt: rentalApplications.pickupDepositReceivedAt,
           depositAmountCents: rentalApplications.depositAmountCents,
           depositConsentAt: rentalApplications.depositConsentAt,
           depositHoldVerifiedAt: rentalApplications.depositHoldVerifiedAt,
@@ -6306,7 +6341,7 @@ export const appRouter = router({
         const rows = await db.select().from(vehicleTransactions).where(eq(vehicleTransactions.reference, input.reference)).limit(1);
         const transaction = rows[0];
         if (!transaction) throw new TRPCError({ code: "NOT_FOUND", message: "Transaction not found." });
-        if (transaction.transactionType === "rental" && (transaction.paymentProvider === "manual_cash" || readRentalSaleQuote(transaction.pricingSnapshot)) && input.agreementStatus === "signed") throw new TRPCError({code:"PRECONDITION_FAILED",message:"The customer must electronically sign the rental agreement."});
+        if (transaction.transactionType === "rental" && (pickupMethods.some(m=>transaction.paymentProvider==="manual_"+m) || readRentalSaleQuote(transaction.pricingSnapshot)) && input.agreementStatus === "signed") throw new TRPCError({code:"PRECONDITION_FAILED",message:"The customer must electronically sign the rental agreement."});
         if (input.eligibilityStatus !== undefined) {
           throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Record eligibility decisions through the dedicated eligibility review so policy, rationale, and audit requirements are enforced." });
         }
@@ -6367,6 +6402,7 @@ export const appRouter = router({
     recordManualCashRentalPayment: protectedProcedure
       .input(z.object({
         reference: z.string().trim().min(8).max(32),
+        method:z.enum(pickupMethods).default("cash"), receipt:z.string().max(64).optional(),
         expectedSnapshot: z.string().min(1).max(4096),
         startAt: z.string().datetime(), endAt: z.string().datetime(),
         dailyRateCents: z.number().int().positive(), waiverDailyCents: z.number().int().positive(),
@@ -6389,7 +6425,7 @@ export const appRouter = router({
               t.cocardCheckoutAttemptedAt || t.cocardProductSku || t.stripePaymentIntentId || t.stripeCheckoutSessionId ||
               t.insuranceStatus === "rejected" || t.eligibilityStatus === "ineligible" || !t.insuranceDetails ||
               !t.contactName?.trim() || t.pricingSnapshot !== input.expectedSnapshot) {
-            throw new TRPCError({code:"CONFLICT", message:"Refresh this rental. Cash entry requires an unpaid, unquoted rental at pricing with saved insurance and mileage."});
+            throw new TRPCError({code:"CONFLICT", message:"Refresh this rental. Pickup payment requires an unpaid, unquoted rental at pricing with saved insurance and mileage."});
           }
           const [priorQuote] = await lockedDb.select({id:transactionQuotes.id}).from(transactionQuotes).where(eq(transactionQuotes.transactionId,t.id)).limit(1);
           const [priorAgreement] = await lockedDb.select({id:transactionAgreements.id}).from(transactionAgreements).where(eq(transactionAgreements.transactionId,t.id)).limit(1);
@@ -6407,10 +6443,17 @@ export const appRouter = router({
           const estimate = publishedRentalEstimate(t.vehicleName,saved.planId,s.requestedStartAt,s.requestedEndAt,enrolled);
           if (!estimate || saved.days !== estimate.days || saved.refundableDepositCents !== estimate.refundableDepositCents ||
               estimate.dailyRateCents !== saved.dailyRateCents || estimate.depositReductionCents !== saved.depositReductionCents) {
-            throw new TRPCError({code:"CONFLICT", message:"The saved estimate has changed. Refresh the mileage choice before recording cash."});
+            throw new TRPCError({code:"CONFLICT", message:"The saved estimate has changed. Refresh the mileage choice before recording payment."});
+          }
+          if ((input.method!=="cash" && !eligiblePickupVehicle(t.vehicleId)) || (saved.pickupMethod && saved.pickupMethod!==input.method) || t.userId===ctx.user.id)
+            throw new TRPCError({code:"CONFLICT",message:"Confirm the customer’s saved payment preference and vehicle before recording funds."});
+          if(eligiblePickupVehicle(t.vehicleId) || saved.pickupMethod || input.receipt){
+            const key=receiptKey(input.method,input.receipt);
+            await lockedDb.execute(sql`INSERT INTO staff_payment_receipts (receiptKey,recordType,recordId,staffId,amountCents) VALUES (${key},'rental',${t.id},${ctx.user.id},${input.totalPaidCents})`)
+              .catch(()=>{throw new TRPCError({code:"CONFLICT",message:"Receipt unavailable or previously recorded. Reconcile before retrying."})});
           }
           const cash = cashRentalReceipt(input,estimate,s.requestedStartAt,s.requestedEndAt,s.pickupLocation);
-          if (!cash) throw new TRPCError({code:"BAD_REQUEST",message:"Check the cash total and the allocation of the refundable deposit."});
+          if (!cash) throw new TRPCError({code:"BAD_REQUEST",message:"Check the payment total and the allocation of the refundable deposit."});
           const [template] = await lockedDb.select().from(agreementTemplates)
             .where(and(eq(agreementTemplates.agreementType,"rental"),eq(agreementTemplates.isActive,true))).limit(1).for("update");
           if (!template || !isBusinessAgreement(template)) throw new TRPCError({code:"PRECONDITION_FAILED",message:"The approved Dream Carz rental agreement and addendum are unavailable."});
@@ -6426,16 +6469,16 @@ export const appRouter = router({
           const pricingSnapshot = JSON.stringify({...cash.receipt,agreementId});
           // Approving a company arrangement for signing is separate from evidence of coverage at handoff.
           await lockedDb.update(vehicleTransactions).set({
-            pricingSnapshot, paymentProvider:"manual_cash",paymentStatus:"paid",status:"agreement_pending",
+            pricingSnapshot, paymentProvider:"manual_"+input.method,paymentStatus:"paid",status:"agreement_pending",
             agreementProvider:"dreamcarz_native",agreementStatus:"awaiting_signature",currentStep:"agreement",
             insuranceStatus:t.insuranceStatus === "verified" ? "verified" : "manual_review",
           }).where(eq(vehicleTransactions.id,t.id));
           const actor = {transactionId:t.id,actorUserId:ctx.user.id,actorType:"admin" as const};
           await lockedDb.insert(transactionEvents).values([
-            {...actor,eventType:"payment.manual_cash_recorded",metadata:pricingSnapshot,note:"Cash received in person, confirmed by staff. Includes refundable deposit."},
+            {...actor,eventType:"payment.manual_"+input.method+"_recorded",metadata:pricingSnapshot,note:pickupLabels[input.method]+" received in person, confirmed by staff. Includes refundable deposit."},
             {...actor,eventType:"insurance.dreamcarz_arrangement_approved",note:"DreamCarz arrangement approved for agreement signing. Coverage verification remains separate for pickup."},
             {...actor,eventType:"agreement.native_prepared",fromStatus:t.status,toStatus:"agreement_pending",
-              metadata:JSON.stringify({agreementId,templateId:template.id,version:template.version,approvalSource:"dream_carz_business",paymentSource:"manual_cash"})},
+              metadata:JSON.stringify({agreementId,templateId:template.id,version:template.version,approvalSource:"dream_carz_business",paymentSource:"manual_"+input.method})},
           ]);
           return {success:true,agreementId};
         });
@@ -6479,6 +6522,7 @@ export const appRouter = router({
         return db.transaction(async lockedDb => {
         const transaction = (await lockedDb.select().from(vehicleTransactions).where(eq(vehicleTransactions.reference, input.reference)).for("update").limit(1))[0];
         if (!transaction) throw new TRPCError({ code: "NOT_FOUND", message: "Transaction not found." });
+        if(transaction.transactionType==="rental" && readRentalEstimate(transaction.pricingSnapshot)?.pickupMethod) throw new TRPCError({code:"CONFLICT",message:"The renter selected payment at pickup. They must choose card before a card quote can be issued."});
         if (!["pricing", "payment", "review"].includes(transaction.currentStep)) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Quotes may be issued only after the transaction reaches pricing review." });
         const priorQuotes = await lockedDb.select().from(transactionQuotes).where(eq(transactionQuotes.transactionId, transaction.id)).orderBy(desc(transactionQuotes.version));
         const totalDueNowCents = input.lines.filter(line => !line.isConditional).reduce((total, line) => total + line.amountCents, 0);
@@ -6585,6 +6629,26 @@ export const appRouter = router({
       if (!db) return [];
       return db.select({ id: rentToOwnInsuranceCharges.id, billingDate: rentToOwnInsuranceCharges.billingDate, amountCents: rentToOwnInsuranceCharges.amountCents, status: rentToOwnInsuranceCharges.status }).from(rentToOwnInsuranceCharges).where(eq(rentToOwnInsuranceCharges.applicationId, input.id)).orderBy(desc(rentToOwnInsuranceCharges.billingDate)).limit(60);
     }),
+    confirmPickupDeposit: protectedProcedure
+      .input(z.object({id:z.number().int().positive(),method:z.enum(pickupMethods),vehicle:z.string(),amount:z.number().int().positive(),receipt:z.string().max(64),verified:z.literal(true)}))
+      .mutation(async ({ctx,input})=>{
+        if(ctx.user.role!=="admin") throw new TRPCError({code:"FORBIDDEN"});
+        const db=await getDb();
+        if(!db) throw new TRPCError({code:"SERVICE_UNAVAILABLE"});
+        const key=receiptKey(input.method,input.receipt);
+        return db.transaction(async tx=>{
+          const [app]=await tx.select().from(rentalApplications).where(eq(rentalApplications.id,input.id)).limit(1).for("update");
+          if(!app || app.userId===ctx.user.id || app.applicationType!=="rent_to_own" || !["submitted","under_review","approved"].includes(app.status) ||
+             !eligiblePickupVehicle(input.vehicle) || app.pickupDepositVehicle!==input.vehicle || app.pickupDepositMethod!==input.method ||
+             app.depositAmountCents!==input.amount || app.depositConsentAt || app.depositCheckoutSku || app.depositHoldVerifiedAt || app.pickupDepositReceivedAt)
+            throw new TRPCError({code:"CONFLICT",message:"Check the application, vehicle and deposit status before recording payment."});
+          await tx.execute(sql`INSERT INTO staff_payment_receipts (receiptKey,recordType,recordId,staffId,amountCents) VALUES (${key},'rto_deposit',${app.id},${ctx.user.id},${input.amount})`)
+            .catch(()=>{throw new TRPCError({code:"CONFLICT",message:"Receipt unavailable or previously recorded. Reconcile before retrying."})});
+          await tx.update(rentalApplications).set({pickupDepositReceivedBy:ctx.user.id,pickupDepositReceivedAt:new Date()}).where(eq(rentalApplications.id,app.id));
+          return {success:true};
+        });
+      }),
+
     reviewApplication: protectedProcedure
       .input(z.object({ id: z.number().int().positive(), status: z.enum(["approved", "needs_attention", "declined"]), reviewNote: z.string().trim().max(2_000).optional() }))
       .mutation(async ({ ctx, input }) => {

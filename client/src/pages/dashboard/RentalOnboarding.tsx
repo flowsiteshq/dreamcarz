@@ -1,3 +1,4 @@
+import { eligiblePickupVehicle, isPickupMethod, methodLabel, pickupMethods, pickupLabels, type PickupMethod } from "@shared/pickupPayments";
 import { vehiclePreferences as readVehiclePreferences, withVehiclePreferences } from "@/lib/vehiclePreferences";
 import { CreditBuilderChoice } from "@/components/CreditBuilderChoice";
 import { creditBuilderDepositCents } from "@shared/creditBuilder";
@@ -181,7 +182,16 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
   const selfieRef = useRef<HTMLInputElement>(null);
 
   const application = applicationQuery.data?.application;
-  const holdLocked = Boolean(application?.depositConsentAt || application?.depositAttemptPending || application?.depositHoldVerifiedAt);
+  const [choice,setChoice] = useState<PickupMethod | "card">("card");
+  const [vehicleChoice,setVehicleChoice] = useState("");
+  const depositVehicle = application?.pickupDepositVehicle || selectedVehicleId || vehicleChoice;
+  const savedMethod = application?.pickupDepositMethod;
+  const canChoosePickup = rentToOwn && !application?.depositConsentAt && !application?.depositAttemptPending && !application?.depositHoldVerifiedAt &&
+    (!selectedVehicleId || eligiblePickupVehicle(selectedVehicleId) || !!savedMethod);
+  const depositMethod = isPickupMethod(savedMethod) ? savedMethod : canChoosePickup ? choice : "card";
+  const usingPickup = depositMethod !== "card";
+  const depositReady = usingPickup ? eligiblePickupVehicle(depositVehicle) : !!application?.depositConsentAt;
+  const holdLocked = Boolean(savedMethod || application?.depositConsentAt || application?.depositAttemptPending || application?.depositHoldVerifiedAt);
   const holdCents = holdLocked
     ? application?.depositAmountCents ?? RTO_DEPOSIT_CENTS
     : creditBuilderDepositCents(RTO_DEPOSIT_CENTS, builder.data?.enrolled === true);
@@ -467,7 +477,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
       setPageError(error);
       return;
     }
-    if (rentToOwn && !application?.depositConsentAt) {
+    if (rentToOwn && !depositReady) {
       setPageError("Complete the security deposit request before submitting.");
       return;
     }
@@ -478,7 +488,8 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
     try {
       setPageError("");
       await persistDraft(5);
-      await submitApplication.mutateAsync({ applicationType, identityConsent: true, rentalTermsConsent: true });
+      await submitApplication.mutateAsync({ applicationType, identityConsent: true, rentalTermsConsent: true,
+        pickupDeposit: depositMethod !== "card" ? {method:depositMethod,vehicle:depositVehicle,amount:holdCents} : undefined });
       await utils.rentalOnboarding.getApplication.invalidate(applicationQueryInput);
     } catch (error) {
       setPageError(error instanceof Error ? error.message : "We could not submit your application. Please try again.");
@@ -498,6 +509,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
       <DashboardShell title={programTitle}>
         <section className="mx-auto my-8 max-w-2xl rounded-2xl border border-gray-200 bg-white p-8">
           <h2 className="text-3xl font-bold">{isApproved ? "Application reviewed" : "Application received"}</h2>
+          {savedMethod && <p className="mt-3 font-semibold">Security deposit · {holdDisplay} via {methodLabel(savedMethod)} · {application?.pickupDepositReceivedAt ? "Received" : "Due at pickup"}</p>}
           <p className="mt-3 text-gray-700">{isApproved ? "DreamCarz has reviewed your application. Contact the team about vehicle availability and next steps." : "DreamCarz will review your application and identity documents. You can return here to check your status."}</p>
           {application?.insuranceChoice === "needs_insurance" && <div className="mt-5 rounded-xl border p-4 text-sm"><p className="font-semibold">$25/day insurance · {application.insuranceBillingStatus.replaceAll("_", " ")}</p><p className="mt-1 text-gray-600">{application.insuranceCoverageThrough ? `Confirmed coverage through ${application.insuranceCoverageThrough}.` : "Billing starts only after DreamCarz confirms coverage and vehicle pickup."}</p></div>}
 
@@ -828,15 +840,35 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
                     </div>
                     {!holdLocked && (builder.data?.available || builder.data?.enrolled) && <CreditBuilderChoice applicationType={applicationType} />}
                     {rentToOwn && application && <section className="rounded-2xl border border-gray-200 p-5">
-                      <div className="flex items-start justify-between gap-4"><div><h4 className="font-bold text-black">Security deposit</h4><p className="mt-1 text-xs leading-5 text-gray-600">Temporary card authorization — not a purchase</p></div><p className="text-2xl font-bold tabular-nums text-black">${(holdCents / 100).toFixed(2)}</p></div>
-                      {form.insuranceChoice === "needs_insurance" && <div className="mt-4 rounded-xl border border-gray-200 p-4"><p className="font-bold text-black">$25/day DreamCarz-arranged insurance</p><p className="mt-2 text-xs leading-5 text-gray-700">Insurance is paid directly to DreamCarz in cash. Staff will confirm coverage and collect the daily insurance payment before pickup. No insurance card charge or stored-card billing is required in this application.</p></div>}
-                      {application.depositHoldVerifiedAt ? <p className="mt-4 rounded-xl bg-green-50 p-3 text-sm font-semibold text-green-800">Authorization verified at {new Date(application.depositHoldVerifiedAt).toLocaleDateString()}. Availability is subject to the card issuer.</p> : application.depositAttemptPending ? <p className="mt-4 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">Authorization requested — awaiting gateway confirmation or DreamCarz follow-up. A hold is not yet confirmed.</p> : <>
+                      <div className="flex items-start justify-between gap-4"><div><h4 className="font-bold text-black">Security deposit</h4><p className="mt-1 text-xs leading-5 text-gray-600">{usingPickup ? "Pay at pickup" : "Temporary hold if you choose card"}</p></div><p className="text-2xl font-bold tabular-nums text-black">${(holdCents / 100).toFixed(2)}</p></div>
+                      {canChoosePickup && !savedMethod && <fieldset disabled={loadingCheckout || requestDeposit.isPending || saveDraft.isPending || submitApplication.isPending} className="mt-4">
+                        <legend className="text-sm font-semibold">How would you like to pay the deposit?</legend>
+                        <div className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(105px,1fr))] gap-2">
+                          {(["card",...pickupMethods] as const).map(m=><label key={m} className={"flex items-center gap-2 rounded-xl border p-3 text-sm font-semibold "+(depositMethod===m?"border-[#ad102b] bg-rose-50":"border-gray-200")}>
+                            <input type="radio" className="accent-[#ad102b]" name="depositMethod" checked={depositMethod===m} onChange={()=>{setChoice(m);setDepositConsent(false);setDepositMessage("");setPageError("");}}/>
+                            {m==="card"?"Card hold":pickupLabels[m]}
+                          </label>)}
+                        </div>
+                        <p className="mt-2 text-xs text-gray-600">Pickup options apply to entry-level vehicles only.</p>
+                      </fieldset>}
+                      {usingPickup ? <div className="mt-3 space-y-3 rounded-xl bg-gray-50 p-4 text-sm">
+                        {!selectedVehicleId && !savedMethod && <label className="block font-semibold">Select an eligible vehicle
+                          <select className="mt-2 w-full min-w-0 rounded-lg border bg-white p-2 text-base" disabled={saveDraft.isPending || submitApplication.isPending} value={vehicleChoice} onChange={e=>setVehicleChoice(e.target.value)}>
+                            <option value="">Choose a vehicle</option>
+                            {confirmedInventory.filter(v=>eligiblePickupVehicle(v.id)).map(v=><option key={v.id} value={v.id}>{v.year} {v.make} {v.model} · {v.color}</option>)}
+                          </select>
+                        </label>}
+                        {application.pickupDepositReceivedAt ? <strong>Deposit received via {methodLabel(depositMethod)}.</strong> : <>
+                        <p className="font-semibold">{holdDisplay} due at pickup via {methodLabel(depositMethod)}</p>
+                        <p>Submit for review without a card hold. Wait for DreamCarz staff to confirm the vehicle and provide payment instructions in person. No money is collected here.</p>
+                        <p>This is a refundable deposit payment, subject to the agreement terms. Staff will verify receipt before handoff.</p></>}
+                      </div> : application.depositHoldVerifiedAt ? <p className="mt-4 rounded-xl bg-green-50 p-3 text-sm font-semibold text-green-800">Authorization verified at {new Date(application.depositHoldVerifiedAt).toLocaleDateString()}. Availability is subject to the card issuer.</p> : application.depositAttemptPending ? <p className="mt-4 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">Authorization requested — awaiting gateway confirmation or DreamCarz follow-up. A hold is not yet confirmed.</p> : <>
                         <label className="mt-4 flex items-start gap-3 text-xs leading-5 text-gray-700"><input type="checkbox" className="mt-1 h-4 w-4 accent-black" checked={depositConsent} onChange={event => setDepositConsent(event.target.checked)} />{rtoDepositConsent(holdCents)}</label>
                         {!depositProvider.data?.ready && <p className="mt-3 text-xs text-gray-600">Secure online authorization is not available yet. DreamCarz will arrange the hold manually; no card details are collected here.</p>}
                         <button type="button" disabled={loadingCheckout || !depositConsent || requestDeposit.isPending || depositProvider.isLoading || (Boolean(application.depositConsentAt) && !depositProvider.data?.ready)} onClick={() => void startDeposit()} className="mt-4 rounded-full bg-black px-5 py-3 text-sm font-semibold text-white disabled:opacity-40">{loadingCheckout || requestDeposit.isPending ? "Preparing…" : depositProvider.data?.ready ? "Authorize " + holdDisplay + " hold" : "Request " + holdDisplay + " authorization"}</button>
                       </>}
                       {application.depositConsentAt && !application.depositAttemptPending && !application.depositHoldVerifiedAt && <p className="mt-3 text-xs text-gray-600">Authorization requested; no hold has been confirmed.</p>}
-                      {form.insuranceChoice === "needs_insurance" && <p className="mt-3 text-xs text-gray-600">DreamCarz-arranged insurance remains a staff-confirmed cash item and is not charged through this portal.</p>}
+                      {form.insuranceChoice === "needs_insurance" && <div className="mt-4 rounded-xl border border-gray-200 p-4"><p className="font-bold text-black">$25/day DreamCarz-arranged insurance</p><p className="mt-2 text-xs leading-5 text-gray-700">Insurance is paid directly to DreamCarz in cash. Staff will confirm coverage and collect the daily insurance payment before pickup. No insurance card charge or stored-card billing is required in this application.</p></div>}
                       {depositMessage && <p role="status" className="mt-4 text-xs text-gray-700">{depositMessage}</p>}
                     </section>}
                     <div className="rounded-2xl border border-gray-100 overflow-hidden divide-y divide-gray-100">
@@ -852,7 +884,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
 
                 <div className="mt-8 pt-5 border-t border-gray-100 flex flex-col-reverse sm:flex-row gap-3 sm:items-center sm:justify-between">
                   <button type="button" onClick={goBack} disabled={step === 1 || saveDraft.isPending || submitApplication.isPending} className={`rounded-full px-4 py-3 text-sm font-semibold flex items-center justify-center gap-1.5 ${step === 1 ? "text-gray-300 cursor-not-allowed" : "text-gray-600 hover:text-black"}`}><ArrowLeft size={15} /> Back</button>
-                  {step < 5 ? <button type="button" onClick={goForward} disabled={saveDraft.isPending || uploadDocument.isPending} className="rounded-full bg-black text-white px-5 py-3 text-sm font-semibold flex items-center justify-center gap-2 hover:bg-gray-800 transition-colors disabled:bg-gray-300"><span>{saveDraft.isPending ? "Saving" : step === 2 && !builder.data?.enrolled ? (rentToOwn ? "Continue application" : "Continue with regular rental") : "Continue"}</span>{saveDraft.isPending ? <Loader2 size={15} className="animate-spin" /> : <ArrowRight size={15} />}</button> : <button type="button" onClick={submitForReview} disabled={saveDraft.isPending || submitApplication.isPending || !consents.identity || !consents.rentalTerms || (rentToOwn && !application?.depositConsentAt)} className="rounded-full bg-black text-white px-5 py-3 text-sm font-semibold flex items-center justify-center gap-2 hover:bg-gray-800 transition-colors disabled:bg-gray-300"><span>{submitApplication.isPending ? "Submitting" : "Submit for review"}</span>{submitApplication.isPending ? <Loader2 size={15} className="animate-spin" /> : <ShieldCheck size={15} />}</button>}
+                  {step < 5 ? <button type="button" onClick={goForward} disabled={saveDraft.isPending || uploadDocument.isPending} className="rounded-full bg-black text-white px-5 py-3 text-sm font-semibold flex items-center justify-center gap-2 hover:bg-gray-800 transition-colors disabled:bg-gray-300"><span>{saveDraft.isPending ? "Saving" : step === 2 && !builder.data?.enrolled ? (rentToOwn ? "Continue application" : "Continue with regular rental") : "Continue"}</span>{saveDraft.isPending ? <Loader2 size={15} className="animate-spin" /> : <ArrowRight size={15} />}</button> : <button type="button" onClick={submitForReview} disabled={saveDraft.isPending || submitApplication.isPending || !consents.identity || !consents.rentalTerms || (rentToOwn && !depositReady)} className="rounded-full bg-black text-white px-5 py-3 text-sm font-semibold flex items-center justify-center gap-2 hover:bg-gray-800 transition-colors disabled:bg-gray-300"><span>{submitApplication.isPending ? "Submitting" : "Submit for review"}</span>{submitApplication.isPending ? <Loader2 size={15} className="animate-spin" /> : <ShieldCheck size={15} />}</button>}
                 </div>
               </div>
             </div>

@@ -17,6 +17,10 @@ try {
     insurancePolicyLastFour: "VARCHAR(4) NULL",
     insuranceExpiry: "VARCHAR(10) NULL",
     softCreditConsentAt: "TIMESTAMP NULL",
+    pickupDepositMethod: "VARCHAR(24) NULL",
+    pickupDepositVehicle: "VARCHAR(96) NULL",
+    pickupDepositReceivedAt: "TIMESTAMP NULL",
+    pickupDepositReceivedBy: "INT NULL",
     depositConsentAt: "TIMESTAMP NULL",
     depositAmountCents: "INT NULL",
     depositCheckoutSku: "VARCHAR(96) NULL",
@@ -41,6 +45,7 @@ try {
     'userId INT PRIMARY KEY, reference VARCHAR(64) NOT NULL UNIQUE, ' +
     "applicationType ENUM('rental','rent_to_own') NOT NULL, " +
     'consentVersion VARCHAR(48) NOT NULL, requestedAt TIMESTAMP NOT NULL, verifiedAt TIMESTAMP NULL)');
+  await connection.execute("CREATE TABLE IF NOT EXISTS staff_payment_receipts (receiptKey VARCHAR(96) PRIMARY KEY, recordType VARCHAR(24) NOT NULL, recordId INT NOT NULL, staffId INT NOT NULL, amountCents INT NOT NULL, createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
   const [indexes] = await connection.query("SHOW INDEX FROM rental_applications");
   if (!indexes.some(index => index.Key_name === "rental_application_user_type_unique")) {
     await connection.execute("ALTER TABLE rental_applications ADD UNIQUE INDEX rental_application_user_type_unique (userId, applicationType)");
