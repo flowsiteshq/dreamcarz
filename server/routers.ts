@@ -14,6 +14,7 @@ function receiptKey(method:string, reference?:string) {
 import { isBusinessAgreement } from "./dreamCarzAgreement";
 import { cashRentalReceipt } from "./cashRental";
 import { readRentalEstimate } from "../shared/rentalCheckout";
+import { applicationRentalPlanEstimate, readApplicationRentalPlan, formatApplicationRentalPlan } from "../shared/applicationRentalPlan";
 import { charlesRentalAgreementDraft, containsAgreementReviewMarkers } from "./charlesRentalAgreementDraft";
 import { formatRentalAgreementSchedule, substituteAgreementFields } from "./rentalAgreementSchedule";
 import { trustScoreRouter } from "./trustScoreRouter";
@@ -23,7 +24,7 @@ import { BILLING_TIMEZONES, isValidBillingDate, localBillingDate } from "@shared
 import { createRentToOwnDepositProduct, rentToOwnDepositReady, verifyRentToOwnHold } from "./rentToOwnDeposit";
 import { creditBuilderRouter, creditBuilderEnrolled } from "./creditBuilder";
 import { creditBuilderDepositCents } from "@shared/creditBuilder";
-import { RTO_DEPOSIT_CENTS, RTO_APPLICATION_POLICY, validateRentToOwnInsurance } from "@shared/rentalOnboarding";
+import { RTO_DEPOSIT_CENTS, RTO_APPLICATION_POLICY, RENT_TO_OWN_INSURANCE_DAILY_CENTS, validateRentToOwnInsurance } from "@shared/rentalOnboarding";
 import {intake,inquiryStatus,gatedGuide} from "./intake";
 import { fleetTicketsRouter } from "./fleetTickets";
 import { COOKIE_NAME, DIRECT_SESSION_COOKIE, DIRECT_SESSION_MAX_AGE_MS } from "@shared/const";
@@ -242,9 +243,10 @@ function renderAgreementContent(template: string, transaction: { reference: stri
   });
 }
 
-function renderApplicationAgreementContent(template: string, application: { id: number; pickupDepositVehicle?: string | null; requestedStartDate?: string | null; requestedEndDate?: string | null }, customerName?: string | null) {
-  const vehicleName = application.pickupDepositVehicle || "Vehicle to be selected by DreamCarz";
-  const requestedDates = application.requestedStartDate
+function renderApplicationAgreementContent(template: string, application: { id: number; applicationType?: string; pickupDepositVehicle?: string | null; requestedStartDate?: string | null; requestedEndDate?: string | null; rentalPlanSnapshot?: string | null }, customerName?: string | null) {
+  const plan = readApplicationRentalPlan(application.rentalPlanSnapshot);
+  const vehicleName = plan?.vehicleName || application.pickupDepositVehicle || "Vehicle to be selected by DreamCarz";
+  const requestedDates = plan ? formatApplicationRentalPlan(plan) : application.requestedStartDate
     ? `Requested pickup date: ${application.requestedStartDate}${application.requestedEndDate ? ` through ${application.requestedEndDate}` : ""}. Vehicle-specific availability, pricing, mileage, deposit and insurance terms will be confirmed by DreamCarz before pickup.`
     : "Vehicle-specific pickup, pricing, mileage, deposit and insurance terms will be confirmed by DreamCarz before pickup.";
   return renderAgreementContent(template, { reference: `DC-RTO${application.id}`, vehicleName, contactName: customerName ?? null }, requestedDates);
@@ -2037,6 +2039,33 @@ export const appRouter = router({
       return { application: { ...visibleApplication, agreementToken: application.agreementContentSnapshot ? agreementContentToken(application.agreementContentSnapshot) : null, hasSignedDocument: Boolean(_signedKey), depositAttemptPending: Boolean(_sku && !application.depositHoldVerifiedAt) }, documents };
     }),
 
+    saveApplicationRentalPlan: protectedProcedure.input(z.object({
+      vehicleId:z.string().min(1).max(96), startDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      days:z.number().int().min(1).max(365), planId:z.enum(["zero","hundred","unlimited"]),
+    })).mutation(async ({ctx,input})=>{
+      const db=await getDb();
+      if(!db) throw new TRPCError({code:"SERVICE_UNAVAILABLE"});
+      const vehicle=confirmedInventory.find(v=>v.id===input.vehicleId);
+      if(!vehicle) throw new TRPCError({code:"BAD_REQUEST",message:"Choose a vehicle from the DreamCarz fleet."});
+      return db.transaction(async tx=>{
+        const [app]=await tx.select().from(rentalApplications).where(and(eq(rentalApplications.userId,ctx.user.id),eq(rentalApplications.applicationType,"rent_to_own"))).limit(1).for("update");
+        if(!app||app.currentStep!==5||!["in_progress","needs_attention"].includes(app.status)) throw new TRPCError({code:"PRECONDITION_FAILED",message:"Complete the application profile before saving your rental plan."});
+        if(app.pickupDepositVehicle&&app.pickupDepositVehicle!==input.vehicleId) throw new TRPCError({code:"CONFLICT",message:"Use the vehicle already selected for your deposit."});
+        const enrolled=await creditBuilderEnrolled(tx,ctx.user.id);
+        const depositCents=(app.depositConsentAt||app.pickupDepositMethod||app.depositHoldVerifiedAt||app.depositCheckoutSku)
+          ? app.depositAmountCents??RTO_DEPOSIT_CENTS : creditBuilderDepositCents(RTO_DEPOSIT_CENTS,enrolled);
+        const plan=applicationRentalPlanEstimate({...input,vehicleName:vehicle.year+" "+vehicle.make+" "+vehicle.model,insuranceDailyCents:app.insuranceChoice==="needs_insurance"?RENT_TO_OWN_INSURANCE_DAILY_CENTS:0,depositCents});
+        if(!plan) throw new TRPCError({code:"BAD_REQUEST",message:"Choose valid dates, rental days and a mileage package."});
+        const snapshot=JSON.stringify(plan);
+        if(app.rentalPlanSnapshot===snapshot) return plan;
+        if(app.agreementStatus==="signed"&&app.rentalPlanSnapshot) throw new TRPCError({code:"CONFLICT",message:"Your signed rental plan is saved. Contact DreamCarz to change it."});
+        await tx.update(rentalApplications).set({rentalPlanSnapshot:snapshot,requestedStartDate:plan.startDate,requestedEndDate:plan.endDate,
+          ...(app.agreementStatus==="awaiting_signature"?{agreementStatus:"not_prepared" as const,agreementVersion:null,agreementContentSnapshot:null}:{}),
+        }).where(eq(rentalApplications.id,app.id));
+        return plan;
+      });
+    }),
+
     prepareApplicationAgreement: protectedProcedure
       .input(z.object({ applicationType: z.enum(["rental", "rent_to_own"]).default("rent_to_own") }))
       .mutation(async ({ ctx, input }) => {
@@ -2044,6 +2073,12 @@ export const appRouter = router({
         if (!db) throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Agreement preparation is temporarily unavailable." });
         const application = (await db.select().from(rentalApplications).where(and(eq(rentalApplications.userId, ctx.user.id), eq(rentalApplications.applicationType, input.applicationType))).limit(1))[0];
         if (!application || application.currentStep !== 5 || !["in_progress", "submitted", "under_review", "needs_attention", "approved"].includes(application.status) || application.agreementStatus === "signed") throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Complete the application before preparing the agreement." });
+        if (application.applicationType==="rent_to_own" && ["in_progress","needs_attention"].includes(application.status)) {
+          const plan=readApplicationRentalPlan(application.rentalPlanSnapshot);
+          if(!plan) throw new TRPCError({code:"PRECONDITION_FAILED",message:"Save the vehicle, rental days and mileage package before opening the agreement."});
+          const estimateDeposit=(application.depositConsentAt||application.pickupDepositMethod||application.depositHoldVerifiedAt||application.depositCheckoutSku) ? application.depositAmountCents??RTO_DEPOSIT_CENTS : creditBuilderDepositCents(RTO_DEPOSIT_CENTS,await creditBuilderEnrolled(db,ctx.user.id));
+          if(plan.depositCents!==estimateDeposit)throw new TRPCError({code:"CONFLICT",message:"Your deposit estimate changed. Edit and save the rental details before signing."});
+        }
         const template = (await db.select().from(agreementTemplates).where(and(eq(agreementTemplates.agreementType, "rental"), eq(agreementTemplates.isActive, true))).limit(1))[0];
         if (!template || !isBusinessAgreement(template) || containsAgreementReviewMarkers(template.content)) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "The approved DreamCarz rental agreement is not available for signing." });
         const contentSnapshot = renderApplicationAgreementContent(template.content, application, ctx.user.name);
@@ -2062,7 +2097,7 @@ export const appRouter = router({
         if(!db)throw new TRPCError({code:"SERVICE_UNAVAILABLE"});
         return db.transaction(async tx=>{
           const [app]=await tx.select().from(rentalApplications).where(and(eq(rentalApplications.userId,ctx.user.id),eq(rentalApplications.applicationType,input.applicationType))).limit(1).for("update");
-          if(!app||app.currentStep!==5||!["in_progress","submitted","under_review","needs_attention","approved"].includes(app.status)||app.agreementStatus!=="awaiting_signature"||!app.agreementContentSnapshot||!app.agreementVersion||agreementContentToken(app.agreementContentSnapshot)!==input.documentToken)
+          if(!app||app.currentStep!==5||!["in_progress","submitted","under_review","needs_attention","approved"].includes(app.status)||(app.applicationType==="rent_to_own"&&!readApplicationRentalPlan(app.rentalPlanSnapshot)&&["in_progress","needs_attention"].includes(app.status))||app.agreementStatus!=="awaiting_signature"||!app.agreementContentSnapshot||!app.agreementVersion||agreementContentToken(app.agreementContentSnapshot)!==input.documentToken)
             throw new TRPCError({code:"CONFLICT",message:"Your agreement changed or is already signed. Refresh and review it."});
           const signedAt=new Date(),reference=app.applicationType==="rent_to_own"?`DC-RTO${app.id}`:`DC-R${String(app.id).padStart(6,"0")}`;
           const signatureHash=drawnAgreementHash({scope:"application",id:app.id,userId:ctx.user.id,version:app.agreementVersion,name:input.signerName,signedAt,content:app.agreementContentSnapshot,signature:input.signature});
@@ -2136,11 +2171,11 @@ export const appRouter = router({
           rentalPurpose: input.rentalPurpose,
           pickupLocation: input.pickupLocation,
           requestedStartDate: input.requestedStartDate,
-          requestedEndDate: input.applicationType === "rent_to_own" ? null : input.requestedEndDate,
+          requestedEndDate: input.applicationType === "rent_to_own" ? undefined : input.requestedEndDate,
         };
 
         const existing = await db
-          .select({ id: rentalApplications.id, status: rentalApplications.status, insuranceChoice: rentalApplications.insuranceChoice, depositCheckoutSku: rentalApplications.depositCheckoutSku, depositHoldVerifiedAt: rentalApplications.depositHoldVerifiedAt })
+          .select({ id: rentalApplications.id, status: rentalApplications.status, insuranceChoice: rentalApplications.insuranceChoice, depositCheckoutSku: rentalApplications.depositCheckoutSku, depositHoldVerifiedAt: rentalApplications.depositHoldVerifiedAt, rentalPlanSnapshot:rentalApplications.rentalPlanSnapshot, agreementStatus:rentalApplications.agreementStatus })
           .from(rentalApplications)
           .where(and(eq(rentalApplications.userId, ctx.user.id), eq(rentalApplications.applicationType, input?.applicationType ?? "rental")))
           .limit(1);
@@ -2150,9 +2185,14 @@ export const appRouter = router({
             if (!["in_progress", "needs_attention"].includes(existing[0].status)) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Contact DreamCarz to change a submitted application." });
             if ((existing[0].depositCheckoutSku || existing[0].depositHoldVerifiedAt) && input.insuranceChoice && input.insuranceChoice !== existing[0].insuranceChoice) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Contact DreamCarz to change insurance after starting a card authorization." });
           }
+          const savedPlan=readApplicationRentalPlan(existing[0].rentalPlanSnapshot);
+          const changedInsurance = Boolean(savedPlan && input.insuranceChoice && input.insuranceChoice!==existing[0].insuranceChoice);
+          if(changedInsurance && existing[0].agreementStatus==="signed") throw new TRPCError({code:"CONFLICT",message:"Contact DreamCarz to change insurance on your signed rental plan."});
           await db
             .update(rentalApplications)
-            .set(values)
+            .set({...values,...(savedPlan?{requestedStartDate:savedPlan.startDate,requestedEndDate:savedPlan.endDate}:{}),
+              ...(changedInsurance?{rentalPlanSnapshot:null,agreementStatus:"not_prepared" as const,agreementVersion:null,agreementContentSnapshot:null}:{}),
+            })
             .where(eq(rentalApplications.id, existing[0].id));
           return { applicationId: existing[0].id };
         }
@@ -2420,7 +2460,8 @@ export const appRouter = router({
 
         const choice = input.pickupDeposit;
         if (choice) {
-          if (input.applicationType !== "rent_to_own" || !eligiblePickupVehicle(choice.vehicle) || application.currentStep !== 5 ||
+          const rentalPlan=readApplicationRentalPlan(application.rentalPlanSnapshot);
+          if (input.applicationType !== "rent_to_own" || (rentalPlan && rentalPlan.vehicleId!==choice.vehicle) || !eligiblePickupVehicle(choice.vehicle) || application.currentStep !== 5 ||
               application.depositConsentAt || application.depositCheckoutSku || application.depositHoldVerifiedAt || application.depositGatewayTransactionId ||
               (application.pickupDepositMethod && (application.pickupDepositMethod !== choice.method || application.pickupDepositVehicle !== choice.vehicle))) {
             throw new TRPCError({code:"CONFLICT",message:"Refresh your application and check the existing deposit before continuing."});
@@ -5334,6 +5375,7 @@ export const appRouter = router({
           phone: rentalApplications.phone,
           requestedStartDate: rentalApplications.requestedStartDate,
           requestedEndDate: rentalApplications.requestedEndDate,
+          rentalPlanSnapshot: rentalApplications.rentalPlanSnapshot,
           pickupLocation: rentalApplications.pickupLocation,
           identityVerificationStatus: rentalApplications.identityVerificationStatus,
           submittedAt: rentalApplications.submittedAt,

@@ -1083,6 +1083,7 @@ export const rentalApplications = mysqlTable("rental_applications", {
   pickupLocation: varchar("pickupLocation", { length: 255 }),
   requestedStartDate: varchar("requestedStartDate", { length: 10 }),
   requestedEndDate: varchar("requestedEndDate", { length: 10 }),
+  rentalPlanSnapshot: text("rentalPlanSnapshot"),
   identityVerificationStatus: mysqlEnum("identityVerificationStatus", [
     "not_started",
     "documents_uploaded",

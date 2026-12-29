@@ -17,6 +17,7 @@ try {
     insurancePolicyLastFour: "VARCHAR(4) NULL",
     insuranceExpiry: "VARCHAR(10) NULL",
     softCreditConsentAt: "TIMESTAMP NULL",
+    rentalPlanSnapshot: "TEXT NULL",
     pickupDepositMethod: "VARCHAR(24) NULL",
     pickupDepositVehicle: "VARCHAR(96) NULL",
     pickupDepositReceivedAt: "TIMESTAMP NULL",

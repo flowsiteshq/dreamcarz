@@ -4,6 +4,8 @@ import { eligiblePickupVehicle, isPickupMethod, methodLabel, pickupMethods, pick
 import { vehiclePreferences as readVehiclePreferences, withVehiclePreferences } from "@/lib/vehiclePreferences";
 import { CreditBuilderChoice } from "@/components/CreditBuilderChoice";
 import { creditBuilderDepositCents } from "@shared/creditBuilder";
+import { rentalMileagePlans, type RentalMileagePlan } from "@shared/rentalCheckout";
+import { applicationRentalPlanEstimate, readApplicationRentalPlan, rentalPlanMoney, type ApplicationRentalPlan } from "@shared/applicationRentalPlan";
 import DashboardShell, { loadCoCardCheckout } from "@/components/DashboardShell";
 import { AwsFaceLivenessCheck } from "@/components/AwsFaceLivenessCheck";
 import type { AwsCredentials } from "@aws-amplify/ui-react-liveness";
@@ -178,6 +180,64 @@ function DepositVehicleGallery({value, locked, disabled, onSelect}: {
   </fieldset>;
 }
 
+function RentalPlanBreakdown({plan}:{plan:ApplicationRentalPlan}) {
+  return <div className="mt-4 space-y-3 rounded-2xl border border-gray-200 bg-gray-50 p-4 text-sm">
+    <div className="flex justify-between gap-3"><span>Rental period</span><strong>{plan.days} {plan.days===1?"day":"days"}</strong></div>
+    <div className="flex justify-between gap-3"><span>Return date</span><strong>{plan.endDate}</strong></div>
+    <div className="flex justify-between gap-3"><span>Mileage</span><strong>{plan.planId==="unlimited"?"Unlimited miles":plan.planLabel}</strong></div>
+    <div className="flex justify-between gap-3"><span>Published daily rate</span><strong>{rentalPlanMoney(plan.dailyRateCents)}</strong></div>
+    {plan.days===3 && <p className="text-xs text-gray-600">The published three-day surcharge is included in the rental subtotal.</p>}
+    <div className="flex justify-between gap-3"><span>Rental subtotal</span><strong>{plan.rentalSubtotalCents==null?"Quote required":rentalPlanMoney(plan.rentalSubtotalCents)}</strong></div>
+    {plan.insuranceDailyCents>0 && <div className="flex justify-between gap-3"><span>DreamCarz-arranged insurance · {rentalPlanMoney(plan.insuranceDailyCents)}/day</span><strong>{rentalPlanMoney(plan.insuranceTotalCents)}</strong></div>}
+    <div className="flex justify-between gap-3 border-t border-gray-200 pt-3"><span>Estimated rental charges</span><strong>{plan.estimatedChargesCents==null?"Quote required":rentalPlanMoney(plan.estimatedChargesCents)}</strong></div>
+    <div className="flex justify-between gap-3"><span>Separate refundable deposit</span><strong>{rentalPlanMoney(plan.depositCents)}</strong></div>
+    <div className="flex items-center justify-between gap-3 rounded-xl bg-black p-4 text-white"><span className="font-semibold">Estimated total incl. deposit</span><strong className="text-xl tabular-nums">{plan.estimatedCombinedCents==null?"Quote required":rentalPlanMoney(plan.estimatedCombinedCents)}</strong></div>
+    <p className="text-xs leading-5 text-gray-600">Taxes and applicable fees are not included. The deposit may be a separate card hold or refundable pickup payment. DreamCarz will confirm the final amount, coverage and availability before pickup.{plan.rentalSubtotalCents==null?" Your requested duration is saved; DreamCarz will confirm its price.":""}</p>
+  </div>;
+}
+function ApplicationRentalPlanPanel({application,selectedVehicleId,depositCents}:{application:any;selectedVehicleId:string|null;depositCents:number}) {
+  const utils=trpc.useUtils();
+  const saved=useMemo(()=>readApplicationRentalPlan(application?.rentalPlanSnapshot),[application?.rentalPlanSnapshot]);
+  const [vehicleId,setVehicleId]=useState<string>(saved?.vehicleId||application?.pickupDepositVehicle||selectedVehicleId||"");
+  const [startDate,setStartDate]=useState<string>(saved?.startDate||application?.requestedStartDate||"");
+  const [days,setDays]=useState<number>(saved?.days||0);
+  const [planId,setPlanId]=useState<RentalMileagePlan| "">(saved?.planId||"");
+  const [editing,setEditing]=useState(!saved);
+  const [message,setMessage]=useState("");
+  const save=trpc.rentalOnboarding.saveApplicationRentalPlan.useMutation({onSuccess:async()=>{setEditing(false);setMessage("Rental details saved.");await utils.rentalOnboarding.getApplication.invalidate({applicationType:"rent_to_own"});}});
+  useEffect(()=>{if(saved){setVehicleId(saved.vehicleId);setStartDate(saved.startDate);setDays(saved.days);setPlanId(saved.planId);setEditing(false);}else{setEditing(true);if(application?.requestedStartDate)setStartDate(application.requestedStartDate);}},[application?.rentalPlanSnapshot,application?.requestedStartDate]);
+  const locked=application?.agreementStatus==="signed"&&!!saved;
+  const existingVehicle=confirmedInventory.find(v=>v.id===(application?.pickupDepositVehicle||selectedVehicleId))?.id;
+  const vehicles=existingVehicle?confirmedInventory.filter(v=>v.id===existingVehicle):confirmedInventory;
+  const vehicle=confirmedInventory.find(v=>v.id===vehicleId);
+  const estimate=vehicle&&planId?applicationRentalPlanEstimate({vehicleId,vehicleName:vehicle.year+" "+vehicle.make+" "+vehicle.model,planId,startDate,days,insuranceDailyCents:application?.insuranceChoice==="needs_insurance"?RENT_TO_OWN_INSURANCE_DAILY_CENTS:0,depositCents}):null;
+  const showSaved=!!saved&&(!editing||locked);
+  return <section className="rounded-2xl border border-gray-200 bg-white p-5">
+    <div className="flex items-start justify-between gap-3"><div><h3 className="text-lg font-bold text-black">Your rental plan & estimated total</h3><p className="mt-1 text-xs leading-5 text-gray-600">Select your vehicle, rental period and mileage package before signing.</p></div>{showSaved&&!locked&&<button type="button" className="text-xs font-semibold underline" onClick={()=>{setMessage("");setEditing(true)}}>Edit</button>}</div>
+    {application?.agreementStatus==="signed"&&!saved&&<p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">You may save these requested rental details for staff review. Your previously signed agreement remains unchanged.</p>}
+    {showSaved ? <><p className="mt-4 text-sm font-bold">{saved!.vehicleName}</p><p className="mt-1 text-xs text-gray-600">Pickup {saved!.startDate}</p><RentalPlanBreakdown plan={saved!}/>{!locked&&saved!.depositCents!==depositCents&&<p className="mt-3 text-xs font-medium text-amber-800">Your deposit estimate has changed. Edit and save the rental plan to refresh it.</p>}</> : <div className="mt-4 space-y-5">
+      <fieldset disabled={save.isPending} className="min-w-0"><legend className="text-sm font-semibold">Choose your vehicle</legend>
+        <div className="mt-2 flex gap-3 overflow-x-auto pb-3 snap-x" role="list">
+          {vehicles.map(v=><label key={v.id} className={"relative w-36 shrink-0 snap-start cursor-pointer overflow-hidden rounded-xl border bg-white "+(vehicleId===v.id?"border-[#ad102b] ring-1 ring-[#ad102b]":"border-gray-200")}>
+            <input type="radio" name="applicationVehicle" aria-label={v.year+" "+v.make+" "+v.model+" "+v.color} checked={vehicleId===v.id} onChange={()=>{setVehicleId(v.id);setMessage("")}} className="absolute right-2 top-2 z-10 accent-[#ad102b]"/>
+            <img src={v.image} alt="" className="aspect-[4/3] w-full bg-white object-contain" width={160} height={120} loading="lazy"/>
+            <span className="block p-2 text-xs"><span className="block font-bold">{v.year} {v.make} {v.model}</span><span className="text-gray-500">{v.color}</span></span>
+          </label>)}
+        </div>
+      </fieldset>
+      <div><label className="mb-2 block text-sm font-semibold" htmlFor="plan-pickup-date">Rental pickup date</label><input id="plan-pickup-date" type="date" value={startDate} onChange={e=>setStartDate(e.target.value)} className="w-full rounded-xl border border-gray-200 bg-white p-3 text-sm"/></div>
+      <fieldset><legend className="text-sm font-semibold">How many days are you renting?</legend>
+        <div className="mt-2 grid grid-cols-3 gap-2">{[1,3,7].map(n=><button type="button" key={n} onClick={()=>setDays(n)} className={"rounded-xl border p-3 text-sm font-semibold "+(days===n?"border-[#ad102b] bg-rose-50 text-[#ad102b]":"border-gray-200")}>{n===7?"7 days":n+" "+(n===1?"day":"days")}</button>)}</div>
+        <label className="mt-3 block text-xs text-gray-600">Or enter your preferred number of days<input type="number" min={1} max={365} inputMode="numeric" value={days||""} onChange={e=>setDays(Number(e.target.value))} placeholder="Number of days" className="mt-1 w-full rounded-xl border border-gray-200 p-3 text-sm text-black"/></label>
+      </fieldset>
+      <fieldset><legend className="text-sm font-semibold">Mileage package</legend><div className="mt-2 grid gap-2">{rentalMileagePlans.map(m=><label key={m.id} className={"flex items-center gap-3 rounded-xl border p-3 text-sm font-semibold "+(planId===m.id?"border-[#ad102b] bg-rose-50":"border-gray-200")}><input type="radio" name="applicationMileage" className="accent-[#ad102b]" checked={planId===m.id} onChange={()=>setPlanId(m.id)}/>{m.id==="unlimited"?"Unlimited miles":m.label}</label>)}</div></fieldset>
+      {estimate&&<RentalPlanBreakdown plan={estimate}/>}
+      <button type="button" disabled={!estimate||!planId||save.isPending} onClick={()=>{if(estimate&&planId){setMessage("");save.mutate({vehicleId,startDate,days,planId});}}} className="w-full rounded-full bg-[#ad102b] px-5 py-3 text-sm font-semibold text-white disabled:opacity-40">{save.isPending?"Saving rental details…":"Save rental details"}</button>
+    </div>}
+    {message&&<p role="status" className="mt-3 text-xs font-medium text-green-800">{message}</p>}{save.error&&<p role="alert" className="mt-3 text-xs text-red-700">{save.error.message}</p>}
+  </section>;
+}
+
 function ApplicationAgreementPanel({ applicationType, application, onSigned }: { applicationType: "rental" | "rent_to_own"; application: any; onSigned?: () => void }) {
   const utils = trpc.useUtils();
   const [content, setContent] = useState<string>(application?.agreementContentSnapshot || "");
@@ -189,7 +249,7 @@ function ApplicationAgreementPanel({ applicationType, application, onSigned }: {
   const [message, setMessage] = useState("");
   const prepare = trpc.rentalOnboarding.prepareApplicationAgreement.useMutation({ onSuccess: async result => { setContent(result.contentSnapshot); setDocumentToken(result.documentToken); setSignature([]);setAcknowledged(false);setSignatureConsent(false); await utils.rentalOnboarding.getApplication.invalidate({ applicationType }); } });
   const sign = trpc.rentalOnboarding.signApplicationAgreement.useMutation({ onSuccess: async () => { await utils.rentalOnboarding.getApplication.invalidate({ applicationType }); onSigned?.(); setMessage("Your signed copy is ready. Download it now or find it in My Records."); } });
-  useEffect(() => { if (application?.agreementContentSnapshot) setContent(application.agreementContentSnapshot);setDocumentToken(application?.agreementToken||"");setSignature([]);setAcknowledged(false);setSignatureConsent(false); }, [application?.agreementToken]);
+  useEffect(() => { setContent(application?.agreementContentSnapshot||"");setDocumentToken(application?.agreementToken||"");setSignature([]);setAcknowledged(false);setSignatureConsent(false); }, [application?.agreementToken]);
   const status = application?.agreementStatus || "not_prepared";
   return <section className="mt-5 rounded-2xl border-2 border-[#ad102b] bg-white p-5">
     <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#ad102b]">Required before review</p>
@@ -267,10 +327,11 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
   const [choice,setChoice] = useState<PickupMethod | "card">("card");
   const [vehicleChoice,setVehicleChoice] = useState("");
   const [agreementSigned, setAgreementSigned] = useState(false);
-  const depositVehicle = application?.pickupDepositVehicle || selectedVehicleId || vehicleChoice;
+  const savedRentalPlan=readApplicationRentalPlan(application?.rentalPlanSnapshot);
+  const depositVehicle = application?.pickupDepositVehicle || savedRentalPlan?.vehicleId || selectedVehicleId || vehicleChoice;
   const savedMethod = application?.pickupDepositMethod;
   const canChoosePickup = rentToOwn && !application?.depositConsentAt && !application?.depositAttemptPending && !application?.depositHoldVerifiedAt &&
-    (!selectedVehicleId || eligiblePickupVehicle(selectedVehicleId) || !!savedMethod);
+    (!depositVehicle || eligiblePickupVehicle(depositVehicle) || !!savedMethod);
   const depositMethod = isPickupMethod(savedMethod) ? savedMethod : canChoosePickup ? choice : "card";
   const usingPickup = depositMethod !== "card";
   const depositReady = usingPickup ? eligiblePickupVehicle(depositVehicle) : !!application?.depositConsentAt;
@@ -331,7 +392,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
       rentalPurpose: application.rentalPurpose || "",
       pickupLocation: application.pickupLocation || preferences.rentalPickup || blankForm.pickupLocation,
       requestedStartDate: application.requestedStartDate || preferences.start,
-      requestedEndDate: rentToOwn ? "" : application.requestedEndDate || preferences.end || "",
+      requestedEndDate: application.requestedEndDate || (rentToOwn ? "" : preferences.end || ""),
     });
     setUploadedDocuments(new Set(documents.map(document => document.documentType)));
     setLivenessCompleted(application.identityVerificationStatus === "verified" || (application.verificationProvider === "aws_face_liveness" && application.identityVerificationStatus === "manual_review"));
@@ -598,6 +659,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
       <DashboardShell title={programTitle}>
         <section className="mx-auto my-8 max-w-2xl rounded-2xl border border-gray-200 bg-white p-8">
           <h2 className="text-3xl font-bold">{isApproved ? "Application reviewed" : agreementReady ? "Application received" : "Signature required"}</h2>
+          {savedRentalPlan && <div className="mt-4"><p className="font-semibold">{savedRentalPlan.vehicleName}</p><p className="mt-1 text-sm text-gray-600">Pickup {savedRentalPlan.startDate}</p><RentalPlanBreakdown plan={savedRentalPlan}/></div>}
           {savedMethod && <p className="mt-3 font-semibold">Security deposit · {holdDisplay} via {methodLabel(savedMethod)} · {application?.pickupDepositReceivedAt ? "Received" : "Due at pickup"}</p>}
           {agreementReady ? <div className="mt-5 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-900"><p className="font-semibold">Rental agreement · Signed</p><p className="mt-1">Your signed agreement is recorded. DreamCarz may now review your application.</p>{application?.hasSignedDocument && <SignedAgreementDownload application id={application.id}/>}<Link href="/dashboard/transactions" className="mt-3 block underline">My Records</Link></div> : <ApplicationAgreementPanel applicationType={applicationType} application={application} onSigned={() => setAgreementSigned(true)} />}
           <p className="mt-3 text-gray-700">{isApproved ? "DreamCarz has reviewed your application. Contact the team about vehicle availability and next steps." : agreementReady ? "DreamCarz will review your application and identity documents. You can return here to check your status." : "Sign the agreement below to make your application available for review."}</p>
@@ -930,6 +992,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
                       </div>
                     </div>
                     {!holdLocked && (builder.data?.available || builder.data?.enrolled) && <CreditBuilderChoice applicationType={applicationType} />}
+                    {rentToOwn && application && <ApplicationRentalPlanPanel application={application} selectedVehicleId={selectedVehicleId} depositCents={holdCents}/>}
                     {rentToOwn && application && <section className="rounded-2xl border border-gray-200 p-5">
                       <div className="flex items-start justify-between gap-4"><div><h4 className="font-bold text-black">Security deposit</h4><p className="mt-1 text-xs leading-5 text-gray-600">{usingPickup ? "Pay at pickup" : "Temporary hold if you choose card"}</p></div><p className="text-2xl font-bold tabular-nums text-black">${(holdCents / 100).toFixed(2)}</p></div>
                       {canChoosePickup && !savedMethod && <fieldset disabled={loadingCheckout || requestDeposit.isPending || saveDraft.isPending || submitApplication.isPending} className="mt-4">
@@ -943,7 +1006,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
                         <p className="mt-2 text-xs text-gray-600">Pickup options apply to entry-level vehicles only.</p>
                       </fieldset>}
                       {usingPickup ? <div className="mt-3 space-y-3 rounded-xl bg-gray-50 p-2 sm:p-4 text-sm">
-                        <DepositVehicleGallery value={depositVehicle} locked={Boolean(selectedVehicleId || savedMethod)}
+                        <DepositVehicleGallery value={depositVehicle} locked={Boolean(savedRentalPlan?.vehicleId || selectedVehicleId || savedMethod)}
                           disabled={saveDraft.isPending || submitApplication.isPending} onSelect={setVehicleChoice} />
                         {application.pickupDepositReceivedAt ? <strong>Deposit received via {methodLabel(depositMethod)}.</strong> : <>
                         <p className="font-semibold">{holdDisplay} due at pickup via {methodLabel(depositMethod)}</p>
@@ -958,7 +1021,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
                       {form.insuranceChoice === "needs_insurance" && <div className="mt-4 rounded-xl border border-gray-200 p-4"><p className="font-bold text-black">$25/day DreamCarz-arranged insurance</p><p className="mt-2 text-xs leading-5 text-gray-700">Insurance is paid directly to DreamCarz in cash. Staff will confirm coverage and collect the daily insurance payment before pickup. No insurance card charge or stored-card billing is required in this application.</p></div>}
                       {depositMessage && <p role="status" className="mt-4 text-xs text-gray-700">{depositMessage}</p>}
                     </section>}
-                    <ApplicationAgreementPanel applicationType={applicationType} application={application} onSigned={() => setAgreementSigned(true)} />
+                    {(!rentToOwn || savedRentalPlan || agreementReady) ? <ApplicationAgreementPanel applicationType={applicationType} application={application} onSigned={() => setAgreementSigned(true)} /> : <p className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm text-gray-700">Save your rental details above to open the agreement for signing.</p>}
                     <div className="rounded-2xl border border-gray-100 overflow-hidden divide-y divide-gray-100">
                       <div className="p-4 flex items-start gap-3"><CheckCircle2 size={18} className="text-green-600 shrink-0 mt-0.5" /><div><p className="text-[13px] font-semibold text-black">Identity documents ready</p><p className="mt-1 text-[11px] text-gray-400">License front is attached and Amazon Face Liveness is complete for review.</p></div></div>
                       <label className="p-4 flex gap-3 cursor-pointer hover:bg-gray-50 transition-colors"><input type="checkbox" checked={consents.identity} onChange={event => setConsents(current => ({ ...current, identity: event.target.checked }))} className="mt-0.5 h-4 w-4 accent-black" /><span className="text-[12px] leading-5 text-gray-600">{rentToOwn ? "I authorize DreamCarz to process my driver’s license and Amazon Face Liveness result for the identity review of my rent-to-own application." : RENTAL_CONSENT_COPY.identity}</span></label>
