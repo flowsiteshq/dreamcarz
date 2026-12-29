@@ -556,6 +556,10 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
         <section className="mx-auto my-8 max-w-2xl rounded-2xl border border-gray-200 bg-white p-8">
           <h2 className="text-3xl font-bold">{isApproved ? "Application reviewed" : "Application received"}</h2>
           {savedMethod && <p className="mt-3 font-semibold">Security deposit · {holdDisplay} via {methodLabel(savedMethod)} · {application?.pickupDepositReceivedAt ? "Received" : "Due at pickup"}</p>}
+          <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+            <p className="font-semibold">Rental agreement · Not signed</p>
+            <p className="mt-1">This application confirmation is not a rental agreement. DreamCarz will provide a vehicle-specific agreement for your review and electronic signature before pickup.</p>
+          </div>
           <p className="mt-3 text-gray-700">{isApproved ? "DreamCarz has reviewed your application. Contact the team about vehicle availability and next steps." : "DreamCarz will review your application and identity documents. You can return here to check your status."}</p>
           {application?.insuranceChoice === "needs_insurance" && <div className="mt-5 rounded-xl border p-4 text-sm"><p className="font-semibold">$25/day insurance · {application.insuranceBillingStatus.replaceAll("_", " ")}</p><p className="mt-1 text-gray-600">{application.insuranceCoverageThrough ? `Confirmed coverage through ${application.insuranceCoverageThrough}.` : "Billing starts only after DreamCarz confirms coverage and vehicle pickup."}</p></div>}
 
