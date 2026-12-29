@@ -31,7 +31,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, Redirect } from "wouter";
 import { confirmedInventory } from "@/lib/confirmedFleet";
 import {
@@ -195,6 +195,16 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
   const documents = applicationQuery.data?.documents ?? [];
   const isAwaitingReview = application?.status === "submitted" || application?.status === "under_review";
   const isApproved = application?.status === "approved";
+  const stepHeading = useRef<HTMLHeadingElement>(null);
+  const ready = Boolean(user) && !loading && !applicationQuery.isLoading;
+  const showingResult = isAwaitingReview || isApproved;
+
+  // The wizard replaces its fields in place, so route changes never reset the viewport.
+  useLayoutEffect(() => {
+    if (!ready) return;
+    stepHeading.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  }, [ready, rentToOwn, step, showingResult]);
   const reviewReference = application ? `DC-R${String(application.id).padStart(6, "0")}` : "";
   const transactionContinuation = useMemo(() => findLegacyRentalContinuation(transactionsQuery.data ?? []), [transactionsQuery.data]);
 
@@ -611,7 +621,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
                 <div className="flex items-center justify-between gap-4">
                   <div>
                     <p className="text-[11px] uppercase tracking-wider text-gray-400 font-bold">Step {step} of 5</p>
-                    <h3 className="mt-1 text-xl font-bold text-black" style={{ fontFamily: "var(--font-display)" }}>
+                    <h3 ref={stepHeading} tabIndex={-1} className="mt-1 text-xl font-bold text-black focus:outline-none" style={{ fontFamily: "var(--font-display)" }}>
                       {RENTAL_ONBOARDING_STEPS[step - 1].title}
                     </h3>
                   </div>
