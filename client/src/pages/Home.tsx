@@ -359,7 +359,7 @@ function Featured() {
         })}
       </div>
       <p className="dc-terms">
-        Base rental estimates include 0 miles per day. Deposit required. Confirm
+        Base rental estimates use Pay As You Go ($0.49/mile, no daily mileage surcharge). Deposit required. Confirm
         rates and availability when booking.{" "}
         <Link href="/pricing">Compare mileage plans</Link>
       </p>

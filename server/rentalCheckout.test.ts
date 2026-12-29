@@ -8,9 +8,9 @@ const xml = '<response><transaction><transaction_id>txn1234</transaction_id><cur
 afterEach(()=>{vi.unstubAllGlobals();vi.unstubAllEnvs();});
 describe("Rental estimates and verified payment",()=>{
  it("calculates published daily, three-day and weekly rates, with deposit separate",()=>{
-  expect(publishedRentalEstimate("2024 Chevrolet Malibu","hundred",start,end(1))).toMatchObject({chartTotalCents:4495,refundableDepositCents:30000});
-  expect(publishedRentalEstimate("2024 Chevrolet Malibu","hundred",start,end(3))).toMatchObject({chartTotalCents:22485});
-  expect(publishedRentalEstimate("2024 Chevrolet Malibu","hundred",start,end(7))).toMatchObject({chartTotalCents:31465});
+  expect(publishedRentalEstimate("2024 Chevrolet Malibu","hundred",start,end(1))).toMatchObject({chartTotalCents:4995,refundableDepositCents:30000});
+  expect(publishedRentalEstimate("2024 Chevrolet Malibu","hundred",start,end(3))).toMatchObject({chartTotalCents:23985});
+  expect(publishedRentalEstimate("2024 Chevrolet Malibu","hundred",start,end(7))).toMatchObject({chartTotalCents:34965});
   expect(publishedRentalEstimate("2024 Chevrolet Malibu","hundred",start,end(2))?.chartTotalCents).toBeNull();
   expect(publishedRentalEstimate("unknown","hundred",start,end(1))).toBeNull();
  });

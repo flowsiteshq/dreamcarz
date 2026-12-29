@@ -1,5 +1,5 @@
 // Only the transaction's approved, itemized quote and saved rental schedule may populate the agreement.
-import { type RentalQuoteSnapshot, validRentalChargeLines } from "../shared/rentalCheckout";
+import { type RentalQuoteSnapshot, validRentalChargeLines, readMileageTerms, mileageTermsText } from "../shared/rentalCheckout";
 
 type Quote = { id: number; version: number; status: string; currency: string; totalDueNowCents: number | null; conditionalTotalCents: number | null };
 type Line = { label: string; lineType: string; amountCents: number; isConditional: boolean };
@@ -22,6 +22,7 @@ export function formatRentalAgreementSchedule(snapshot: RentalQuoteSnapshot, quo
     "Rental due-in (UTC): " + schedule.requestedEndAt.toISOString(),
     "Handoff: " + schedule.pickupMethod + " — " + location,
     "Quote version: " + quote.version,
+    ...(readMileageTerms(snapshot.mileageTerms)?["Mileage: "+mileageTermsText(snapshot.mileageTerms!)+" Additional mileage is reconciled against actual odometer readings."]:[]),
     ...lines.map(line => line.label + ": " + dollars(line.amountCents) + (line.isConditional ? " (separate authorization, not a rental charge)" : "")),
     "Total rental charges due: " + dollars(snapshot.totalDueNowCents) + " USD",
     "Separate conditional authorization: " + dollars(snapshot.conditionalTotalCents) + " USD",

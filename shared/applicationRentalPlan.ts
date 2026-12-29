@@ -1,4 +1,4 @@
-import { publishedRentalEstimate, rentalMileagePlans, type RentalMileagePlan } from "./rentalCheckout";
+import { publishedRentalEstimate, rentalMileagePlans, mileageTermsText, readMileageTerms, type RentalMileageTerms, type RentalMileagePlan } from "./rentalCheckout";
 
 const DAY = 86400000;
 export const rentalPlanMoney = (cents: number) => new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(cents/100);
@@ -19,11 +19,11 @@ export function applicationRentalPlanEstimate(input: {
   const rentalSubtotalCents=rate.chartTotalCents;
   const estimatedChargesCents=rentalSubtotalCents==null?null:rentalSubtotalCents+insuranceTotalCents;
   return {kind:"application_rental_plan_v1" as const,vehicleId,vehicleName,planId,planLabel:rate.planLabel,startDate,
-    endDate:end.toISOString().slice(0,10),days,dailyRateCents:rate.dailyRateCents,
+    endDate:end.toISOString().slice(0,10),days,dailyRateCents:rate.dailyRateCents,mileageTerms:rate.mileageTerms,
     rentalSubtotalCents,insuranceDailyCents,insuranceTotalCents,depositCents,estimatedChargesCents,
     estimatedCombinedCents:estimatedChargesCents==null?null:estimatedChargesCents+depositCents};
 }
-export type ApplicationRentalPlan = NonNullable<ReturnType<typeof applicationRentalPlanEstimate>>;
+export type ApplicationRentalPlan = Omit<NonNullable<ReturnType<typeof applicationRentalPlanEstimate>>, "mileageTerms"> & {mileageTerms?: RentalMileageTerms};
 export function readApplicationRentalPlan(snapshot?:string|null):ApplicationRentalPlan|null {
   if(!snapshot) return null;
   try {
@@ -43,6 +43,7 @@ export function formatApplicationRentalPlan(plan:ApplicationRentalPlan) {
     "Vehicle: "+plan.vehicleName,
     "Rental dates: "+plan.startDate+" through "+plan.endDate+" ("+plan.days+" day"+(plan.days===1?"":"s")+")",
     "Mileage: "+plan.planLabel,
+    ...(readMileageTerms(plan.mileageTerms)?["Mileage terms: "+mileageTermsText(plan.mileageTerms!)+" Usage charges are separate from the upfront estimate and reconciled from actual mileage."]:[]),
     "Published daily rate: "+rentalPlanMoney(plan.dailyRateCents)+(plan.days===3?" (three-day surcharge reflected in subtotal)":""),
     "Rental subtotal: "+(plan.rentalSubtotalCents==null?"Final quote required for this duration":rentalPlanMoney(plan.rentalSubtotalCents)),
     "DreamCarz-arranged insurance estimate: "+rentalPlanMoney(plan.insuranceTotalCents),

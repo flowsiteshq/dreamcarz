@@ -9,6 +9,7 @@ import { consumeRateLimit,rateLimitKey } from "./rateLimit";
 import { vehicleTransactions, transactionSchedules, transactionDocuments, transactionEvents, vehicleConditionReports, rentalApplications, applicationConditionReports, applicationConditionPhotos } from "../drizzle/schema";
 import { confirmedInventory } from "../client/src/lib/confirmedFleet";
 import { readApplicationRentalPlan } from "../shared/applicationRentalPlan";
+import { savedMileagePlan, estimateMileageUsage } from "../shared/rentalCheckout";
 import { conditionViews, fuelLevels, missingConditionViews, isRegularInspectionOpen, type InspectionStage } from "../shared/conditionInspection";
 
 const targetInput=z.discriminatedUnion("type",[
@@ -28,7 +29,7 @@ async function resolveTarget(db:Reader,user:User,target:Target,lock=false){
     const query=db.select().from(vehicleTransactions).where(and(eq(vehicleTransactions.reference,target.reference),eq(vehicleTransactions.transactionType,"rental"),user.role==="admin"?undefined:eq(vehicleTransactions.userId,user.id))).limit(1);
     const [r]=lock?await query.for("update"):await query;
     if(!r)throw new TRPCError({code:"NOT_FOUND",message:"Rental inspection not found."});
-    return {type:"transaction" as const,id:r.id,userId:r.userId,reference:r.reference,vehicleId:r.vehicleId,vehicleName:r.vehicleName,status:r.status};
+    return {type:"transaction" as const,id:r.id,userId:r.userId,reference:r.reference,vehicleId:r.vehicleId,vehicleName:r.vehicleName,status:r.status,mileage:savedMileagePlan(r.pricingSnapshot)};
   }
   const query=db.select().from(rentalApplications).where(and(eq(rentalApplications.id,target.applicationId),eq(rentalApplications.applicationType,"rent_to_own"),user.role==="admin"?undefined:eq(rentalApplications.userId,user.id))).limit(1);
   const [a]=lock?await query.for("update"):await query;
@@ -36,7 +37,7 @@ async function resolveTarget(db:Reader,user:User,target:Target,lock=false){
   const snapshot=readApplicationRentalPlan(a.rentalPlanSnapshot);
   const vehicleId=snapshot?.vehicleId||a.pickupDepositVehicle||"";
   const v=confirmedInventory.find(v=>v.id===vehicleId);
-  return {type:"application" as const,id:a.id,userId:a.userId,reference:"DC-RTO"+a.id,vehicleId,vehicleName:v?v.year+" "+v.make+" "+v.model+" · "+v.color:snapshot?.vehicleName||"Vehicle to be confirmed",status:a.status,signed:a.agreementStatus==="signed"&&!!a.agreementSignedDocumentKey};
+  return {type:"application" as const,id:a.id,userId:a.userId,reference:"DC-RTO"+a.id,vehicleId,vehicleName:v?v.year+" "+v.make+" "+v.model+" · "+v.color:snapshot?.vehicleName||"Vehicle to be confirmed",status:a.status,signed:a.agreementStatus==="signed"&&!!a.agreementSignedDocumentKey,mileage:savedMileagePlan(a.rentalPlanSnapshot)};
 }
 
 type Resolved=Awaited<ReturnType<typeof resolveTarget>>;
@@ -79,7 +80,10 @@ export const conditionInspectionsRouter=router({
     const db=await getDatabase(),t=await resolveTarget(db,ctx.user,input);
     const stages=await Promise.all([getStage(db,t,"pickup"),getStage(db,t,"return")]);
     const schedule=t.type==="transaction"?(await db.select({handoffStatus:transactionSchedules.handoffStatus}).from(transactionSchedules).where(eq(transactionSchedules.transactionId,t.id)).limit(1))[0]:null;
-    return {reference:t.reference,vehicleName:t.vehicleName,vehicleId:t.vehicleId,status:t.status,handoffStatus:schedule?.handoffStatus??null,stages};
+    const pickup=stages.find(s=>s.stage==="pickup")?.report?.odometerReading;
+    const returned=stages.find(s=>s.stage==="return")?.report?.odometerReading;
+    const mileageUsage=t.mileage&&pickup!=null&&returned!=null?estimateMileageUsage(t.mileage.terms,t.mileage.days,pickup,returned):null;
+    return {reference:t.reference,vehicleName:t.vehicleName,vehicleId:t.vehicleId,status:t.status,handoffStatus:schedule?.handoffStatus??null,stages,mileageUsage};
   }),
   openApplicationStage:adminProcedure.input(z.object({applicationId:z.number().int().positive(),stage:stageInput,vehicleId:z.string().min(1).max(96),present:z.literal(true)})).mutation(async({ctx,input})=>{
     const db=await getDatabase();

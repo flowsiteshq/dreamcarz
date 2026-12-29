@@ -1,4 +1,4 @@
-import { publishedRentalEstimate, rentalMileagePlans, readRentalEstimate, readRentalSaleQuote, type RentalMileagePlan } from "@shared/rentalCheckout";
+import { publishedRentalEstimate, rentalMileagePlans, readRentalEstimate, readRentalSaleQuote, mileageTermsText, readMileageTerms, type RentalMileagePlan } from "@shared/rentalCheckout";
 import { rentalPlanMoney } from "@shared/applicationRentalPlan";
 import { vehiclePreferences, withVehiclePreferences } from "@/lib/vehiclePreferences";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -64,15 +64,16 @@ function RentalTransactionCost({transaction,schedule,quoteLines}:{transaction:an
     <h2 className="text-xl font-bold">Rental dates &amp; charges</h2>
     {start&&end&&days!==null&&<div className="mt-3 grid gap-2 rounded-xl bg-gray-50 p-4 text-sm"><p>Pickup: <strong>{start.toLocaleString()}</strong></p><p>Return: <strong>{end.toLocaleString()}</strong></p><p>Total rental period: <strong>{days} {days===1?"day":"days"}</strong></p></div>}
     {approved? <div className="mt-5 space-y-3 text-sm">
-      <p className="font-semibold">Approved rental quote</p>
+      <p className="font-semibold">Approved rental quote</p>{readMileageTerms(approved.mileageTerms)&&<p className="text-xs text-gray-600">{mileageTermsText(approved.mileageTerms!)} Usage charges are reconciled from actual mileage.</p>}
       {quoteLines.map(line=><div key={line.id} className="flex justify-between gap-3"><span>{line.label}{line.isConditional?" (separate authorization)":""}</span><strong>{rentalPlanMoney(line.amountCents)}</strong></div>)}
       <div className="flex justify-between gap-3 border-t pt-3"><span className="font-bold">Rental charges due</span><strong>{rentalPlanMoney(approved.totalDueNowCents)}</strong></div>
       {approved.conditionalTotalCents>0&&<div className="flex justify-between gap-3"><span>Separate authorization</span><strong>{rentalPlanMoney(approved.conditionalTotalCents)}</strong></div>}
       {transaction.paymentStatus==="paid"&&<p className="rounded-xl bg-green-50 p-3 font-semibold text-green-800">Rental payment verified.</p>}
     </div>: <>
-      {canEdit&&<fieldset className="mt-5"><legend className="mb-2 text-sm font-semibold">Choose your mileage package</legend><div className="grid gap-2">{rentalMileagePlans.map(m=><label key={m.id} className={"flex items-center gap-3 rounded-xl border p-3 text-sm font-semibold "+(plan===m.id?"border-[#ad102b] bg-rose-50":"border-gray-200")}><input type="radio" name="transactionMileage" className="accent-[#ad102b]" checked={plan===m.id} onChange={()=>{setPlan(m.id);setMessage("")}}/>{m.id==="unlimited"?"Unlimited miles":m.label}</label>)}</div></fieldset>}
+      {canEdit&&<fieldset className="mt-5"><legend className="mb-2 text-sm font-semibold">Choose your mileage package</legend><div className="grid gap-2">{rentalMileagePlans.map(m=><label key={m.id} className={"flex items-center gap-3 rounded-xl border p-3 text-sm font-semibold "+(plan===m.id?"border-[#ad102b] bg-rose-50":"border-gray-200")}><input type="radio" name="transactionMileage" className="accent-[#ad102b]" checked={plan===m.id} onChange={()=>{setPlan(m.id);setMessage("")}}/><span>{m.label}<span className="block text-xs font-normal text-gray-600">{m.description}</span></span></label>)}</div></fieldset>}
       {displayed&&<div className="mt-4 space-y-3 rounded-xl bg-gray-50 p-4 text-sm">
-        <div className="flex justify-between gap-3"><span>Mileage</span><strong>{displayed.planId==="unlimited"?"Unlimited miles":displayed.planLabel}</strong></div>
+        <div className="flex justify-between gap-3"><span>Mileage</span><strong>{displayed.planLabel}</strong></div>
+        {readMileageTerms(displayed.mileageTerms)&&<p className="text-xs text-gray-600">{mileageTermsText(displayed.mileageTerms!)} Usage charges are separate from the upfront estimate.</p>}
         <div className="flex justify-between gap-3"><span>Published daily rate</span><strong>{rentalPlanMoney(displayed.dailyRateCents)}</strong></div>
         {displayed.days===3&&<p className="text-xs text-gray-600">The three-day surcharge is included in the rental subtotal.</p>}
         <div className="flex justify-between gap-3"><span>Rental subtotal</span><strong>{displayed.chartTotalCents==null?"Quote required":rentalPlanMoney(displayed.chartTotalCents)}</strong></div>

@@ -174,7 +174,7 @@ function VehicleCard({
                 <p>{rate.name} estimate · Deposit required</p>
                 {mileagePlans.map(plan => (
                   <div className="dc-fleet-row" key={plan.name}>
-                    {plan.name}
+                    <span>{plan.name}<small className="block">{plan.description}</small></span>
                     <b>{dollars(rate.baseCents + plan.supplementCents)}/day</b>
                   </div>
                 ))}
@@ -348,7 +348,7 @@ export default function Fleet() {
             </div>
             <div className="dc-fleet-info">
               <p>
-                Base rates include 0 miles per day. Deposit required. Confirm
+                Base rates use Pay As You Go ($0.49/mile, no daily mileage surcharge). Deposit required. Confirm
                 availability and terms before booking.
               </p>
               {!!reserveVehicles.length && (

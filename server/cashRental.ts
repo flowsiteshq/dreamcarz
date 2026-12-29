@@ -1,5 +1,5 @@
 import {pickupLabels,type PickupMethod} from "../shared/pickupPayments";
-import type { publishedRentalEstimate } from "../shared/rentalCheckout";
+import { type publishedRentalEstimate, mileageTermsText, readMileageTerms } from "../shared/rentalCheckout";
 
 type CashTerms = {
   method?: PickupMethod;
@@ -48,6 +48,7 @@ export function cashRentalReceipt(
     "Rental due-in (UTC): " + receipt.endAt,
     "Pickup: " + pickupLocation,
     "Mileage: " + planLabel,
+    ...(readMileageTerms(estimate.mileageTerms)?["Mileage terms: "+mileageTermsText(estimate.mileageTerms)+" Additional mileage is reconciled from actual odometer readings."]:[]),
     "Rental: " + days + " days at " + usd(dailyRateCents) + " per day = " + usd(rentalCents),
     "Collision damage waiver: " + days + " days at " + usd(waiverDailyCents) + " per day = " + usd(waiverCents),
     "Maryland state tax: " + usd(taxCents),

@@ -97,7 +97,7 @@ export default function VehicleDetail() {
                     </h2>
                     {mileagePlans.map(plan => (
                       <div className="dc-fleet-row" key={plan.name}>
-                        <span>{plan.name}</span>
+                        <span>{plan.name}<small className="block">{plan.description}</small></span>
                         <span>
                           <b>
                             {dollars(getVehicleMileageRate(vehicle, plan.name) ?? 0)}

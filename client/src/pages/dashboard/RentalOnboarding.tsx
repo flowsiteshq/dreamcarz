@@ -4,7 +4,7 @@ import { eligiblePickupVehicle, isPickupMethod, methodLabel, pickupMethods, pick
 import { vehiclePreferences as readVehiclePreferences, withVehiclePreferences } from "@/lib/vehiclePreferences";
 import { CreditBuilderChoice } from "@/components/CreditBuilderChoice";
 import { creditBuilderDepositCents } from "@shared/creditBuilder";
-import { rentalMileagePlans, type RentalMileagePlan } from "@shared/rentalCheckout";
+import { rentalMileagePlans, mileageTermsText, readMileageTerms, type RentalMileagePlan } from "@shared/rentalCheckout";
 import { applicationRentalPlanEstimate, readApplicationRentalPlan, rentalPlanMoney, type ApplicationRentalPlan } from "@shared/applicationRentalPlan";
 import DashboardShell, { loadCoCardCheckout } from "@/components/DashboardShell";
 import { AwsFaceLivenessCheck } from "@/components/AwsFaceLivenessCheck";
@@ -185,7 +185,8 @@ function RentalPlanBreakdown({plan}:{plan:ApplicationRentalPlan}) {
   return <div className="mt-4 space-y-3 rounded-2xl border border-gray-200 bg-gray-50 p-4 text-sm">
     <div className="flex justify-between gap-3"><span>Rental period</span><strong>{plan.days} {plan.days===1?"day":"days"}</strong></div>
     <div className="flex justify-between gap-3"><span>Return date</span><strong>{plan.endDate}</strong></div>
-    <div className="flex justify-between gap-3"><span>Mileage</span><strong>{plan.planId==="unlimited"?"Unlimited miles":plan.planLabel}</strong></div>
+    <div className="flex justify-between gap-3"><span>Mileage</span><strong>{plan.planLabel}</strong></div>
+    {readMileageTerms(plan.mileageTerms)&&<p className="text-xs text-gray-600">{mileageTermsText(plan.mileageTerms!)} Usage charges are separate from the upfront estimate.</p>}
     <div className="flex justify-between gap-3"><span>Published daily rate</span><strong>{rentalPlanMoney(plan.dailyRateCents)}</strong></div>
     {plan.days===3 && <p className="text-xs text-gray-600">The published three-day surcharge is included in the rental subtotal.</p>}
     <div className="flex justify-between gap-3"><span>Rental subtotal</span><strong>{plan.rentalSubtotalCents==null?"Quote required":rentalPlanMoney(plan.rentalSubtotalCents)}</strong></div>
@@ -231,7 +232,7 @@ function ApplicationRentalPlanPanel({application,selectedVehicleId,depositCents}
         <div className="mt-2 grid grid-cols-3 gap-2">{[1,3,7].map(n=><button type="button" key={n} onClick={()=>setDays(n)} className={"rounded-xl border p-3 text-sm font-semibold "+(days===n?"border-[#ad102b] bg-rose-50 text-[#ad102b]":"border-gray-200")}>{n===7?"7 days":n+" "+(n===1?"day":"days")}</button>)}</div>
         <label className="mt-3 block text-xs text-gray-600">Or enter your preferred number of days<input type="number" min={1} max={365} inputMode="numeric" value={days||""} onChange={e=>setDays(Number(e.target.value))} placeholder="Number of days" className="mt-1 w-full rounded-xl border border-gray-200 p-3 text-sm text-black"/></label>
       </fieldset>
-      <fieldset><legend className="text-sm font-semibold">Mileage package</legend><div className="mt-2 grid gap-2">{rentalMileagePlans.map(m=><label key={m.id} className={"flex items-center gap-3 rounded-xl border p-3 text-sm font-semibold "+(planId===m.id?"border-[#ad102b] bg-rose-50":"border-gray-200")}><input type="radio" name="applicationMileage" className="accent-[#ad102b]" checked={planId===m.id} onChange={()=>setPlanId(m.id)}/>{m.id==="unlimited"?"Unlimited miles":m.label}</label>)}</div></fieldset>
+      <fieldset><legend className="text-sm font-semibold">Mileage package</legend><div className="mt-2 grid gap-2">{rentalMileagePlans.map(m=><label key={m.id} className={"flex items-center gap-3 rounded-xl border p-3 text-sm font-semibold "+(planId===m.id?"border-[#ad102b] bg-rose-50":"border-gray-200")}><input type="radio" name="applicationMileage" className="accent-[#ad102b]" checked={planId===m.id} onChange={()=>setPlanId(m.id)}/><span>{m.label}<span className="block text-xs font-normal text-gray-600">{m.description}</span></span></label>)}</div></fieldset>
       {estimate&&<RentalPlanBreakdown plan={estimate}/>}
       <button type="button" disabled={!estimate||!planId||save.isPending} onClick={()=>{if(estimate&&planId){setMessage("");save.mutate({vehicleId,startDate,days,planId});}}} className="w-full rounded-full bg-[#ad102b] px-5 py-3 text-sm font-semibold text-white disabled:opacity-40">{save.isPending?"Saving rental details…":"Save rental details"}</button>
     </div>}

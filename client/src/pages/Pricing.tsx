@@ -19,12 +19,12 @@ const rules = [
   {
     title: "Mileage",
     description:
-      "Select a plan at booking and prepay estimated mileage. The 100-mile/day plan adds $5 per day and unlimited adds $10 per day. The 0-mile/day plan includes no mileage allowance.",
+      "Pay As You Go includes zero miles and charges $0.49 per mile driven, with no daily mileage surcharge. Limited Mileage adds $10/day, includes 100 miles per day and charges $0.49 for each additional mile. Unlimited Mileage adds $20/day with no mileage overage.",
   },
   {
     title: "Renewal",
     description:
-      "Renew 0-mile and 100-mile/day contracts weekly or at the end of the contract so miles driven can be recorded.",
+      "Renew Pay As You Go and Limited Mileage contracts weekly or at the end of the contract so miles driven can be recorded.",
   },
   {
     title: "Deposit required",
@@ -84,6 +84,7 @@ export default function Pricing() {
                 ))}
               </fieldset>
             </div>
+            <p className="mt-3 text-sm font-semibold">{plan.description}</p>
             <div className="dc-rates">
               <table>
                 <caption className="sr-only">

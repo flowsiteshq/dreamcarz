@@ -1,3 +1,5 @@
+import { rentalMileagePlans } from "@shared/rentalCheckout";
+
 export const vehicleClasses = [
   { name: "Economy", baseCents: 2995 },
   { name: "Midsize", baseCents: 3995 },
@@ -8,11 +10,7 @@ export const vehicleClasses = [
   { name: "Premium SUV", baseCents: 12995 },
 ] as const;
 
-export const mileagePlans = [
-  { name: "0 miles/day", supplementCents: 0 },
-  { name: "100 miles/day", supplementCents: 500 },
-  { name: "Unlimited", supplementCents: 1000 },
-];
+export const mileagePlans = rentalMileagePlans.map(plan=>({ name:plan.label, supplementCents:plan.supplementCents, description:plan.description }));
 
 const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 export const dollars = (cents: number) => currency.format(cents / 100);
@@ -42,7 +40,6 @@ export function getVehicleRentalRate(vehicle: { make: string; model: string }) {
 export function getVehicleMileageRate(vehicle: { make: string; model: string }, planName: string) {
   const rate = getVehicleRentalRate(vehicle);
   if (!rate) return null;
-  if (`${vehicle.make} ${vehicle.model}` === "Chevrolet Malibu" && planName === "Unlimited") return 5900;
   const plan = mileagePlans.find(item => item.name === planName);
   return plan ? rate.baseCents + plan.supplementCents : null;
 }
