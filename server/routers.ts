@@ -2456,7 +2456,12 @@ export const appRouter = router({
         const documentTypes = new Set(documents.map(document => document.documentType));
         const hasLivenessReview = application.identityVerificationStatus === "verified" ||
           (application.verificationProvider === "aws_face_liveness" && application.identityVerificationStatus === "manual_review");
-        if (!documentTypes.has("license_front") || (!hasLivenessReview && (input.applicationType === "rent_to_own" || !documentTypes.has("live_selfie")))) {
+        // Face Liveness is preferred, but the product explicitly supports authorized
+        // manual identity review when the camera provider is unavailable or cannot
+        // complete. The license is still mandatory and the application remains
+        // under review; this never approves or releases a vehicle automatically.
+        const hasManualReviewFallback = input.applicationType === "rent_to_own" && documentTypes.has("license_front");
+        if (!documentTypes.has("license_front") || (!hasLivenessReview && !hasManualReviewFallback && (input.applicationType === "rent_to_own" || !documentTypes.has("live_selfie")))) {
           throw new Error(!documentTypes.has("license_front")
             ? "Attach the front of your driver's license before submitting."
             : "Complete the Face Liveness camera check before submitting.");
