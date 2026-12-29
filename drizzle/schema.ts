@@ -1103,6 +1103,35 @@ export const rentalApplications = mysqlTable("rental_applications", {
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 }, table => [uniqueIndex("rental_application_user_type_unique").on(table.userId, table.applicationType)]);
 
+// A staff-confirmed inspection stage for a rent-to-own application. Evidence is append-only until submitted.
+export const applicationConditionReports = mysqlTable("application_condition_reports", {
+  id:int("id").autoincrement().primaryKey(),
+  applicationId:int("applicationId").notNull(),
+  vehicleId:varchar("vehicleId",{length:96}).notNull(),
+  vehicleName:varchar("vehicleName",{length:160}).notNull(),
+  stage:mysqlEnum("stage",["pickup","return"]).notNull(),
+  status:mysqlEnum("status",["open","submitted"]).default("open").notNull(),
+  openedByUserId:int("openedByUserId").notNull(),
+  completedByUserId:int("completedByUserId"),
+  odometerReading:int("odometerReading"),
+  fuelLevel:varchar("fuelLevel",{length:32}),
+  notes:text("notes"),
+  submittedAt:timestamp("submittedAt"),
+  createdAt:timestamp("createdAt").defaultNow().notNull(),
+},table=>[uniqueIndex("application_condition_report_stage_unique").on(table.applicationId,table.stage)]);
+
+export const applicationConditionPhotos = mysqlTable("application_condition_photos",{
+  id:int("id").autoincrement().primaryKey(),
+  reportId:int("reportId").notNull(),
+  userId:int("userId").notNull(),
+  capturedByUserId:int("capturedByUserId").notNull(),
+  view:mysqlEnum("view",["front","rear","driver_side","passenger_side","interior","odometer"]).notNull(),
+  storageKey:varchar("storageKey",{length:512}).notNull(),
+  originalFilename:varchar("originalFilename",{length:120}).notNull(),
+  contentType:varchar("contentType",{length:128}).notNull(),
+  createdAt:timestamp("createdAt").defaultNow().notNull(),
+});
+
 export const rentToOwnInsuranceCharges = mysqlTable("rent_to_own_insurance_charges", {
   id: int("id").autoincrement().primaryKey(),
   applicationId: int("applicationId").notNull(),

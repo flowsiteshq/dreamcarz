@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { conditionInspectionsRouter, hasCompletedConditionReport } from "./conditionInspectionsRouter";
 import { agreementContentToken, drawnAgreementHash, makeSignedAgreementPdf } from "./signedAgreementPdf";
 import { validDrawnSignature } from "../shared/drawnSignature";
 import { pickupMethods, pickupLabels, eligiblePickupVehicle, pickupReference } from "../shared/pickupPayments";
@@ -574,6 +575,7 @@ async function hasVerifiedRentalDeposit(db: NonNullable<Awaited<ReturnType<typeo
 }
 
 export const appRouter = router({
+  conditionInspections: conditionInspectionsRouter,
   trustScore: trustScoreRouter,
   creditReportingSimulation: creditReportingSimulationRouter,
   creditBuilder: creditBuilderRouter,
@@ -2960,6 +2962,7 @@ export const appRouter = router({
           throw new TRPCError({ code: "PRECONDITION_FAILED", message: "DreamCarz must complete vehicle release before you can confirm this handoff." });
         }
         if (readRentalSaleQuote(transaction.pricingSnapshot) && !await hasVerifiedRentalDeposit(db,transaction.id,transaction.pricingSnapshot)) throw new TRPCError({code:"PRECONDITION_FAILED",message:"Verify the separate refundable deposit authorization before handoff."});
+        if (!await hasCompletedConditionReport(db,transaction.id,"pickup")) throw new TRPCError({code:"PRECONDITION_FAILED",message:"Complete and submit the guided pickup condition inspection before confirming handoff."});
         if (!hasFutureRecordedInsuranceCoverage(transaction.insuranceDetails)) {
           throw new TRPCError({ code: "PRECONDITION_FAILED", message: "A future recorded insurance coverage date is required before handoff confirmation." });
         }
@@ -3467,6 +3470,7 @@ export const appRouter = router({
         const transaction = (await db.select().from(vehicleTransactions).where(and(eq(vehicleTransactions.reference, input.reference), eq(vehicleTransactions.userId, ctx.user.id))).limit(1))[0];
         if (!transaction) throw new TRPCError({ code: "NOT_FOUND", message: "Transaction not found." });
         if (transaction.transactionType !== "rental") throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Vehicle condition evidence is available only for rental transactions." });
+        if (await hasCompletedConditionReport(db,transaction.id,input.stage)) throw new TRPCError({code:"PRECONDITION_FAILED",message:"This inspection is already recorded."});
         const pickupAllowed = input.stage === "pickup" && transaction.status === "ready_for_pickup";
         const returnAllowed = input.stage === "return" && ["active_rental", "return_pending"].includes(transaction.status);
         if (!pickupAllowed && !returnAllowed) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Condition evidence is not available at the current rental lifecycle stage." });
@@ -3499,6 +3503,7 @@ export const appRouter = router({
       }))
       .mutation(async ({ ctx, input }) => {
         if (input.notes) assertSafeRestrictedContent(input.notes, "condition report");
+        if(input.odometerReading===undefined||!input.fuelLevel)throw new TRPCError({code:"BAD_REQUEST",message:"Record the odometer and fuel level before submitting."});
         const db = await getDb();
         if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Vehicle condition reporting is temporarily unavailable." });
         const transactions = await db.select().from(vehicleTransactions)
@@ -6421,6 +6426,8 @@ export const appRouter = router({
         const transaction = rows[0];
         if (!transaction) throw new TRPCError({ code: "NOT_FOUND", message: "Transaction not found." });
         if (!canTransitionTransaction(transaction.status, input.nextStatus)) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "That transaction status change is not allowed from the current lifecycle stage." });
+        if(transaction.transactionType==="rental"&&input.nextStatus==="active_rental"&&!await hasCompletedConditionReport(db,transaction.id,"pickup"))throw new TRPCError({code:"PRECONDITION_FAILED",message:"Complete the guided pickup inspection before activating this rental."});
+        if(transaction.transactionType==="rental"&&input.nextStatus==="settlement_pending"&&!await hasCompletedConditionReport(db,transaction.id,"return"))throw new TRPCError({code:"PRECONDITION_FAILED",message:"Complete the guided return inspection before settlement."});
         if (input.nextStatus === "ready_for_pickup") {
           if (!hasVehicleReleaseReadiness(transaction) || (transaction.transactionType === "rental" && readRentalSaleQuote(transaction.pricingSnapshot) && transaction.paymentStatus !== "paid")) {
             throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Identity, license, eligibility, insurance, payment authorization, and a signed agreement must all be verified before vehicle release." });

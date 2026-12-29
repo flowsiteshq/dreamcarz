@@ -73,7 +73,20 @@ try {
     updatedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE INDEX rto_insurance_application_day_unique (applicationId, billingDate)
   )`);
-  console.log("Rent-to-own intake and daily insurance billing schema ready.");
+  await connection.execute(`CREATE TABLE IF NOT EXISTS application_condition_reports (
+    id INT AUTO_INCREMENT PRIMARY KEY, applicationId INT NOT NULL, vehicleId VARCHAR(96) NOT NULL, vehicleName VARCHAR(160) NOT NULL,
+    stage ENUM('pickup','return') NOT NULL, status ENUM('open','submitted') NOT NULL DEFAULT 'open', openedByUserId INT NOT NULL,
+    completedByUserId INT NULL, odometerReading INT NULL, fuelLevel VARCHAR(32) NULL, notes TEXT NULL,
+    submittedAt TIMESTAMP NULL, createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE INDEX application_condition_report_stage_unique(applicationId,stage)
+  )`);
+  await connection.execute(`CREATE TABLE IF NOT EXISTS application_condition_photos (
+    id INT AUTO_INCREMENT PRIMARY KEY, reportId INT NOT NULL, userId INT NOT NULL, capturedByUserId INT NOT NULL,
+    \`view\` ENUM('front','rear','driver_side','passenger_side','interior','odometer') NOT NULL,
+    storageKey VARCHAR(512) NOT NULL, originalFilename VARCHAR(120) NOT NULL, contentType VARCHAR(128) NOT NULL,
+    createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX application_condition_photos_report(reportId)
+  )`);
+  console.log("Rent-to-own intake, billing and condition inspection schema ready.");
 } finally {
   await connection.end();
 }

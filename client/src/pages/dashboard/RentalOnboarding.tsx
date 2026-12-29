@@ -39,6 +39,7 @@ import {
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, Redirect } from "wouter";
 import { confirmedInventory } from "@/lib/confirmedFleet";
+import { ConditionInspectionButton } from "@/components/ConditionInspection";
 import {
   RENTAL_CONSENT_COPY,
   RENTAL_ONBOARDING_REQUIREMENTS,
@@ -665,6 +666,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
           <p className="mt-3 text-gray-700">{isApproved ? "DreamCarz has reviewed your application. Contact the team about vehicle availability and next steps." : agreementReady ? "DreamCarz will review your application and identity documents. You can return here to check your status." : "Sign the agreement below to make your application available for review."}</p>
           {application?.insuranceChoice === "needs_insurance" && <div className="mt-5 rounded-xl border p-4 text-sm"><p className="font-semibold">$25/day insurance · {application.insuranceBillingStatus.replaceAll("_", " ")}</p><p className="mt-1 text-gray-600">{application.insuranceCoverageThrough ? `Confirmed coverage through ${application.insuranceCoverageThrough}.` : "Billing starts only after DreamCarz confirms coverage and vehicle pickup."}</p></div>}
 
+          {rentToOwn && isApproved && application && agreementReady && <ConditionInspectionButton target={{type:"application",applicationId:application.id}}/>}
           <p className="mt-4 text-sm">Reference: {rentToOwn ? "DC-RTO"+application?.id : reviewReference}</p>
           <Link href="/dashboard" className="mt-5 inline-block font-semibold underline">Back to My Account</Link>
         </section>

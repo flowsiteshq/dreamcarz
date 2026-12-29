@@ -3,11 +3,13 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 const PRIVATE_LICENSE_PREFIX = "private-license-v1/";
 const PRIVATE_AGREEMENT_PREFIX = "private-agreement-v1/";
+const PRIVATE_CONDITION_PREFIX = "private-condition-v1/";
+const conditionPath = /^(?:condition-inspections\/\d+\/(?:transaction|application)\/\d+\/(?:pickup|return)\/[a-z_]+-[a-z0-9_-]+|transaction-documents\/\d+\/\d+\/condition_(?:pickup|return)_[a-z_]+_\d+)\.(?:jpg|png|webp)$/i;
 const licensePath = /^(?:rental-applications|transaction-documents)\/\d+\/\d+\/license_(?:front|back)_\d+\.[a-z0-9]+$/i;
 const signedAgreementPath = /^(?:transaction-agreements\/\d+\/\d+\/\d+|rental-application-agreements\/\d+\/\d+)\/native-signed-\d+\.(?:html|pdf)$/;
 
 function isPrivateKey(key: string) {
-  return key.startsWith(PRIVATE_LICENSE_PREFIX) || key.startsWith(PRIVATE_AGREEMENT_PREFIX);
+  return key.startsWith(PRIVATE_LICENSE_PREFIX) || key.startsWith(PRIVATE_AGREEMENT_PREFIX) || key.startsWith(PRIVATE_CONDITION_PREFIX);
 }
 
 function getPrivateDocumentStorage() {
@@ -78,15 +80,17 @@ export async function storagePut(
 ): Promise<{ key: string; url: string }> {
   const path = normalizeKey(relKey);
   const signedAgreement = signedAgreementPath.test(path);
-  if (signedAgreement || licensePath.test(path)) {
+  const conditionPhoto = conditionPath.test(path);
+  if (signedAgreement || conditionPhoto || licensePath.test(path)) {
     const { bucket, client } = getPrivateDocumentStorage();
-    const prefix = signedAgreement ? PRIVATE_AGREEMENT_PREFIX : PRIVATE_LICENSE_PREFIX;
+    const prefix = signedAgreement ? PRIVATE_AGREEMENT_PREFIX : conditionPhoto ? PRIVATE_CONDITION_PREFIX : PRIVATE_LICENSE_PREFIX;
     const key = prefix + appendHashSuffix(path);
     await client.send(new PutObjectCommand({
       Bucket: bucket,
       Key: key,
       Body: typeof data === "string" ? data : Buffer.from(data),
       ContentType: contentType,
+      ...(conditionPhoto && { CacheControl: "private, no-store" }),
       ...(signedAgreement && {
         ContentDisposition: 'attachment; filename="DreamCarz-signed-agreement.'+(path.endsWith(".pdf")?"pdf":"html")+'"',
         CacheControl: "private, no-store",

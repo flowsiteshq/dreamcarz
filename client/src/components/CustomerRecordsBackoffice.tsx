@@ -1,5 +1,6 @@
 import { BadgeCheck, FilePenLine, Loader2, LockKeyhole, ShieldCheck } from "lucide-react";
 import { useState } from "react";
+import { ConditionInspectionRecords } from "@/components/ConditionInspection";
 import { trpc } from "@/lib/trpc";
 
 function displayStatus(value?: string | null) {
@@ -112,6 +113,7 @@ export default function CustomerRecordsBackoffice() {
         </article>
       </section>
 
+      <ConditionInspectionRecords />
       {error && <p className="mt-5 text-sm text-red-600">{error}</p>}
       <p className="mt-8 text-center text-xs leading-5 text-gray-500">Do not share downloaded records. Insurance review and native agreement signing remain subject to DreamCarz’s documented review and approval controls.</p>
     </div>

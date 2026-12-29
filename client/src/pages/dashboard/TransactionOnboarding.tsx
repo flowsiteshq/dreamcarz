@@ -4,6 +4,7 @@ import { vehiclePreferences, withVehiclePreferences } from "@/lib/vehiclePrefere
 import { useAuth } from "@/_core/hooks/useAuth";
 import DashboardShell from "@/components/DashboardShell";
 import CustomerRecordsBackoffice from "@/components/CustomerRecordsBackoffice";
+import { ConditionInspection } from "@/components/ConditionInspection";
 import InsuranceProofUpload from "@/components/InsuranceProofUpload";
 import { AwsFaceLivenessCheck } from "@/components/AwsFaceLivenessCheck";
 import { CreditBuilderChoice } from "@/components/CreditBuilderChoice";
@@ -399,6 +400,10 @@ export default function TransactionOnboarding() {
   const isConditionStep = !isPurchase && ["pickup", "active_rental", "return"].includes(transaction.currentStep);
   const conditionStage = transaction.currentStep === "pickup" ? "pickup" as const : "return" as const;
   const hasFaceLivenessManualReview = transaction.identityProvider === "aws_face_liveness" && transaction.identityStatus === "manual_review";
+
+  if (!isPurchase && ["ready_for_pickup","active_rental","return_pending","settlement_pending","completed"].includes(transaction.status)) {
+    return <DashboardShell title="Vehicle inspection"><div className="mx-auto max-w-5xl py-5"><p className="text-sm font-semibold text-gray-600">{transaction.vehicleName} · {transaction.reference}</p><ConditionInspection target={{type:"transaction",reference:transaction.reference}}/><Link href="/dashboard" className="mt-6 inline-flex font-semibold underline underline-offset-4">Back to My Account</Link></div></DashboardShell>;
+  }
 
   if (transaction.currentStep === "identity") {
     const verification = transactionQuery.data?.identityVerification;
