@@ -6,7 +6,7 @@ import { router, protectedProcedure, adminProcedure } from "./_core/trpc";
 import { getDb } from "./db";
 import { storageGetSignedUrl, storagePut } from "./storage";
 import { consumeRateLimit,rateLimitKey } from "./rateLimit";
-import { vehicleTransactions, transactionDocuments, transactionEvents, vehicleConditionReports, rentalApplications, applicationConditionReports, applicationConditionPhotos } from "../drizzle/schema";
+import { vehicleTransactions, transactionSchedules, transactionDocuments, transactionEvents, vehicleConditionReports, rentalApplications, applicationConditionReports, applicationConditionPhotos } from "../drizzle/schema";
 import { confirmedInventory } from "../client/src/lib/confirmedFleet";
 import { readApplicationRentalPlan } from "../shared/applicationRentalPlan";
 import { conditionViews, fuelLevels, missingConditionViews, isRegularInspectionOpen, type InspectionStage } from "../shared/conditionInspection";
@@ -78,7 +78,8 @@ export const conditionInspectionsRouter=router({
   get:protectedProcedure.input(targetInput).query(async({ctx,input})=>{
     const db=await getDatabase(),t=await resolveTarget(db,ctx.user,input);
     const stages=await Promise.all([getStage(db,t,"pickup"),getStage(db,t,"return")]);
-    return {reference:t.reference,vehicleName:t.vehicleName,vehicleId:t.vehicleId,stages};
+    const schedule=t.type==="transaction"?(await db.select({handoffStatus:transactionSchedules.handoffStatus}).from(transactionSchedules).where(eq(transactionSchedules.transactionId,t.id)).limit(1))[0]:null;
+    return {reference:t.reference,vehicleName:t.vehicleName,vehicleId:t.vehicleId,status:t.status,handoffStatus:schedule?.handoffStatus??null,stages};
   }),
   openApplicationStage:adminProcedure.input(z.object({applicationId:z.number().int().positive(),stage:stageInput,vehicleId:z.string().min(1).max(96),present:z.literal(true)})).mutation(async({ctx,input})=>{
     const db=await getDatabase();

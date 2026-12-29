@@ -402,7 +402,7 @@ export default function TransactionOnboarding() {
   const hasFaceLivenessManualReview = transaction.identityProvider === "aws_face_liveness" && transaction.identityStatus === "manual_review";
 
   if (!isPurchase && ["ready_for_pickup","active_rental","return_pending","settlement_pending","completed"].includes(transaction.status)) {
-    return <DashboardShell title="Vehicle inspection"><div className="mx-auto max-w-5xl py-5"><p className="text-sm font-semibold text-gray-600">{transaction.vehicleName} · {transaction.reference}</p><ConditionInspection target={{type:"transaction",reference:transaction.reference}}/><Link href="/dashboard" className="mt-6 inline-flex font-semibold underline underline-offset-4">Back to My Account</Link></div></DashboardShell>;
+    return <DashboardShell title="Vehicle inspection"><div className="mx-auto max-w-5xl py-5"><p className="text-sm font-semibold text-gray-600">{transaction.vehicleName} · {transaction.reference}</p><RentalTransactionCost transaction={transaction} schedule={transactionQuery.data?.schedule} quoteLines={transactionQuery.data?.quoteLines??[]}/><ConditionInspection target={{type:"transaction",reference:transaction.reference}}/><Link href="/dashboard" className="mt-6 inline-flex font-semibold underline underline-offset-4">Back to My Account</Link></div></DashboardShell>;
   }
 
   if (transaction.currentStep === "identity") {
