@@ -1,4 +1,5 @@
 import { accountReturnPath } from "../shared/returnPath";
+import { checkGoogleAdminInvites } from "./googleAdminInvites";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { OAuth2Client } from "google-auth-library";
 import { parse as parseCookieHeader } from "cookie";
@@ -140,6 +141,7 @@ export function registerGoogleOAuthRoutes(app: Express) {
         email: payload.email,
         name: payload.name ?? null,
       });
+      await checkGoogleAdminInvites({email:payload.email,subject:payload.sub,userId:user.id});
       stage = "create_session";
       const session = await createDirectSession(user.id);
       res.cookie(DIRECT_SESSION_COOKIE, session.token, {

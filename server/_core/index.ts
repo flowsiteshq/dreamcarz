@@ -1,4 +1,5 @@
 import { installDreamCarzAgreement } from "../dreamCarzAgreement";
+import { checkGoogleAdminInvites } from "../googleAdminInvites";
 import { startRentToOwnInsuranceWorker } from "../rentToOwnInsuranceBilling";
 import { startFleetTicketWorker } from "../fleetTickets";
 import "dotenv/config";
@@ -107,6 +108,7 @@ async function startServer() {
   }
 
   server.listen(port, () => {
+    if (process.env.NODE_ENV === "production") void checkGoogleAdminInvites();
     startFleetTicketWorker();
     startRentToOwnInsuranceWorker();
     console.log(`Server running on http://localhost:${port}/`);
