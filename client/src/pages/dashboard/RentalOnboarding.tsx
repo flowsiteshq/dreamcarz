@@ -334,7 +334,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
       requestedEndDate: rentToOwn ? "" : application.requestedEndDate || preferences.end || "",
     });
     setUploadedDocuments(new Set(documents.map(document => document.documentType)));
-    setLivenessCompleted(application.verificationProvider === "aws_face_liveness" && application.identityVerificationStatus === "manual_review");
+    setLivenessCompleted(application.identityVerificationStatus === "verified" || (application.verificationProvider === "aws_face_liveness" && application.identityVerificationStatus === "manual_review"));
   }, [application, documents, preferences, rentToOwn]);
 
   useEffect(() => {
