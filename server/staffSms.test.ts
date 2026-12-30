@@ -4,7 +4,7 @@ vi.mock("./db", () => ({ getDb: vi.fn() }));
 
 import { getDb } from "./db";
 import nodemailer from "nodemailer";
-import { formatStaffAppointmentAlert, formatStaffLeadContactAlert, getStaffOperationalAlertStatus, getStaffAppointmentTextStatus, queueStaffOperationalAlert, sendStaffAppointmentTextTest } from "./staffSms";
+import { formatStaffAppointmentAlert, formatStaffLeadContactAlert, getStaffOperationalAlertStatus, getStaffAppointmentTextStatus, getStaffLeadTextStatus, sendStaffLeadTextTest, queueStaffOperationalAlert, sendStaffAppointmentTextTest } from "./staffSms";
 
 const mockedGetDb = vi.mocked(getDb);
 const alertEnvKeys = [
@@ -14,6 +14,7 @@ const alertEnvKeys = [
   "STAFF_SMS_SMTP_USER",
   "STAFF_SMS_SMTP_APP_PASSWORD",
   "STAFF_SMS_T_MOBILE_GATEWAYS",
+  "STAFF_LEAD_SMS_T_MOBILE_GATEWAYS",
 ] as const;
 const originalEnv = Object.fromEntries(alertEnvKeys.map(key => [key, process.env[key]]));
 
@@ -114,6 +115,35 @@ describe("staff operational alerts", () => {
     } finally {
       transport.mockRestore();
     }
+  });
+
+  it("adds recipients for lead alerts only without removing general staff recipients", async () => {
+    process.env.STAFF_SMS_EMAIL_GATEWAY_ENABLED="true";
+    process.env.STAFF_SMS_SMTP_USER="staff@example.test";
+    process.env.STAFF_SMS_SMTP_APP_PASSWORD="fixture";
+    process.env.STAFF_SMS_T_MOBILE_GATEWAYS="2025550100@tmomail.net,2025550101@tmomail.net";
+    process.env.STAFF_LEAD_SMS_T_MOBILE_GATEWAYS="2025550102@tmomail.net,2025550100@tmomail.net";
+    expect(getStaffAppointmentTextStatus().map(r=>r.lastFour)).toEqual(["0100","0101"]);
+    expect(getStaffLeadTextStatus()).toEqual([
+      {lastFour:"0100",enabled:true,ready:true,leadOnly:false},
+      {lastFour:"0101",enabled:true,ready:true,leadOnly:false},
+      {lastFour:"0102",enabled:true,ready:true,leadOnly:true}
+    ]);
+    const sendMail=vi.fn().mockResolvedValue({messageId:"test"});
+    const transport=vi.spyOn(nodemailer,"createTransport").mockReturnValue({sendMail} as never);
+    try{
+      expect(await sendStaffAppointmentTextTest("0102")).toEqual({accepted:false});
+      expect(await sendStaffLeadTextTest("0102")).toEqual({accepted:true});
+      expect(sendMail).toHaveBeenCalledOnce();
+      expect(sendMail).toHaveBeenCalledWith(expect.objectContaining({to:"2025550102@tmomail.net",text:expect.stringContaining("TEST")}));
+    }finally{transport.mockRestore();}
+    // A missing SMTP credential keeps the outbox disabled; no real message is sent.
+    delete process.env.STAFF_SMS_SMTP_APP_PASSWORD;
+    const values=vi.fn().mockResolvedValue(undefined);
+    const select=vi.fn(()=>({from:()=>({where:()=>({limit:vi.fn().mockResolvedValue([])})})}));
+    mockedGetDb.mockResolvedValue({select,insert:()=>({values})} as never);
+    expect((await queueStaffOperationalAlert({eventType:"marketing_opt_in",sourceRecordType:"marketing_lead",sourceRecordId:100,message:"fixture"})).queued).toBe(3);
+    expect((await queueStaffOperationalAlert({eventType:"appointment_requested",sourceRecordType:"appointment",sourceRecordId:101,message:"fixture"})).queued).toBe(2);
   });
 
   it("surfaces an unconfigured direct email-to-text route without storing a phone number in the outbox", async () => {

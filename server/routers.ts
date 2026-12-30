@@ -169,7 +169,7 @@ import { findComingSoonVehicle } from "../shared/comingSoonVehicles";
 import { resolveConciergeVehicleRequest } from "../shared/conciergeVehicleRequest";
 import { ASSOCIATE_ENROLLMENT_FEE_CENTS, ASSOCIATE_ENROLLMENT_SKU, ASSOCIATE_MONTHLY_FEE_CENTS, createAssociateMonthlySubscription, ensureAssociateEnrollmentProduct } from "./associateBilling";
 import { MetaLeadProcessingError, getMarketingLeadDetail, getMetaLeadAdminStatus, listMarketingLeads, processConfiguredDueMetaLeadEvents, refreshMetaLeadConnectionStatus, requestMetaLeadTest, retryMetaLeadEvent, subscribeMetaLeadPageLeadgen } from "./metaLeadAds";
-import { formatStaffAppointmentAlert, formatStaffLeadContactAlert, getStaffAppointmentTextStatus, queueStaffOperationalAlert, sendStaffAppointmentTextTest } from "./staffSms";
+import { formatStaffAppointmentAlert, formatStaffLeadContactAlert, getStaffAppointmentTextStatus, getStaffLeadTextStatus, queueStaffOperationalAlert, sendStaffAppointmentTextTest, sendStaffLeadTextTest } from "./staffSms";
 import { calculateInvestorProjection, INVESTOR_TARGET_RAISE_CENTS } from "./investorPortal";
 import { ENV } from "./_core/env";
 import { sendPasswordResetEmail } from "./passwordResetEmail";
@@ -4248,6 +4248,16 @@ export const appRouter = router({
   }),
 
   metaLeadAds: router({
+    staffLeadTextStatus: adminProcedure.query(()=>getStaffLeadTextStatus()),
+    testStaffLeadText: adminProcedure.input(z.object({lastFour:z.string().regex(/^\d{4}$/)})).mutation(async({ctx,input})=>{
+      const limit=consumeRateLimit({key:"lead_staff_text_test:"+ctx.user.id,limit:1,windowMs:60_000});
+      if(!limit.allowed)throw new TRPCError({code:"TOO_MANY_REQUESTS",message:"Wait one minute before sending another test."});
+      let accepted=false;
+      try{({accepted}=await sendStaffLeadTextTest(input.lastFour));}
+      catch{throw new TRPCError({code:"INTERNAL_SERVER_ERROR",message:"The SMS gateway could not accept the test."});}
+      if(!accepted)throw new TRPCError({code:"PRECONDITION_FAILED",message:"The selected lead-text destination is unavailable or ambiguous."});
+      return {accepted};
+    }),
     status: adminProcedure.query(async () => {
       try {
         return await getMetaLeadAdminStatus();

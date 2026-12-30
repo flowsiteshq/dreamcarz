@@ -17,6 +17,7 @@ type StaffAlertDeliveryConfig = {
   hookUrl: string | null;
   smtpUser: string | null;
   smtpAppPassword: string | null;
+  leadOnly?: boolean;
 };
 
 type StaffAlertQueueInput = {
@@ -78,7 +79,10 @@ function getStaffAlertDeliveryConfigs(): StaffAlertDeliveryConfig[] {
   const smtpUser = nonEmptyEnv("STAFF_SMS_SMTP_USER");
   const smtpAppPassword = nonEmptyEnv("STAFF_SMS_SMTP_APP_PASSWORD");
   const smsRecipients = parseTMobileGatewayRecipients(nonEmptyEnv("STAFF_SMS_T_MOBILE_GATEWAYS"));
-  const smsConfigs: StaffAlertDeliveryConfig[] = smsRecipients.map(recipient => ({
+  // Lead-only recipients are additive; keep the general staff distribution unchanged.
+  const leadRecipients = parseTMobileGatewayRecipients(nonEmptyEnv("STAFF_LEAD_SMS_T_MOBILE_GATEWAYS")).filter(recipient => !smsRecipients.includes(recipient));
+  const smsConfigs: StaffAlertDeliveryConfig[] = [...smsRecipients, ...leadRecipients].map(recipient => ({
+    leadOnly: leadRecipients.includes(recipient),
     provider: "gmail_tmobile_gateway" as const,
     enabled: smsEnabled,
     ready: smsEnabled && Boolean(smtpUser && smtpAppPassword),
@@ -179,7 +183,7 @@ export async function queueStaffOperationalAlert(input: StaffAlertQueueInput, op
   if (!message) return { queued: 0, status: "invalid_message" as const };
 
   const configs = getStaffAlertDeliveryConfigs();
-  const enabledConfigs = configs.filter(config => config.enabled);
+  const enabledConfigs = configs.filter(config => config.enabled && (!config.leadOnly || (input.eventType === "marketing_opt_in" && ["marketing_lead", "advertising_lead"].includes(input.sourceRecordType))));
   const targets = enabledConfigs.length > 0 ? enabledConfigs : [{
     provider: "zapier_email" as const,
     enabled: false,
@@ -276,7 +280,7 @@ async function sendViaGmailTMobileGateway(notification: Pick<typeof staffSmsNoti
 
 export function getStaffAppointmentTextStatus() {
   return getStaffAlertDeliveryConfigs()
-    .filter(config => config.provider === "gmail_tmobile_gateway" && config.recipient)
+    .filter(config => config.provider === "gmail_tmobile_gateway" && config.recipient && !config.leadOnly)
     .map(config => ({
       lastFour: config.recipient!.split("@")[0].slice(-4),
       enabled: config.enabled,
@@ -286,7 +290,7 @@ export function getStaffAppointmentTextStatus() {
 
 export async function sendStaffAppointmentTextTest(lastFour: string) {
   const matches = getStaffAlertDeliveryConfigs().filter(config =>
-    config.provider === "gmail_tmobile_gateway" &&
+    config.provider === "gmail_tmobile_gateway" && !config.leadOnly &&
     config.recipient?.split("@")[0].slice(-4) === lastFour
   );
   if (matches.length !== 1 || !matches[0].ready) return { accepted: false };
@@ -301,6 +305,10 @@ async function sendQueuedStaffOperationalAlert(notification: typeof staffSmsNoti
   if (!db) return { status: "database_unavailable" as const };
 
   const config = getStaffAlertDeliveryConfigs().find(entry => entry.recipientHash === notification.recipientHash);
+  if (config?.leadOnly && !(notification.eventType === "marketing_opt_in" && ["marketing_lead", "advertising_lead"].includes(notification.sourceRecordType))) {
+    await markDisabled(notification.id, "staff_lead_only_recipient");
+    return { status: "disabled" as const };
+  }
   if (!config || !config.ready) {
     await markDisabled(notification.id, config?.provider === "gmail_tmobile_gateway" ? "staff_sms_email_gateway_not_configured" : "staff_email_alert_not_configured");
     return { status: "disabled" as const };
@@ -362,6 +370,19 @@ export async function processDueStaffOperationalAlerts(limit = 20) {
     if (result.status === "disabled") disabled += 1;
   }
   return { processed: due.length, sent, retryScheduled, failed, disabled };
+}
+
+/** Staff lead status exposes only masked recipient destinations, not credentials. */
+export function getStaffLeadTextStatus() {
+  return getStaffAlertDeliveryConfigs().filter(config=>config.provider==="gmail_tmobile_gateway"&&config.recipient).map(config=>({
+    lastFour:config.recipient!.split("@")[0].slice(-4),enabled:config.enabled,ready:config.ready,leadOnly:!!config.leadOnly,
+  }));
+}
+export async function sendStaffLeadTextTest(lastFour:string) {
+  const matches=getStaffAlertDeliveryConfigs().filter(config=>config.provider==="gmail_tmobile_gateway"&&config.recipient?.split("@")[0].slice(-4)===lastFour);
+  if(matches.length!==1||!matches[0].ready)return {accepted:false};
+  await sendViaGmailTMobileGateway({message:"DreamCarz TEST: New lead text alerts. This is a test only; no customer details."},matches[0]);
+  return {accepted:true};
 }
 
 export function getStaffOperationalAlertStatus() {
