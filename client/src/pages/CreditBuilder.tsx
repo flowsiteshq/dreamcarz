@@ -95,10 +95,10 @@ export default function CreditBuilder() {
                 Request details <ArrowDown size={17} aria-hidden />
               </a>
               <img
-                src="/drives/holiday-keys.webp"
-                width={1150}
-                height={1150}
-                alt="A smiling driver holding her keys beside a white SUV with a red bow"
+                src="/drives/midnight-keys.webp"
+                width={1122}
+                height={1402}
+                alt="A smiling driver holding up her keys in front of a white SUV"
               />
             </div>
             <div className="dc-credit-form" id="request-details">

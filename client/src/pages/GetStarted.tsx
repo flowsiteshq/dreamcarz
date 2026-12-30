@@ -74,7 +74,7 @@ export default function GetStarted() {
 
   return (
     <AccessFrame
-      image="/drives/holiday-keys.webp"
+      image="/drives/midnight-keys.webp"
       title={
         completed ? (
           <>

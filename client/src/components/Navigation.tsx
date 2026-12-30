@@ -52,7 +52,7 @@ export default function Navigation() {
       <div className="dc-nav-inner">
         <Link href="/" aria-label="DreamCarz home" className="dc-brand">
           <img
-            src="/manus-storage/logo-dark-mark-crop_f052e278.png"
+            src="/manus-storage/logo-light-mark-crop_649262e4.png"
             alt=""
           />
           <strong>DreamCarz</strong>

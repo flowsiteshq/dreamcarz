@@ -3,9 +3,9 @@
   align-items: flex-start;
   gap: 9px;
   padding: 11px 14px;
-  background: #fdf3f5;
+  background: #fff7e9;
   border-radius: 13px;
-  color: #572838;
+  color: #5b421d;
   font-size: 13px;
   line-height: 1.55;
   font-weight: 530;
@@ -19,7 +19,7 @@
   display: grid;
   grid-template-columns: 1fr 2.05fr;
   align-items: center;
-  background: #edf4fd;
+  background: #f8f5ef;
   gap: clamp(25px, 4vw, 65px);
   padding: clamp(26px, 3.25vw, 52px);
   border-radius: 24px;
@@ -49,7 +49,7 @@
 
 .dc-credit-promo,
 .dc-credit-hero {
-  background: linear-gradient(115deg, #e3f0ff, #f6f9ff);
+  background: linear-gradient(115deg, #f9f3e7, #fffdfa);
 }
 .dc-credit-promo-grid,
 .dc-credit-hero-grid {
@@ -142,7 +142,8 @@
   width: 100%;
   height: clamp(240px, 22vw, 360px);
   object-fit: cover;
-  object-position: 50% 23%;
+  object-position: 50% 27%;
+  margin-top: 20px;
   border-radius: 23px;
 }
 .dc-credit-skip {

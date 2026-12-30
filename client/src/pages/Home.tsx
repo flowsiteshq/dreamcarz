@@ -23,7 +23,7 @@ import { Link, useLocation } from "wouter";
 import "./purpose.css";
 import "./home.css";
 
-const holidayModels = [
+const featuredModels = [
   "2017-buick-lacrosse-white",
   "2022-chevrolet-traverse-white",
   "2021-nissan-rogue-white",
@@ -35,14 +35,17 @@ const programs = [
   { id: "buy", label: "Buy", icon: ShoppingBag },
 ];
 
-function HolidayShowcase() {
+function NewYearShowcase() {
   return (
-    <section className="dc-winter" aria-labelledby="dc-winter-title">
-      <div className="dc-winter-intro">
-        <h1 id="dc-winter-title">
-          Drive home <em>for the holidays.</em>
+    <section className="dc-midnight" aria-labelledby="dc-midnight-title">
+      <div className="dc-midnight-intro">
+        <p className="dc-midnight-year">
+          <span aria-hidden="true" /> Welcome 2027 <span aria-hidden="true" />
+        </p>
+        <h1 id="dc-midnight-title">
+          New year. <em>New keys.</em>
         </h1>
-        <div className="dc-winter-actions">
+        <div className="dc-midnight-actions">
           <Link className="drive-action" href="/fleet">
             Explore vehicles <ArrowRight />
           </Link>
@@ -51,23 +54,26 @@ function HolidayShowcase() {
           </a>
         </div>
       </div>
-      <div className="dc-winter-scene">
+      <div className="dc-midnight-scene">
         <picture>
           <source
             media="(max-width: 640px)"
-            srcSet="/drives/holiday-collection-mobile.webp"
-            width="1080"
-            height="1350"
+            srcSet="/drives/midnight-mobile.webp"
+            width="1122"
+            height="1402"
           />
           <img
-            src="/drives/holiday-collection.webp"
-            width="1942"
-            height="809"
+            src="/drives/midnight-fleet.webp"
+            width="1921"
+            height="819"
             fetchPriority="high"
-            alt="Three white cars with red gift bows in a snowy evergreen forest"
+            alt="Three white vehicles beneath golden New Year’s fireworks over the city skyline"
           />
         </picture>
-        {holidayModels.map((id, i) => {
+        <div className="dc-midnight-lights" aria-hidden="true">
+          <i /><i /><i /><i /><i /><i />
+        </div>
+        {featuredModels.map((id, i) => {
           const car = confirmedInventory.find(vehicle => vehicle.id === id);
           if (!car) return null;
           return (
@@ -75,7 +81,7 @@ function HolidayShowcase() {
               key={id}
               href={"/vehicle?id=" + id}
               aria-label={`View ${car.year} ${car.make} ${car.model}`}
-              className={"dc-winter-model dc-winter-car-" + i}
+              className={"dc-midnight-model dc-midnight-car-" + i}
             >
               <span>
                 {car.model} <ArrowUpRight size={15} aria-hidden />
@@ -281,7 +287,7 @@ function Featured() {
   const items = (
     category
       ? confirmedInventory.filter(v => v.type === category)
-      : holidayModels.flatMap(id =>
+      : featuredModels.flatMap(id =>
           confirmedInventory.filter(car => car.id === id)
         )
   ).slice(0, 3);
@@ -371,9 +377,9 @@ function ProgramGuide() {
   return (
     <section className="dc-guide dc-width" id="why-choose">
       <img
-        src="/drives/holiday-keys.webp"
+        src="/drives/midnight-keys.webp"
         loading="lazy"
-        alt="A smiling driver holding her keys beside a white SUV with a red bow"
+        alt="A smiling driver holding up her keys in front of a white SUV"
       />
       <div>
         <h2>How it works</h2>
@@ -415,14 +421,14 @@ export default function Home() {
     <div className="dc-home">
       <Navigation />
       <main>
-        <HolidayShowcase />
+        <NewYearShowcase />
         <Finder />
-        <div style={{display:"flex",justifyContent:"center",padding:"18px 0"}}><InstallDreamCarz /></div>
-        <div className="dc-purpose dc-holiday-content">
-          <section className="dc-holiday-purpose" aria-labelledby="holiday-purpose-title"><div className="wrap">
-<p className="eyebrow">Congratulations!</p>
-<h2 id="holiday-purpose-title">You have discovered the <span>best rental program on the planet!</span></h2>
-<p className="holiday-message"><strong>Why just rent a car when you can rent with a purpose?</strong> At Dream Carz, your rental payment can be a step toward a better financial and transportation future.</p>
+        <div className="dc-home-install"><InstallDreamCarz /></div>
+        <div className="dc-purpose dc-program-content">
+          <section className="dc-program-purpose" aria-labelledby="program-purpose-title"><div className="wrap">
+<p className="eyebrow">DreamCarz Rent to Own</p>
+<h2 id="program-purpose-title">Rent with <span>a purpose.</span></h2>
+<p className="program-message">Start 2027 behind the wheel in Houston or Lanham. With Rent to Own, up to 50% of eligible rental payments may count toward a future lease under your written agreement.</p>
 <div className="actions"><Link className="btn primary" href="/get-started?program=rent-to-own">Apply now</Link><Link className="btn ghost" href="/concierge">Ask our AI Concierge</Link></div>
 <div className="pills"><span>No credit check to apply for Rent-to-Own</span><span>Build your TrustScore™</span><span>Earn toward ownership</span></div>
 </div></section>
@@ -438,7 +444,7 @@ export default function Home() {
         </div>
         <Featured />
         <ProgramGuide />
-        <div className="dc-purpose dc-holiday-content dc-holiday-secondary">
+        <div className="dc-purpose dc-program-content dc-program-secondary">
           <section id="concierge" className="concierge"><div className="wrap concierge-grid">
 <div className="concierge-copy"><p className="eyebrow">Your personal Dream Carz AI Concierge</p><h2>Have questions?<br/><span>We have answers.</span></h2><p>Not sure which program fits your needs? Let our Concierge guide you through your options and help you take the next step. Tell us a little about yourself first so we can personalize your experience and follow up with you.</p><a className="btn primary concierge-trigger"  data-topic="general" href="/concierge">Start a conversation</a></div>
 <div className="question-panel"><h3>What can we help you with?</h3><div className="question-grid">
@@ -498,7 +504,7 @@ export default function Home() {
           <div><h2>See it in person.</h2><p>Schedule a visit or <Link href="/concierge">ask our concierge</Link> for help choosing a car.</p></div>
           <Link className="drive-action" href="/appointments">Book a visit <ArrowUpRight /></Link>
         </section>
-        <div className="dc-purpose dc-holiday-content"><section className="final"><div className="wrap"><h2>Don't just rent.<br/>Build your future.</h2><p>Dream Carz is about giving you a meaningful opportunity to move forward — one payment, one mile, one goal at a time.</p><div className="actions"><a className="btn primary" href="/get-started?program=rent-to-own">Start your journey</a><a className="btn light concierge-trigger"  data-topic="general" href="/concierge">Get personal guidance</a></div></div></section>
+        <div className="dc-purpose dc-program-content"><section className="final"><div className="wrap"><h2>Don't just rent.<br/>Build your future.</h2><p>Dream Carz is about giving you a meaningful opportunity to move forward — one payment, one mile, one goal at a time.</p><div className="actions"><a className="btn primary" href="/get-started?program=rent-to-own">Start your journey</a><a className="btn light concierge-trigger"  data-topic="general" href="/concierge">Get personal guidance</a></div></div></section>
 </div>
       </main>
       <Footer />

@@ -72,9 +72,9 @@ export default function Contact() {
               </a>
               <img
                 className="dc-help-lineup"
-                src="/drives/holiday-collection.webp"
-                width="1942"
-                height="809"
+                src="/drives/midnight-fleet.webp"
+                width="1921"
+                height="819"
                 alt=""
               />
             </div>

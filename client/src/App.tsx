@@ -53,7 +53,7 @@ const InvestorPortal = lazy(() => import("./pages/InvestorPortal"));
 
 function PageLoading() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-white px-6 text-center text-[var(--dc-muted)]">
+    <div className="flex min-h-screen items-center justify-center bg-[var(--dc-midnight)] px-6 text-center text-[var(--dc-gold)]">
       <p role="status" className="text-sm">Loading DreamCarz…</p>
     </div>
   );

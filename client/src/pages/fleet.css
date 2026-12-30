@@ -1,21 +1,26 @@
 /* Fleet search and catalog */
 .dc-fleet-banner {
+  --accent: var(--dc-gold);
   position: relative;
   isolation: isolate;
   display: grid;
   align-items: center;
-  min-height: min(24.5vw, 442px);
-  background: linear-gradient(135deg, #ebf5ff, #deecff);
+  min-height: calc(min(25.2vw, 444px) + 39px);
+  color: #fff;
+  background: var(--dc-midnight);
 }
 .dc-fleet-banner img {
   position: absolute;
   z-index: -1;
-  right: 0;
-  height: 100%;
-  width: 59%;
-  object-fit: cover;
-  object-position: center 54%;
-  mask-image: linear-gradient(to right, transparent, #000 12%);
+  right: max(0px, 50% - 916px);
+  top: calc(50% - 15px);
+  transform: translateY(-50%);
+  width: min(59%, 1040px);
+  height: auto;
+  mask-image:
+    linear-gradient(to right, transparent, #000 9%, #000 93%, transparent),
+    linear-gradient(transparent, #000 14%, #000 86%, transparent);
+  mask-composite: intersect;
 }
 .dc-fleet-banner .dc-wrap {
   padding-block: 40px 66px;
@@ -26,7 +31,7 @@
 .dc-fleet-banner p {
   margin: 16px 0;
   font-size: clamp(14px, 1.14vw, 19px);
-  color: #424d60;
+  color: #d5dbe6;
   max-width: 36vw;
 }
 .dc-fleet-banner a,
@@ -45,6 +50,9 @@
 .dc-vehicle-cost a,
 .dc-fleet-wait {
   color: var(--accent);
+}
+.dc-fleet-banner a:focus-visible {
+  outline-color: var(--accent);
 }
 :is(.dc-fleet-banner, .dc-fleet-pricing, .dc-fleet-info, .dc-vehicle-cost)
   a:hover,
@@ -123,7 +131,7 @@
   padding: 9px 13px;
 }
 .dc-fleet-access [aria-pressed="true"] {
-  background: #fceff2;
+  background: #faf0de;
   color: var(--accent);
 }
 .dc-fleet-access svg {
@@ -310,7 +318,7 @@
 }
 .dc-fleet-paths a {
   color: var(--accent);
-  background: #fceff2;
+  background: #faf0de;
   border-color: transparent;
 }
 .dc-fleet-paths a:hover,
@@ -584,7 +592,6 @@
 @media (max-width: 740px) {
   .dc-fleet-banner {
     text-align: center;
-    background: linear-gradient(#edf5ff, #d4e7fc);
   }
   .dc-fleet-banner .dc-wrap {
     padding-block: 28px 0;
@@ -600,12 +607,14 @@
   }
   .dc-fleet-banner img {
     position: relative;
+    inset: auto;
+    transform: none;
+    margin-top: 12px;
     width: 100%;
-    height: auto;
-    mask-image: linear-gradient(transparent, #000 18%);
+    mask-image: linear-gradient(transparent, #000 18%, #000 84%, transparent);
   }
   .dc-fleet-tools {
-    margin-top: -4.5vw;
+    margin-top: -3vw;
     padding: 10px 12px 12px;
   }
   .dc-fleet-tools label {

@@ -67,8 +67,8 @@ export default function Agent() {
               </Link>
             </div>
             <img
-              src="/drives/holiday-keys.webp"
-              alt="A driver holding her keys beside a white SUV with a holiday bow"
+              src="/drives/midnight-keys.webp"
+              alt="A smiling driver holding up her keys in front of a white SUV"
             />
           </div>
         </section>

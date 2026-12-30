@@ -93,7 +93,7 @@ export default function Login() {
   const isCreate = mode === "create";
   return (
     <AccessFrame
-      image="/drives/winter-welcome.webp"
+      image="/drives/midnight-keys.webp"
       title={
         isCreate ? (
           <>

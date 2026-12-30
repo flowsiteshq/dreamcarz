@@ -23,8 +23,8 @@ export default function OpportunityZoomFlyer() {
             Your next move <em>starts here.</em>
           </h1>
           <img
-            src="/drives/holiday-collection.webp"
-            alt="Three white cars with red bows in the snow"
+            src="/drives/midnight-fleet.webp"
+            alt="Three white vehicles beneath golden New Year’s fireworks over the city skyline"
           />
         </section>
         <section className="dp-schedule">

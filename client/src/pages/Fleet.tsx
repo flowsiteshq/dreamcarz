@@ -260,10 +260,10 @@ export default function Fleet() {
             </Link>
           </div>
           <img
-            src="/drives/holiday-collection.webp"
+            src="/drives/midnight-fleet.webp"
             alt=""
-            width="1942"
-            height="809"
+            width="1921"
+            height="819"
             fetchPriority="high"
           />
         </section>

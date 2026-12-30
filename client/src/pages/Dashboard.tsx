@@ -97,7 +97,7 @@ export default function Dashboard() {
             </div>
           </div>
           <figure>
-            <img src="/drives/holiday-keys.webp" alt="" />
+            <img src="/drives/midnight-keys.webp" alt="" />
             <figcaption>Editorial image · not current inventory</figcaption>
           </figure>
         </section>

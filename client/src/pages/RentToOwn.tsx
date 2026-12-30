@@ -71,7 +71,7 @@ export default function RentToOwn() {
       <Navigation />
       <main>
         <section className="dc-plan-hero dc-plan-ownership">
-          <img src="/drives/winter-drive.webp" alt="" fetchPriority="high" />
+          <img src="/drives/midnight-drive.webp" alt="" fetchPriority="high" />
           <div className="dc-wrap">
             <h1 className="dc-title">
               Rent to own <em>for everyday life.</em>

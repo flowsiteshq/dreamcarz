@@ -2,11 +2,15 @@
   position: fixed;
   inset: 0 0 auto;
   z-index: 50;
-  background: #fffffffa;
-  color: var(--dc-ink);
-  border-bottom: 1px solid #121e3412;
+  background: #080d1bfa;
+  color: #fffaf2;
+  border-bottom: 1px solid #f4cf8830;
   backdrop-filter: blur(15px);
   font-family: var(--dc-sans);
+}
+.dc-nav :is(button, a):focus-visible,
+.dc-footer a:focus-visible {
+  outline-color: var(--dc-gold);
 }
 .dc-nav-inner {
   height: var(--header);
@@ -24,6 +28,7 @@
   width: 43px;
   height: 32px;
   object-fit: contain;
+  filter: sepia(0.82) saturate(1.65);
 }
 .dc-brand strong {
   font-size: 25px;
@@ -59,7 +64,7 @@
     .dc-nav-account button:hover,
     .dc-mobile-nav button:hover
   ) {
-  color: var(--dc-cranberry);
+  color: var(--dc-gold);
 }
 .dc-nav-account {
   display: flex;
@@ -80,8 +85,9 @@
   align-items: center;
 }
 .dc-apply {
-  background: var(--dc-ink);
-  color: white;
+  background: transparent;
+  border: 1px solid #f4cf88a6;
+  color: var(--dc-gold);
   border-radius: 999px;
   display: flex;
   align-items: center;
@@ -93,7 +99,8 @@
   transition: background 0.2s;
 }
 .dc-apply:hover {
-  background: var(--dc-cranberry);
+  background: var(--dc-gold);
+  color: var(--dc-midnight);
 }
 .dc-mobile-toggle,
 .dc-mobile-nav,
@@ -101,7 +108,8 @@
   display: none;
 }
 .dc-footer {
-  background: #0d121d;
+  border-top: 1px solid #f4cf8833;
+  background: var(--dc-midnight);
   color: white;
   padding: 62px var(--inset) 24px;
   font-family: var(--dc-sans);
@@ -129,7 +137,7 @@
   color: white;
 }
 .dc-footer :is(a:hover, .dc-footer-visit) {
-  color: #a7c0ff;
+  color: var(--dc-gold);
 }
 .dc-footer ul {
   list-style: none;
@@ -155,9 +163,6 @@
   display: flex;
   gap: 18px;
   flex-wrap: wrap;
-}
-.dc-footer a:focus-visible {
-  outline-color: #fff;
 }
 @media (min-width: 1081px) and (max-width: 1320px) {
   .dc-nav-inner {
@@ -210,7 +215,8 @@
   .dc-mobile-nav {
     display: grid;
     gap: 4px;
-    background: white;
+    background: var(--dc-midnight);
+    --dc-line: #ffffff20;
     padding: 12px var(--inset) 20px;
     max-height: calc(100dvh - var(--header));
     overflow: auto;

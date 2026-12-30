@@ -40,8 +40,8 @@ export default function HostProgram() {
       <main>
         <section className="dp-panorama">
           <img
-            src="/drives/winter-drive.webp"
-            alt="A white Chevrolet SUV on a mountain road surrounded by snowy pines"
+            src="/drives/midnight-drive.webp"
+            alt="A white Chevrolet Traverse passing the city skyline beneath golden fireworks"
           />
           <div className="dc-wrap">
             <div className="dp-intro">
