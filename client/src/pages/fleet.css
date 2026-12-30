@@ -224,18 +224,6 @@
   aspect-ratio: 1.55;
   background: linear-gradient(135deg, #f8f9fc, #edf0f5);
 }
-.dc-model-image {
-  position: absolute;
-  z-index: 1;
-  right: 12px;
-  bottom: 10px;
-  font-size: 11px;
-  letter-spacing: 0.01em;
-  padding: 3px 8px;
-  border-radius: 12px;
-  color: #323946;
-  background: rgb(255 255 255 / 90%);
-}
 .dc-fleet-photo > * {
   min-height: 0;
   min-width: 0;
@@ -368,8 +356,13 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.dc-fleet-row > :last-child {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
 .dc-fleet-row {
   display: flex;
+  gap: 14px;
   align-items: center;
   justify-content: space-between;
   padding: 8px 0;

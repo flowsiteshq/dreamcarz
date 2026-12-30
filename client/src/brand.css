@@ -150,3 +150,16 @@
     --inset: max(18px, 5vw);
   }
 }
+
+.dc-model-image {
+  position: absolute;
+  z-index: 1;
+  right: 12px;
+  bottom: 10px;
+  font-size: 11px;
+  letter-spacing: 0.01em;
+  padding: 3px 8px;
+  border-radius: 12px;
+  color: #323946;
+  background: rgb(255 255 255 / 90%);
+}

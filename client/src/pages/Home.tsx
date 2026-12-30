@@ -8,6 +8,7 @@ import { confirmedInventory } from "@/lib/confirmedFleet";
 import { dollars, getVehicleRentalRate } from "@/lib/rentalRates";
 import {
   ArrowDown,
+  ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   CalendarDays,
@@ -20,7 +21,7 @@ import {
   ShoppingBag,
   Timer,
 } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import "./purpose.css";
 import "./home.css";
@@ -284,15 +285,56 @@ function Finder() {
   );
 }
 
+const highlightId = "2018-volkswagen-jetta-gray";
+const displayOrder: readonly string[] = [...featuredModels, highlightId];
+const featuredCars = [
+  ...displayOrder.flatMap(id => confirmedInventory.filter(car => car.id === id)),
+  ...confirmedInventory.filter(car => !displayOrder.includes(car.id)),
+];
+
 function Featured() {
   const [category, setCategory] = useState("");
-  const items = (
-    category
-      ? confirmedInventory.filter(v => v.type === category)
-      : featuredModels.flatMap(id =>
-          confirmedInventory.filter(car => car.id === id)
-        )
-  ).slice(0, 3);
+  const items = category
+    ? featuredCars.filter(car => car.type === category)
+    : featuredCars;
+  const track = useRef<HTMLDivElement>(null);
+  const [position, setPosition] = useState({ first: 0, visible: 3 });
+
+  useEffect(() => {
+    const row = track.current;
+    if (!row) return;
+    row.scrollLeft = 0;
+    const measure = () => {
+      const stride = row.children[1]?.getBoundingClientRect().left -
+        row.children[0]?.getBoundingClientRect().left;
+      const visible = stride ? Math.max(1, Math.round(row.clientWidth / stride)) : items.length;
+      const first = stride ? Math.min(items.length - visible, Math.max(0, Math.round(row.scrollLeft / stride))) : 0;
+      setPosition(prev => prev.first === first && prev.visible === visible
+        ? prev : { first, visible });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(row);
+    row.addEventListener("scroll", measure, { passive: true });
+    return () => {
+      observer.disconnect();
+      row.removeEventListener("scroll", measure);
+    };
+  }, [category, items.length]);
+
+  function page(direction: number) {
+    const row = track.current;
+    if (!row) return;
+    const index = Math.max(0, Math.min(items.length - position.visible,
+      position.first + direction * position.visible));
+    const target = row.children[index] as HTMLElement;
+    row.scrollTo({
+      left: target.offsetLeft,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "instant" : "smooth",
+    });
+  }
+
   return (
     <section className="dc-picks dc-width" aria-labelledby="picks-title">
       <div className="dc-picks-heading">
@@ -330,13 +372,25 @@ function Featured() {
           <ArrowUpRight />
         </Link>
       </div>
-      <div className="dc-picks-grid">
+      <div className="dc-picks-grid" ref={track} id="featured-models"
+        role="region" aria-label="Browse featured vehicles" tabIndex={0}
+        onKeyDown={event => {
+          if (event.target !== event.currentTarget) return;
+          if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+            event.preventDefault();
+            page(event.key === "ArrowRight" ? 1 : -1);
+          }
+        }}
+      >
         {items.map(v => {
           const rate = getVehicleRentalRate(v);
           return (
             <Link key={v.id} className="dc-pick" href={"/vehicle?id=" + v.id}>
               <div className="dc-pick-img">
-                <span>{v.type}{"representativeImage" in v && v.representativeImage && " · Representative image"}</span>
+                <span>{v.type}{assignedPickup(v.id) && " · Lanham, MD"}</span>
+                {"representativeImage" in v && v.representativeImage && (
+                  <small className="dc-model-image">Representative image</small>
+                )}
                 <img
                   src={v.image}
                   loading="lazy"
@@ -352,7 +406,7 @@ function Featured() {
                     {rate ? (
                       <>
                         From <b>{dollars(rate.baseCents)}</b> / day
-                        {assignedPickup(v.id) && " · Lanham, MD"}
+                        {" · " + v.color}
                       </>
                     ) : (
                       "Request rental rates"
@@ -366,6 +420,25 @@ function Featured() {
             </Link>
           );
         })}
+      </div>
+      <div className="dc-gallery-tools">
+        <div className="dc-gallery-progress" aria-hidden="true">
+          <div style={{
+            width: (100 * position.visible / items.length) + "%",
+            transform: `translateX(${100 * position.first / position.visible}%)`,
+          }} />
+        </div>
+        <span aria-live="polite" aria-atomic="true">
+          {position.first + 1}{position.visible > 1 && `–${position.first + position.visible}`} of {items.length}
+        </span>
+        <button type="button" onClick={() => page(-1)} aria-label="Previous vehicles"
+          aria-controls="featured-models" disabled={position.first === 0}>
+          <ArrowLeft size={18} aria-hidden />
+        </button>
+        <button type="button" onClick={() => page(1)} aria-label="Next vehicles"
+          aria-controls="featured-models" disabled={position.first + position.visible >= items.length}>
+          <ArrowRight size={18} aria-hidden />
+        </button>
       </div>
       <p className="dc-terms">
         Base rental estimates use Pay As You Go ($0.49/mile, no daily mileage surcharge). Deposit required. Confirm
@@ -503,12 +576,27 @@ export default function Home() {
 </div></div></div></section>
 
         </div>
-        <section className="dc-visit dc-width">
-          <div><h2>See it in person.</h2><p>Schedule a visit or <Link href="/concierge">ask our concierge</Link> for help choosing a car.</p></div>
-          <Link className="drive-action" href="/appointments">Book a visit <ArrowUpRight /></Link>
+        <section className="dc-finale" aria-labelledby="drive-into-2027">
+          <div className="dc-finale-inner">
+            <div className="dc-finale-copy">
+              <h2 id="drive-into-2027">Where will <em>2027</em><br />take you?</h2>
+              <p>Choose your car online or <Link href="/concierge">ask our concierge</Link> to help you find the right fit.</p>
+              <div className="dc-finale-actions">
+                <Link onClick={celebrateStart} className="drive-action" href="/get-started?program=rent-to-own">
+                  Start your journey <ArrowRight />
+                </Link>
+                <Link className="drive-more" href="/appointments">Book a visit <ArrowUpRight /></Link>
+              </div>
+            </div>
+            <Link className="dc-finale-scene" href={"/vehicle?id=" + highlightId}
+              aria-label="View the gray 2018 Volkswagen Jetta for pickup in Lanham, Maryland">
+              <img src="/drives/ny-finale.webp" loading="lazy" alt="" />
+              <span>2018 Volkswagen Jetta <ArrowUpRight size={16} />
+                <small>Lanham, MD · Representative image</small>
+              </span>
+            </Link>
+          </div>
         </section>
-        <div className="dc-purpose dc-program-content"><section className="final"><div className="wrap"><h2>Don't just rent.<br/>Build your future.</h2><p>Dream Carz is about giving you a meaningful opportunity to move forward — one payment, one mile, one goal at a time.</p><div className="actions"><Link onClick={celebrateStart} className="btn primary" href="/get-started?program=rent-to-own">Start your journey</Link><a className="btn light concierge-trigger"  data-topic="general" href="/concierge">Get personal guidance</a></div></div></section>
-</div>
       </main>
       <Footer />
     </div>
