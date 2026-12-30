@@ -1623,6 +1623,33 @@ export const appRouter = router({
   }),
 
   dreamcarzId: router({
+    // A staff-recorded vehicle request is separate from a customer's own
+    // preference or booking. Only return an approved fleet ID, never CRM text.
+    requestedVehicle: protectedProcedure.query(async ({ ctx }) => {
+      const db = await getDb();
+      if (!db) return null;
+      const [request] = await db.select({
+        summary: marketingLeadActivities.summary,
+        createdAt: marketingLeadActivities.createdAt,
+      }).from(marketingLeads)
+        .innerJoin(marketingLeadActivities, eq(marketingLeadActivities.marketingLeadId, marketingLeads.id))
+        .where(and(
+          eq(marketingLeads.linkedUserId, ctx.user.id),
+          eq(marketingLeads.primarySource, "manual"),
+          inArray(marketingLeads.stage, ["new", "contacted", "qualified"]),
+          eq(marketingLeadActivities.actorType, "administrator"),
+          eq(marketingLeadActivities.eventType, "stage_updated"),
+          like(marketingLeadActivities.summary, "Requested vehicle:%")
+        )).orderBy(desc(marketingLeadActivities.createdAt), desc(marketingLeadActivities.id)).limit(1);
+      if (!request) return null;
+      const vehicle = confirmedInventory.find(car =>
+        request.summary.startsWith(`Requested vehicle: ${car.year} ${car.make} ${car.model} · ${car.color}. Fleet ID ${car.id}. `) &&
+        request.summary.endsWith("Pending application and staff confirmation.")
+      );
+      if (!vehicle || !isApprovedTransactionVehicle(vehicle.id)) return null;
+      return { vehicleId: vehicle.id, requestedAt: request.createdAt };
+    }),
+
     ensure: protectedProcedure.mutation(async ({ ctx }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "DreamCarz ID is temporarily unavailable." });

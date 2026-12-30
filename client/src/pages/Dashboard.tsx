@@ -1,3 +1,5 @@
+import { dollars, getVehicleRentalRate } from "@/lib/rentalRates";
+import { assignedPickup } from "@shared/vehiclePickup";
 import {
   ArrowRight,
   CalendarDays,
@@ -66,7 +68,18 @@ export default function Dashboard() {
   const openTransaction = overview.data?.transactions.find(transaction => !["settled", "cancelled", "closed", "completed", "canceled", "declined"].includes(transaction.status)) ?? null;
   const transactionVehicle = findVehicle(openTransaction?.vehicleId);
   const savedVehicle = findVehicle(overview.data?.conciergeJourney?.selectedVehicleId);
-  const focusVehicle = transactionVehicle ?? savedVehicle;
+  const request = trpc.dreamcarzId.requestedVehicle.useQuery(undefined, {
+    enabled: !!user && !!overview.data && !openTransaction && !savedVehicle,
+    staleTime: 30_000,
+    retry: false,
+  });
+  const requestedCar = !openTransaction && !savedVehicle && request.data &&
+    !overview.data?.transactions.some(item => +new Date(item.updatedAt) >= +new Date(request.data!.requestedAt))
+    ? confirmedInventory.find(car => car.id === request.data?.vehicleId)
+    : undefined;
+  const requestRate = requestedCar && getVehicleRentalRate(requestedCar);
+  const requestPath = requestedCar ? `/vehicle?id=${requestedCar.id}` : null;
+  const focusVehicle = transactionVehicle ?? savedVehicle ?? findVehicle(requestedCar?.id);
   const membership = overview.data?.membership ?? null;
   const journeyIntent = overview.data?.conciergeJourney?.intent;
   const memberStatus = overview.data?.accountStanding ? humanize(overview.data.accountStanding) : "Loading";
@@ -79,7 +92,9 @@ export default function Dashboard() {
           <div>
             <h2>Welcome back, <em>{firstName}.</em></h2>
             <p>
-              {focusVehicle
+              {requestedCar
+                ? `Review your requested ${requestedCar.year} ${requestedCar.make} ${requestedCar.model} and choose your next step.`
+                : focusVehicle
                 ? `Continue with your ${focusVehicle.vehicleName}. Review your saved details and next steps.`
                 : "Find a vehicle, plan your pickup or check your application."}
             </p>
@@ -88,9 +103,9 @@ export default function Dashboard() {
                 className="dc-account-action"
                 href={openTransaction
                   ? `/dashboard/transactions?ref=${encodeURIComponent(openTransaction.reference)}`
-                  : savedVehicle ? "/concierge" : "/fleet"}
+                  : savedVehicle ? "/concierge" : requestPath ?? "/fleet"}
               >
-                {openTransaction ? "Review next steps" : savedVehicle ? "Continue with Concierge" : "Explore vehicles"}
+                {openTransaction ? "Review next steps" : savedVehicle ? "Continue with Concierge" : requestedCar ? "Review requested vehicle" : "Explore vehicles"}
                 <ArrowRight size={17} />
               </Link>
               <Link href="/dashboard/appointments">Book a visit <CalendarDays size={16} /></Link>
@@ -120,8 +135,15 @@ export default function Dashboard() {
                 {focusVehicle ? <>
                   <img src={focusVehicle.image} alt={focusVehicle.vehicleName} className="mx-auto mt-4 h-28 w-full object-contain" />
                   <h3 className="mt-2 font-display text-2xl font-bold tracking-[-0.04em] text-black">{focusVehicle.vehicleName}</h3>
-                  <p className="mt-2 text-xs leading-5 text-gray-500">{openTransaction ? `Journey status: ${humanize(openTransaction.status)}.` : "Saved vehicle preference."}</p>
-                  <Link href={openTransaction ? `/dashboard/transactions?ref=${encodeURIComponent(openTransaction.reference)}` : "/concierge"} className="mt-4 inline-flex items-center gap-2 text-xs font-bold text-black underline decoration-[#b28d3b] decoration-2 underline-offset-4">{openTransaction ? "Manage my journey" : "Continue with Concierge"}<ArrowRight size={14} /></Link>
+                  {requestedCar ? (
+                    <div className="mt-2 space-y-1 text-xs leading-5 text-gray-600">
+                      <p>{requestedCar.color}{requestRate && ` · From ${dollars(requestRate.baseCents)}/day`}</p>
+                      {assignedPickup(requestedCar.id) && <p>Pickup at {assignedPickup(requestedCar.id)}</p>}
+                      <p>Vehicle requested. Availability and final terms are pending.</p>
+                      {"representativeImage" in requestedCar && requestedCar.representativeImage && <p>Representative image</p>}
+                    </div>
+                  ) : <p className="mt-2 text-xs leading-5 text-gray-500">{openTransaction ? `Journey status: ${humanize(openTransaction.status)}.` : "Saved vehicle preference."}</p>}
+                  <Link href={openTransaction ? `/dashboard/transactions?ref=${encodeURIComponent(openTransaction.reference)}` : requestPath ?? "/concierge"} className="mt-4 inline-flex items-center gap-2 text-xs font-bold text-black underline decoration-[#b28d3b] decoration-2 underline-offset-4">{openTransaction ? "Manage my journey" : requestedCar ? "Review vehicle and rates" : "Continue with Concierge"}<ArrowRight size={14} /></Link>
                 </> : <>
                   <span className="mt-7 grid h-12 w-12 place-items-center rounded-full bg-black text-[#d1ad54]"><Car size={21} /></span>
                   <h3 className="mt-5 font-display text-2xl font-bold tracking-[-0.04em] text-black">Choose your next vehicle.</h3>
