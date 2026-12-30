@@ -63,7 +63,7 @@ const categories = [
     questions: [
       {
         q: "What types of vehicles are available?",
-        a: "The current confirmed DreamCarz inventory is:\n\n• **Sedans** — 2024 Chevrolet Malibu (Gray), 2024 Ford Fusion (Gray), 2019 Chevrolet Malibu (Black), and 2015 Ford Taurus (Gray)\n• **SUVs** — 2022 Chevrolet Traverse (White), 2020 Chevrolet Traverse (Gray), 2020 Chevrolet Equinox (Gray), and 2020 Chevrolet Equinox (Black)\n\nContact DreamCarz to confirm current rental or sale options for a specific vehicle.",
+        a: "The DreamCarz fleet includes these vehicles.\n\n• **Sedans** — 2024 Chevrolet Malibu (Gray), 2024 Ford Fusion (Gray), 2019 Chevrolet Malibu (Black), 2015 Ford Taurus (Gray), and 2018 Volkswagen Jetta (Gray, Maryland pickup)\n• **SUVs** — 2022 Chevrolet Traverse (White), 2020 Chevrolet Traverse (Gray), 2020 Chevrolet Equinox (Gray), and 2020 Chevrolet Equinox (Black)\n\nContact DreamCarz to confirm current rental or sale options for a specific vehicle.",
       },
       {
         q: "How long can I keep a vehicle?",

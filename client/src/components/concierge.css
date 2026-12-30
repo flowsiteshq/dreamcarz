@@ -1,6 +1,6 @@
 .dc-assist-page > main {
   min-height: 100dvh;
-  background: linear-gradient(#e8f3ff, #f3f8ff 63vh, white 98vh);
+  background: linear-gradient(#f8f1e4, #fdfbf7 63vh, white 98vh);
 }
 .dc-assist-page .font-display {
   font-family: var(--sans);
@@ -58,17 +58,10 @@
 .dc-assist-start img {
   width: 100%;
   max-width: min(740px, 70vh);
+  height: auto;
   margin: 2.5vh auto;
-  mask-image:
-    linear-gradient(
-      to bottom,
-      transparent,
-      black 22%,
-      black 77%,
-      transparent 99%
-    ),
-    linear-gradient(to right, transparent, black 7%, black 93%, transparent);
-  mask-composite: intersect;
+  border-radius: clamp(16px, 2vw, 24px);
+  box-shadow: 0 12px 30px #281d0a19;
 }
 .dc-assist-start > div {
   display: flex;
@@ -85,7 +78,7 @@
   gap: 10px;
   padding: 13px 20px;
   border-radius: 999px;
-  border: 1px solid #d4deeb;
+  border: 1px solid #e1d6c4;
   background: #fff;
   transition:
     border-color 0.18s,
@@ -247,4 +240,66 @@
     font-size: clamp(12px, 4vw, 15px);
     letter-spacing: -0.02em;
   }
+}
+
+/* The first visit starts with the guest inquiry form. */
+.dc-inquiry {
+  min-height: 100svh;
+  display: grid;
+  align-items: center;
+  background: var(--dc-midnight);
+  font: 500 16px/1.5 var(--dc-sans);
+  color: var(--dc-ink);
+}
+.dc-inquiry > div {
+  margin: auto;
+  width: min(1230px, 90%);
+  display: grid;
+  grid-template-columns: minmax(0, 1.16fr) minmax(385px, 1fr);
+  align-items: center;
+  gap: min(6vw, 90px);
+  padding: 44px 0;
+}
+.dc-inquiry header { color: white; }
+.dc-inquiry header a { color: var(--dc-gold); }
+.dc-inquiry h1 {
+  font: 650 clamp(40px, 4.9vw, 74px)/1.05 var(--dc-sans);
+  letter-spacing: -.065em;
+  margin: 23px 0;
+}
+.dc-inquiry em {
+  display: block;
+  color: var(--dc-gold);
+  font: italic 400 1.15em/1 var(--dc-serif);
+  letter-spacing: -.02em;
+}
+.dc-inquiry header p { max-width: 47ch; color: #d5dbe6; }
+.dc-inquiry header img {
+  width: 100%;
+  height: auto;
+  margin-top: 24px;
+  mask-image: linear-gradient(transparent, black 20%, black 85%, transparent),
+    linear-gradient(90deg, transparent, black 8%, black 93%, transparent);
+  mask-composite: intersect;
+}
+.dc-inquiry form { width: 100%; }
+.dc-inquiry input { accent-color: var(--dc-bronze); }
+.dc-inquiry form button {
+  color: var(--dc-midnight);
+  background: var(--dc-champagne);
+  border-radius: 999px;
+}
+.dc-inquiry form button:hover { background: #ffe5b6; }
+@media (max-width: 850px) {
+  .dc-inquiry > div {
+    grid-template-columns: 1fr;
+    gap: 22px;
+    width: min(90%, 512px);
+    padding: 24px 0;
+  }
+  .dc-inquiry h1 { margin: 15px 0; font-size: clamp(30px, 8.25vw, 42px); }
+  .dc-inquiry em { display: inline; }
+  .dc-inquiry header img { display: none; }
+  .dc-inquiry header p { font-size: 15px; }
+  .dc-inquiry form { padding: 20px; }
 }

@@ -1,3 +1,5 @@
+import { assignedPickup, matchesPickup } from "@shared/vehiclePickup";
+import { celebrateStart } from "@/lib/startFireworks";
 import { useState } from "react";
 import { Link, useSearchParams } from "wouter";
 import {
@@ -65,6 +67,7 @@ function VehicleCard({
   query: URLSearchParams;
   onSelect: (selection: Selection) => void;
 }) {
+  const maryland = assignedPickup(vehicle.id);
   const comingSoon = vehicle.availability === "coming-soon";
   const rate = !comingSoon && getVehicleRentalRate(vehicle);
   const name = `${vehicle.year} ${vehicle.make} ${vehicle.model}`;
@@ -83,7 +86,8 @@ function VehicleCard({
         className="dc-fleet-open"
       >
         <div className="dc-fleet-photo">
-          <span>{vehicle.type}</span>
+          <span>{vehicle.type}{maryland && " · Lanham, MD"}</span>
+          {vehicle.representativeImage && <small className="dc-model-image">Representative image</small>}
           {comingSoon ? (
             <ComingSoonPhoto
               src={
@@ -142,6 +146,7 @@ function VehicleCard({
           <div className="dc-fleet-paths">
             <Link
               aria-label="Request rent-to-own"
+              onClick={celebrateStart}
               href={withVehiclePreferences(
                 `/get-started?program=rent-to-own&vehicle=${encodeURIComponent(vehicle.id)}`,
                 query,
@@ -205,11 +210,12 @@ export default function Fleet() {
   const accessFilter =
     accessFilters.find(item => item === searchParams.get("access")) ?? "all";
   const search = searchParams.get("q") || "";
-  const terms = search.toLowerCase().trim().split(/\s+/);
+  const terms = search.toLowerCase().replace(/\bgrey\b/g, "gray").trim().split(/\s+/);
   const matches = (vehicle: FleetVehicle) => {
     const label =
-      `${vehicle.year} ${vehicle.make} ${vehicle.model} ${vehicle.color}`.toLowerCase();
+      `${vehicle.year} ${vehicle.make} ${vehicle.model} ${vehicle.color} ${vehicle.make === "Volkswagen" ? "VW" : ""} ${assignedPickup(vehicle.id) ? "Lanham Maryland MD" : ""}`.toLowerCase();
     return (
+      matchesPickup(vehicle.id, location) &&
       (filter === "All" || vehicle.type === filter) &&
       (accessFilter === "all" || vehicle.access === accessFilter) &&
       terms.every(term => label.includes(term))
@@ -260,10 +266,10 @@ export default function Fleet() {
             </Link>
           </div>
           <img
-            src="/drives/holiday-collection.webp"
+            src="/drives/midnight-fleet.webp"
             alt=""
-            width="1942"
-            height="809"
+            width="1921"
+            height="819"
             fetchPriority="high"
           />
         </section>

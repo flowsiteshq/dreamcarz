@@ -166,10 +166,10 @@ export default function Appointments({ guest = false }: { guest?: boolean }) {
           </a>
           <img
             className="dc-visit-photo"
-            src="/drives/winter-visit.webp"
-            width="1536"
-            height="1024"
-            alt="A driver receiving car keys beside a white SUV with a red holiday bow"
+            src="/drives/midnight-keys.webp"
+            width="1122"
+            height="1402"
+            alt="A smiling driver holding up her keys in front of a white SUV"
           />
         </div>
         <form onSubmit={submit} className="dc-help-card dc-help-fields">

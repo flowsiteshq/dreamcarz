@@ -1,3 +1,4 @@
+import { celebrateStart } from "@/lib/startFireworks";
 import { InstallDreamCarz } from "@/components/InstallDreamCarz";
 import { ArrowUpRight, Menu, User, X } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -52,7 +53,7 @@ export default function Navigation() {
       <div className="dc-nav-inner">
         <Link href="/" aria-label="DreamCarz home" className="dc-brand">
           <img
-            src="/manus-storage/logo-dark-mark-crop_f052e278.png"
+            src="/manus-storage/logo-light-mark-crop_649262e4.png"
             alt=""
           />
           <strong>DreamCarz</strong>
@@ -69,7 +70,7 @@ export default function Navigation() {
           ))}
         </nav>
         <div className="dc-nav-account">{account}</div>
-        <Link className="dc-apply" href="/get-started?program=rent-to-own">
+        <Link onClick={celebrateStart} className="dc-apply" href="/get-started?program=rent-to-own">
           Apply now <ArrowUpRight size={17} />
         </Link>
         <button

@@ -63,3 +63,23 @@ describe("DreamCarz ID concierge journey projection", () => {
     expect(profileFields).not.toHaveProperty("identityProvider");
   });
 });
+
+describe("Staff-requested vehicle on the signed-in dashboard", () => {
+  const read = (rows: unknown[]) => {
+    vi.mocked(getDb).mockResolvedValue({ select: vi.fn(() => chain(rows)) } as never);
+    return appRouter.createCaller(context as never).dreamcarzId.requestedVehicle();
+  };
+  const createdAt = new Date();
+  const summary = "Requested vehicle: 2018 Volkswagen Jetta · Gray. Fleet ID 2018-volkswagen-jetta-gray. Lanham, Maryland pickup. Base rental rate $49.00/day before mileage, coverage and fees. Pending application and staff confirmation.";
+  it("returns the public car key and request date only, never the staff note", async () => {
+    await expect(read([{summary, createdAt}])).resolves.toEqual({vehicleId:"2018-volkswagen-jetta-gray",requestedAt:createdAt});
+  });
+  it("does not show missing, mismatched or withdrawn requests", async () => {
+    await expect(read([])).resolves.toBeNull();
+    await expect(read([{summary:summary.replace("Jetta","Malibu"),createdAt}])).resolves.toBeNull();
+    await expect(read([{summary:"Requested vehicle: withdrawn.",createdAt}])).resolves.toBeNull();
+  });
+  it("refuses guest access", async () => {
+    await expect(appRouter.createCaller({...context, user:null} as never).dreamcarzId.requestedVehicle()).rejects.toThrow();
+  });
+});

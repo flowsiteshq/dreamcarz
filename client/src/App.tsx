@@ -1,3 +1,4 @@
+import { saveFireworksBeforeReload } from "@/lib/startFireworks";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Redirect, Route, Switch, useLocation } from "wouter";
@@ -53,7 +54,7 @@ const InvestorPortal = lazy(() => import("./pages/InvestorPortal"));
 
 function PageLoading() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-white px-6 text-center text-[var(--dc-muted)]">
+    <div className="flex min-h-screen items-center justify-center bg-[var(--dc-midnight)] px-6 text-center text-[var(--dc-gold)]">
       <p role="status" className="text-sm">Loading DreamCarz…</p>
     </div>
   );
@@ -83,7 +84,10 @@ function Router() {
   const enterPrivatePage = /^\/(?:dashboard|admin|login|credit-builder)(?:\/|$)/i.test(path) &&
     Boolean((window as Window & { __adroll_loaded?: boolean }).__adroll_loaded);
   useEffect(() => {
-    if (enterPrivatePage) window.location.reload();
+    if (enterPrivatePage) {
+      saveFireworksBeforeReload();
+      window.location.reload();
+    }
   }, [enterPrivatePage]);
   if (enterPrivatePage) return <PageLoading />;
   return (

@@ -103,8 +103,8 @@ export default function Opportunity() {
             </div>
           </div>
           <img
-            src="/drives/holiday-collection.webp"
-            alt="Three white cars with red bows framed by snowy evergreens"
+            src="/drives/midnight-fleet.webp"
+            alt="Three white vehicles beneath golden New Year’s fireworks over the city skyline"
           />
         </section>
         <section id="paths" className="dc-wrap dp-section">

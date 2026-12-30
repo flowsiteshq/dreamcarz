@@ -180,12 +180,12 @@
   }
   .dc-access-photo {
     width: 100%;
-    height: clamp(119px, 35vw, 175px);
+    height: clamp(139px, 45vw, 213px);
     min-height: 0;
     border-radius: 18px;
   }
   .dc-access-photo img {
-    object-position: 54% 21%;
+    object-position: 50% 27%;
   }
   .dc-access-panel {
     max-width: none;

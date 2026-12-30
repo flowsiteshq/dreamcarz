@@ -1,3 +1,4 @@
+import { celebrateStart } from "@/lib/startFireworks";
 import "../pages/fleet.css";
 import { withVehiclePreferences } from "@/lib/vehiclePreferences";
 import { ComingSoonPhoto } from "@/components/ComingSoonPhoto";
@@ -33,6 +34,7 @@ export type InventoryVehicle = {
   color: string;
   type: string;
   image: string;
+  representativeImage?: boolean;
   availability?: "confirmed" | "coming-soon";
 };
 
@@ -96,6 +98,7 @@ export function VehicleExperienceDialog({
     : "Reserve your vehicle";
 
   const beginTransaction = (transactionType: "rental" | "purchase") => {
+    celebrateStart();
     const plan = membershipPlan?.name.toLowerCase();
     const destination = withVehiclePreferences(
       `/dashboard/transactions?intent=${transactionType}&vehicle=${encodeURIComponent(vehicle.id)}${plan ? `&plan=${encodeURIComponent(plan)}` : ""}`,
@@ -194,7 +197,10 @@ export function VehicleExperienceDialog({
                     className="w-full"
                   />
                 ) : (
-                  <img src={vehicle.image} alt={fullName} />
+                  <>
+                    <img src={vehicle.image} alt={fullName} />
+                    {vehicle.representativeImage && <small className="dc-model-image">Representative image</small>}
+                  </>
                 )}
               </div>
               <div className="dc-vd-copy">

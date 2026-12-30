@@ -52,7 +52,7 @@ export default function AssociateEnroll() {
   if (!isAuthenticated)
     return (
       <AccessFrame
-        image="/drives/holiday-keys.webp"
+        image="/drives/midnight-keys.webp"
         title={
           <>
             Become an <em>Associate.</em>
@@ -70,7 +70,7 @@ export default function AssociateEnroll() {
   if (enrollment?.status === "active")
     return (
       <AccessFrame
-        image="/drives/winter-welcome.webp"
+        image="/drives/midnight-keys.webp"
         title={
           <>
             Welcome to <em>DreamCarz Leverage.</em>

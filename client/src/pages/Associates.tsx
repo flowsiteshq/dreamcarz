@@ -354,7 +354,7 @@ function HomeMode({
   return (
     <>
       <section className="dp-associate-banner">
-        <img src="/drives/winter-welcome.webp" alt="" />
+        <img src="/drives/midnight-keys.webp" alt="" />
         <div>
           <p className="dc-eyebrow">DreamCarz Leverage</p>
           <h1 className="dc-title">
@@ -897,7 +897,7 @@ function LoadingScreen() {
 function AssociateAccessScreen({ onContinue, onEnroll, restricted = false }: { onContinue: () => void; onEnroll: () => void; restricted?: boolean }) {
   return (
     <AccessFrame
-      image="/drives/winter-welcome.webp"
+      image="/drives/midnight-keys.webp"
       title={
         restricted ? (
           <>

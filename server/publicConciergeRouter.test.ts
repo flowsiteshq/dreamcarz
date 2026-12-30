@@ -100,7 +100,35 @@ describe("public DreamCarz concierge", () => {
     expect(result.source).toBe("confirmed_inventory");
     expect(result.answer).toContain("We have sedans and SUVs");
     expect(result.answer).toContain("Rogue");
-    expect(result.recommendedVehicleIds.length).toBe(17);
+    expect(result.answer).toContain("Jetta");
+    expect(result.recommendedVehicleIds).toHaveLength(18);
+    expect(result.recommendedVehicleIds).toContain("2018-volkswagen-jetta-gray");
+    expect(invokeLLM).not.toHaveBeenCalled();
+  });
+
+  it.each(["VW Jetta", "Jetta", "How much to rent the 2018 Volkswagen Jetta?"])("finds the Maryland rental for %s", async question => {
+    const result = await appRouter.createCaller(guestContext as never).concierge.publicGuide({ question });
+    expect(result).toMatchObject({ intent: "rental", vehicleClass: "sedan", recommendedVehicleIds: ["2018-volkswagen-jetta-gray"], marketEstimate: null });
+    expect(result.answer).toContain("gray 2018 Volkswagen Jetta");
+    expect(result.answer).toContain("Lanham, Maryland");
+    expect(result.answer).toContain("$49.00 per day plus $0.49 per mile");
+    expect(invokeLLM).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["What is the weekly rate?", "$49.00", "$343.00"],
+    ["How much for 7 days with 100 miles a day?", "$59.00", "$413.00"],
+    ["How much for 3 days with unlimited mileage?", "$69.00", "$297.00"],
+    ["What would 4 days cost?", "$49.00", "4-day quote"],
+  ])("uses the Jetta rental plan for a selected vehicle query, %s", async (question, daily, subtotal) => {
+    const result = await appRouter.createCaller(guestContext as never).concierge.publicGuide({
+      question,
+      context: { customerIntent: "rental", selectedVehicleId: "2018-volkswagen-jetta-gray", vehicleType: "sedan", customerStatus: "guest", authenticationStatus: "guest", onboardingStage: "dates", reservationStatus: "in_progress" },
+    });
+    expect(result.marketEstimate).toBeNull();
+    expect(result.answer).toContain(daily + " per day");
+    expect(result.answer).toContain(subtotal);
+    expect(result.answer).toContain("confirm availability");
     expect(invokeLLM).not.toHaveBeenCalled();
   });
 

@@ -2,7 +2,7 @@
   "id": "/", "name": "DreamCarz", "short_name": "DreamCarz",
   "description": "Find a vehicle, manage your rental and review payments.",
   "start_url": "/", "scope": "/", "display": "standalone",
-  "theme_color": "#10151f", "background_color": "#ffffff",
+  "theme_color": "#080d1b", "background_color": "#080d1b",
   "icons": [
     {"src":"/favicon-192x192.png","sizes":"192x192","type":"image/png"},
     {"src":"/dreamcarz-512.png","sizes":"512x512","type":"image/png"}

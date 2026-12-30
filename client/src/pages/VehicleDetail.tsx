@@ -1,3 +1,5 @@
+import { assignedPickup } from "@shared/vehiclePickup";
+import { celebrateStart } from "@/lib/startFireworks";
 import { useState } from "react";
 import {
   ArrowRight,
@@ -63,6 +65,9 @@ export default function VehicleDetail() {
                 alt={`${vehicle.year} ${vehicle.make} ${vehicle.model} in ${vehicle.color}`}
                 fetchPriority="high"
               />
+              {"representativeImage" in vehicle && vehicle.representativeImage && (
+                <small className="dc-model-image">Representative image</small>
+              )}
               <span>
                 <Maximize2 size={15} /> View full vehicle
               </span>
@@ -77,7 +82,9 @@ export default function VehicleDetail() {
               </h1>
               <p className="dc-vehicle-location">
                 <MapPin size={17} />{" "}
-                {location
+                {assignedPickup(vehicle.id)
+                  ? `Maryland pickup only · ${location}`
+                  : location
                   ? `Requested pickup at ${location}`
                   : `Pickup in ${requestLocation}`}
               </p>
@@ -118,6 +125,7 @@ export default function VehicleDetail() {
               </div>
               <div className="dc-vehicle-actions">
                 <Link
+                  onClick={celebrateStart}
                   href={withVehiclePreferences(
                     `/get-started?program=rent-to-own&vehicle=${encodeURIComponent(vehicle.id)}`,
                     query,

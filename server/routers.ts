@@ -1,3 +1,4 @@
+import { assignedPickup, matchesPickup } from "../shared/vehiclePickup";
 import { sql } from "drizzle-orm";
 import { conditionInspectionsRouter, hasCompletedConditionReport } from "./conditionInspectionsRouter";
 import { agreementContentToken, drawnAgreementHash, makeSignedAgreementPdf } from "./signedAgreementPdf";
@@ -1070,11 +1071,46 @@ export const appRouter = router({
         // Resolve a named model from verified inventory before attempting generic LLM guidance.
         // A visitor saying "Ford Taurus" has selected a vehicle, not requested a new discovery question.
         const normalizedVehicleQuery = input.question.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+        const requestedDaysMatch = input.question.match(/\b(?:for\s+)?(\d{1,2})\s*(?:day|days)\b/i);
+        const requestedDays = requestedDaysMatch ? Number(requestedDaysMatch[1]) : null;
+        const asksForCost = /\b(?:how much|cost|price|pricing|rate|total|estimate|quote)\b/i.test(input.question);
+        const jettaId = "2018-volkswagen-jetta-gray";
         const modelMatches = inventory.filter(vehicle => {
+          if (vehicle.vehicleId === jettaId) return /\bjetta\b/.test(normalizedVehicleQuery);
           const words = vehicle.vehicleName.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(/\s+/);
           const modelWords = words.filter(word => !/^\d{4}$/.test(word) && !["gray", "black", "white", "silver", "blue", "red"].includes(word));
           return modelWords.length >= 2 && normalizedVehicleQuery.includes(modelWords.join(" "));
         });
+        // Use the published rental rate and mileage terms before considering market comparisons.
+        const jettaSelected = modelMatches.length === 1 && modelMatches[0].vehicleId === jettaId;
+        const jettaFollowUp = !modelMatches.length && input.context?.selectedVehicleId === jettaId &&
+          (asksForCost || /\b(?:rates|prices|daily|weekly|per day|unlimited|limited mileage)\b/i.test(input.question));
+        if ((jettaSelected || jettaFollowUp) && input.context?.customerIntent !== "purchase" &&
+          !/\b(?:buy|purchase|financ(?:e|ing)|subscription|subscribe|monthly)\b/i.test(input.question)) {
+          const vehicle = APPROVED_TRANSACTION_VEHICLES[jettaId];
+          const plan = /\bunlimited\b/i.test(input.question) ? "unlimited"
+            : /\b(?:limited mileage|100[ -]?miles?)\b/i.test(input.question) ? "hundred" : "zero";
+          const days = requestedDays || (/\b(?:weekly|a week|one week|1 week)\b/i.test(input.question) ? 7 : 1);
+          const estimate = publishedRentalEstimate(vehicle.vehicleName, plan, new Date(0), new Date(days * 86_400_000));
+          if (estimate) {
+            const mileage = estimate.mileageTerms.excessMileCents;
+            const usage = plan === "zero" ? ` plus ${formatUsdFromCents(mileage)} per mile`
+              : plan === "hundred" ? ` with 100 miles per day and ${formatUsdFromCents(mileage)} per extra mile` : "";
+            const subtotal = days === 1 ? "" : estimate.chartTotalCents === null
+              ? ` Ask our team for a ${days}-day quote.`
+              : ` For ${days} days, the rental subtotal is ${formatUsdFromCents(estimate.chartTotalCents)}${days === 3 ? " including the three-day surcharge" : ""}.`;
+            return {
+              answer: `The gray ${vehicle.vehicleName} is listed for pickup in Lanham, Maryland. ${estimate.planLabel} is ${formatUsdFromCents(estimate.dailyRateCents)} per day${usage}.${subtotal} DreamCarz will confirm availability and the final total before booking.`,
+              intent: "rental" as const,
+              vehicleClass: "sedan" as const,
+              nextPrompt: "Would you like to check pickup dates?",
+              recommendedVehicleIds: [jettaId],
+              source: "vehicle_model_selection" as const,
+              marketEstimate: null,
+              waitlistVehicleId: null,
+            };
+          }
+        }
         if (modelMatches.length === 1) {
           const vehicle = modelMatches[0];
           return {
@@ -1144,9 +1180,6 @@ export const appRouter = router({
             waitlistVehicleId: null,
           };
         }
-        const requestedDaysMatch = input.question.match(/\b(?:for\s+)?(\d{1,2})\s*(?:day|days)\b/i);
-        const requestedDays = requestedDaysMatch ? Number(requestedDaysMatch[1]) : null;
-        const asksForCost = /\b(?:how much|cost|price|pricing|rate|total|estimate|quote)\b/i.test(input.question);
         const vehicleRequest = resolveConciergeVehicleRequest(input.question, input.context?.vehicleType ?? null, input.conversation);
         const requestedListClass = vehicleRequest.vehicleClass;
         if (vehicleRequest.showAll && requestedListClass) {
@@ -1165,7 +1198,7 @@ export const appRouter = router({
             waitlistVehicleId: null,
           };
         }
-        if (asksForCost && requestedDays && input.context?.selectedVehicleId && isApprovedTransactionVehicle(input.context.selectedVehicleId)) {
+        if (asksForCost && requestedDays && input.context?.selectedVehicleId && input.context.selectedVehicleId !== jettaId && isApprovedTransactionVehicle(input.context.selectedVehicleId)) {
           const estimate = getBwiMarketRentalEstimate(input.context.selectedVehicleId, requestedDays);
           const selectedVehicle = APPROVED_TRANSACTION_VEHICLES[input.context.selectedVehicleId];
           const dailyText = estimate.isRange
@@ -1214,7 +1247,7 @@ export const appRouter = router({
         const asksAboutInventory = /\b(?:what\s+(?:do|type\s+of)\s+(?:cars|vehicles?)\s+do\s+you\s+have|what\s+vehicles?\s+do\s+you\s+have|which\s+vehicles?|inventory|show\s+me\s+(?:your\s+)?(?:cars|vehicles?)|what\s+cars\s+do\s+you\s+(?:have|offer))\b/i.test(input.question);
         if (asksAboutInventory) {
           return {
-            answer: "We have sedans and SUVs, including Malibu, Fusion, Taurus, LaCrosse, Impala, Traverse, Equinox, Rogue, Acadia, Enclave, and Tahoe. I can show you the best matches next.",
+            answer: "We have sedans and SUVs, including Jetta, Malibu, Fusion, Taurus, LaCrosse, Impala, Traverse, Equinox, Rogue, Acadia, Enclave, and Tahoe. I can show you the best matches next.",
             intent: "explore" as const,
             vehicleClass: null,
             nextPrompt: "Would you like to see sedans or SUVs first?",
@@ -1590,6 +1623,33 @@ export const appRouter = router({
   }),
 
   dreamcarzId: router({
+    // A staff-recorded vehicle request is separate from a customer's own
+    // preference or booking. Only return an approved fleet ID, never CRM text.
+    requestedVehicle: protectedProcedure.query(async ({ ctx }) => {
+      const db = await getDb();
+      if (!db) return null;
+      const [request] = await db.select({
+        summary: marketingLeadActivities.summary,
+        createdAt: marketingLeadActivities.createdAt,
+      }).from(marketingLeads)
+        .innerJoin(marketingLeadActivities, eq(marketingLeadActivities.marketingLeadId, marketingLeads.id))
+        .where(and(
+          eq(marketingLeads.linkedUserId, ctx.user.id),
+          eq(marketingLeads.primarySource, "manual"),
+          inArray(marketingLeads.stage, ["new", "contacted", "qualified"]),
+          eq(marketingLeadActivities.actorType, "administrator"),
+          eq(marketingLeadActivities.eventType, "stage_updated"),
+          like(marketingLeadActivities.summary, "Requested vehicle:%")
+        )).orderBy(desc(marketingLeadActivities.createdAt), desc(marketingLeadActivities.id)).limit(1);
+      if (!request) return null;
+      const vehicle = confirmedInventory.find(car =>
+        request.summary.startsWith(`Requested vehicle: ${car.year} ${car.make} ${car.model} · ${car.color}. Fleet ID ${car.id}. `) &&
+        request.summary.endsWith("Pending application and staff confirmation.")
+      );
+      if (!vehicle || !isApprovedTransactionVehicle(vehicle.id)) return null;
+      return { vehicleId: vehicle.id, requestedAt: request.createdAt };
+    }),
+
     ensure: protectedProcedure.mutation(async ({ ctx }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "DreamCarz ID is temporarily unavailable." });
@@ -2052,6 +2112,7 @@ export const appRouter = router({
       return db.transaction(async tx=>{
         const [app]=await tx.select().from(rentalApplications).where(and(eq(rentalApplications.userId,ctx.user.id),eq(rentalApplications.applicationType,"rent_to_own"))).limit(1).for("update");
         if(!app||app.currentStep!==5||!["in_progress","needs_attention"].includes(app.status)) throw new TRPCError({code:"PRECONDITION_FAILED",message:"Complete the application profile before saving your rental plan."});
+        if(!matchesPickup(input.vehicleId,app.pickupLocation)) throw new TRPCError({code:"BAD_REQUEST",message:"Choose Lanham, Maryland for pickup of this vehicle."});
         if(app.pickupDepositVehicle&&app.pickupDepositVehicle!==input.vehicleId) throw new TRPCError({code:"CONFLICT",message:"Use the vehicle already selected for your deposit."});
         const enrolled=await creditBuilderEnrolled(tx,ctx.user.id);
         const depositCents=(app.depositConsentAt||app.pickupDepositMethod||app.depositHoldVerifiedAt||app.depositCheckoutSku)
@@ -2188,6 +2249,7 @@ export const appRouter = router({
             if ((existing[0].depositCheckoutSku || existing[0].depositHoldVerifiedAt) && input.insuranceChoice && input.insuranceChoice !== existing[0].insuranceChoice) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Contact DreamCarz to change insurance after starting a card authorization." });
           }
           const savedPlan=readApplicationRentalPlan(existing[0].rentalPlanSnapshot);
+          if (savedPlan && !matchesPickup(savedPlan.vehicleId, input.pickupLocation)) throw new TRPCError({code:"BAD_REQUEST",message:"This vehicle is listed for pickup in Lanham, Maryland."});
           const changedInsurance = Boolean(savedPlan && input.insuranceChoice && input.insuranceChoice!==existing[0].insuranceChoice);
           if(changedInsurance && existing[0].agreementStatus==="signed") throw new TRPCError({code:"CONFLICT",message:"Contact DreamCarz to change insurance on your signed rental plan."});
           await db
@@ -2463,7 +2525,7 @@ export const appRouter = router({
         const choice = input.pickupDeposit;
         if (choice) {
           const rentalPlan=readApplicationRentalPlan(application.rentalPlanSnapshot);
-          if (input.applicationType !== "rent_to_own" || (rentalPlan && rentalPlan.vehicleId!==choice.vehicle) || !eligiblePickupVehicle(choice.vehicle) || application.currentStep !== 5 ||
+          if (input.applicationType !== "rent_to_own" || (rentalPlan && rentalPlan.vehicleId!==choice.vehicle) || !eligiblePickupVehicle(choice.vehicle) || !matchesPickup(choice.vehicle, application.pickupLocation) || application.currentStep !== 5 ||
               application.depositConsentAt || application.depositCheckoutSku || application.depositHoldVerifiedAt || application.depositGatewayTransactionId ||
               (application.pickupDepositMethod && (application.pickupDepositMethod !== choice.method || application.pickupDepositVehicle !== choice.vehicle))) {
             throw new TRPCError({code:"CONFLICT",message:"Refresh your application and check the existing deposit before continuing."});
@@ -3009,6 +3071,10 @@ export const appRouter = router({
         if (!transaction) throw new TRPCError({ code: "NOT_FOUND", message: "Transaction not found." });
         if (transaction.transactionType !== "rental") throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Rental dates are available only for rental transactions." });
         if (transaction.currentStep !== "dates") throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Rental dates can be updated when the saved transaction is at the dates stage." });
+        const pickupBranch = assignedPickup(transaction.vehicleId);
+        if (input.pickupMethod === "pickup" && pickupBranch && input.pickupLocation !== pickupBranch) {
+          throw new TRPCError({code:"BAD_REQUEST",message:"Choose the Lanham, Maryland pickup location for this vehicle."});
+        }
         const values = { requestedStartAt: input.requestedStartAt, requestedEndAt: input.requestedEndAt, pickupMethod: input.pickupMethod, pickupLocation: input.pickupMethod === "pickup" ? input.pickupLocation ?? null : null, deliveryAddress: input.pickupMethod === "delivery" ? input.deliveryAddress ?? null : null, customerNotes: input.customerNotes ?? null };
         const existing = (await db.select({ id: transactionSchedules.id }).from(transactionSchedules).where(eq(transactionSchedules.transactionId, transaction.id)).limit(1))[0];
         if (existing) await db.update(transactionSchedules).set(values).where(eq(transactionSchedules.id, existing.id));

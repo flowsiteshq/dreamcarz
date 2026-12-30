@@ -43,10 +43,10 @@ export default function Pricing() {
       <main>
         <section className="dc-plan-hero dc-plan-pricing">
           <img
-            src="/drives/winter-rates.webp"
+            src="/drives/midnight-fleet.webp"
             alt=""
-            width={1942}
-            height={809}
+            width={1921}
+            height={819}
             fetchPriority="high"
           />
           <div className="dc-wrap">
@@ -93,7 +93,7 @@ export default function Pricing() {
                 <thead>
                   <tr>
                     {[
-                      "Vehicle class",
+                      "Class or model",
                       "Daily rate",
                       "Three-day total",
                       "Weekly total",

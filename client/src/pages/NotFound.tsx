@@ -28,8 +28,8 @@ export default function NotFound() {
           </div>
           <img
             className="w-full rounded-3xl"
-            src="/drives/winter-drive.webp"
-            alt="A white Chevrolet Traverse on a snowy mountain road"
+            src="/drives/midnight-drive.webp"
+            alt="A white Chevrolet Traverse passing the city skyline beneath golden fireworks"
           />
         </div>
       </main>
