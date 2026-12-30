@@ -93,7 +93,7 @@ export default function Pricing() {
                 <thead>
                   <tr>
                     {[
-                      "Vehicle class",
+                      "Class or model",
                       "Daily rate",
                       "Three-day total",
                       "Weekly total",

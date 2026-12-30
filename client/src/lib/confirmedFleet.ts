@@ -17,6 +17,7 @@ export const confirmedInventory = [
   { id: "2020-buick-enclave-black", estimatedCashValueCents: 1_390_000, year: 2020, make: "Buick", model: "Enclave", color: "Black", type: "SUV", access: "elite", availability: "confirmed" as const, image: "/fleet/2020-buick-enclave-black.webp" },
   { id: "2017-chevrolet-tahoe-gray", estimatedCashValueCents: 1_840_000, year: 2017, make: "Chevrolet", model: "Tahoe", color: "Gray", type: "SUV", access: "elite", availability: "confirmed" as const, image: "/fleet/2017-chevrolet-tahoe-gray.webp" },
   { id: "2019-chevrolet-impala-silver", estimatedCashValueCents: 1_130_000, year: 2019, make: "Chevrolet", model: "Impala", color: "Silver", type: "Sedan", access: "entry", availability: "confirmed" as const, image: "/fleet/2019-chevrolet-impala-silver.webp" },
+  { id: "2018-volkswagen-jetta-gray", estimatedCashValueCents: null, year: 2018, make: "Volkswagen", model: "Jetta", color: "Gray", type: "Sedan", access: "entry", availability: "confirmed" as const, image: "/fleet/2018-volkswagen-jetta-gray.webp", representativeImage: true },
 ] as const;
 
 // Confirmed pilot acquisition costs keyed by the exact catalog vehicle ID.

@@ -1,8 +1,9 @@
-import { rentalMileagePlans } from "@shared/rentalCheckout";
+import { jettaDailyCents, rentalMileagePlans } from "@shared/rentalCheckout";
 
 export const vehicleClasses = [
   { name: "Economy", baseCents: 2995 },
   { name: "Midsize", baseCents: 3995 },
+  { name: "Volkswagen Jetta", baseCents: jettaDailyCents },
   { name: "Full-size", baseCents: 4995 },
   { name: "Small SUV", baseCents: 5995 },
   { name: "Midsize SUV", baseCents: 6995 },
@@ -21,6 +22,7 @@ type RentalClass = (typeof vehicleClasses)[number]["name"];
 const modelClasses: Record<string, RentalClass> = {
   "Chevrolet Malibu": "Midsize",
   "Ford Fusion": "Midsize",
+  "Volkswagen Jetta": "Volkswagen Jetta",
   "Ford Taurus": "Full-size",
   "Buick LaCrosse": "Full-size",
   "Chevrolet Impala": "Full-size",

@@ -29,6 +29,7 @@ const confirmedVehicleNames = new Set([
   "2019 Chevrolet Malibu",
   "2015 Ford Taurus",
   "2020 Chevrolet Equinox",
+  "2018 Volkswagen Jetta",
 ]);
 
 function formatDate(value: string) {

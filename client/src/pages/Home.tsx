@@ -1,3 +1,4 @@
+import { assignedPickup } from "@shared/vehiclePickup";
 import { celebrateStart } from "@/lib/startFireworks";
 import { InstallDreamCarz } from "@/components/InstallDreamCarz";
 import { RTO_APPLICATION_POLICY } from "@shared/rentalOnboarding";
@@ -335,7 +336,7 @@ function Featured() {
           return (
             <Link key={v.id} className="dc-pick" href={"/vehicle?id=" + v.id}>
               <div className="dc-pick-img">
-                <span>{v.type}</span>
+                <span>{v.type}{"representativeImage" in v && v.representativeImage && " · Representative image"}</span>
                 <img
                   src={v.image}
                   loading="lazy"
@@ -351,6 +352,7 @@ function Featured() {
                     {rate ? (
                       <>
                         From <b>{dollars(rate.baseCents)}</b> / day
+                        {assignedPickup(v.id) && " · Lanham, MD"}
                       </>
                     ) : (
                       "Request rental rates"

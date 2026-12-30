@@ -34,6 +34,7 @@ export type InventoryVehicle = {
   color: string;
   type: string;
   image: string;
+  representativeImage?: boolean;
   availability?: "confirmed" | "coming-soon";
 };
 
@@ -196,7 +197,10 @@ export function VehicleExperienceDialog({
                     className="w-full"
                   />
                 ) : (
-                  <img src={vehicle.image} alt={fullName} />
+                  <>
+                    <img src={vehicle.image} alt={fullName} />
+                    {vehicle.representativeImage && <small className="dc-model-image">Representative image</small>}
+                  </>
                 )}
               </div>
               <div className="dc-vd-copy">

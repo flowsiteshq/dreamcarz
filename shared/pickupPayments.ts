@@ -16,7 +16,8 @@ const entryVehicles: readonly string[] = [
   "2020-chevrolet-equinox-black",
   "2017-ford-fusion-silver",
   "2017-buick-lacrosse-white",
-  "2019-chevrolet-impala-silver"
+  "2019-chevrolet-impala-silver",
+  "2018-volkswagen-jetta-gray",
 ];
 export function eligiblePickupVehicle(id?: string | null) {
   return !!id && entryVehicles.includes(id);

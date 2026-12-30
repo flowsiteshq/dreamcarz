@@ -9,7 +9,9 @@ export const rentalMileagePlans = [
 ] as const;
 export type RentalMileagePlan = typeof rentalMileagePlans[number]["id"];
 
+export const jettaDailyCents = 4900;
 const modelRates: Record<string, number> = {
+  "Volkswagen Jetta": jettaDailyCents,
   "Chevrolet Malibu":3995, "Ford Fusion":3995, "Ford Taurus":4995,
   "Buick LaCrosse":4995, "Chevrolet Impala":4995, "Chevrolet Equinox":5995,
   "Nissan Rogue":5995, "GMC Acadia":6995, "Chevrolet Traverse":6995,

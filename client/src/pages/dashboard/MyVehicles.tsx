@@ -1,3 +1,4 @@
+import { assignedPickup } from "@shared/vehiclePickup";
 import { VehicleRentalRate } from "@/components/VehicleRentalRate";
 import { ArrowRight, CircleCheck, ClipboardCheck, Info } from "lucide-react";
 import { Link } from "wouter";
@@ -69,7 +70,8 @@ export default function MyVehicles() {
                   {vehicle.model}
                 </h3>
                 <p className="mt-2 text-sm text-gray-500">
-                  Exterior: {vehicle.color}
+                  Exterior: {vehicle.color}{assignedPickup(vehicle.id) && " · Lanham, MD"}
+                  {"representativeImage" in vehicle && vehicle.representativeImage && " · Representative image"}
                 </p>
                 <VehicleRentalRate vehicle={vehicle} />
                 <p className="mt-3 text-xs font-semibold text-black underline underline-offset-4">

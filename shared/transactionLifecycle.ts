@@ -148,6 +148,10 @@ export const APPROVED_TRANSACTION_VEHICLES = {
   "2020-buick-enclave-black": { vehicleName: "2020 Buick Enclave", image: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663031545745/WTcVGAqmVazArBBX.png" },
   "2017-chevrolet-tahoe-gray": { vehicleName: "2017 Chevrolet Tahoe", image: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663031545745/CTgaDpgPRgxUhEIe.png" },
   "2019-chevrolet-impala-silver": { vehicleName: "2019 Chevrolet Impala", image: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663031545745/gzRvLaQjOrkVkUDO.png" },
+  "2018-volkswagen-jetta-gray": {
+    vehicleName: "2018 Volkswagen Jetta",
+    image: "/fleet/2018-volkswagen-jetta-gray.webp",
+  },
 } as const;
 
 export type ApprovedTransactionVehicleId = keyof typeof APPROVED_TRANSACTION_VEHICLES;

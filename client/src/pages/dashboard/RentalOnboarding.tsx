@@ -1,3 +1,4 @@
+import { assignedPickup, matchesPickup } from "@shared/vehiclePickup";
 import { DrawnSignaturePad, SignedAgreementDownload } from "@/components/DrawnSignaturePad";
 import { validDrawnSignature, type DrawnSignature } from "@shared/drawnSignature";
 import { eligiblePickupVehicle, isPickupMethod, methodLabel, pickupMethods, pickupLabels, type PickupMethod } from "@shared/pickupPayments";
@@ -135,13 +136,14 @@ function fieldError(condition: boolean, message: string) {
   return condition ? null : message;
 }
 
-function DepositVehicleGallery({value, locked, disabled, onSelect}: {
+function DepositVehicleGallery({value, locked, disabled, onSelect, location}: {
+  location: string;
   value: string;
   locked: boolean;
   disabled: boolean;
   onSelect: (id: string) => void;
 }) {
-  const vehicles = confirmedInventory.filter(v => eligiblePickupVehicle(v.id) && (!locked || v.id === value));
+  const vehicles = confirmedInventory.filter(v => eligiblePickupVehicle(v.id) && matchesPickup(v.id, location) && (!locked || v.id === value));
   return <fieldset disabled={disabled || locked} className="min-w-0">
     <legend className="mb-2 font-bold">{locked ? "Selected vehicle" : "Choose your vehicle"}</legend>
     <div className="dc-deposit-gallery">
@@ -151,7 +153,7 @@ function DepositVehicleGallery({value, locked, disabled, onSelect}: {
         <img src={v.image} alt="" width={320} height={240} decoding="async" />
         <span>
           <small>{v.year} · {v.color}</small>
-          <strong>{v.make} {v.model}</strong>
+          <strong>{v.make} {v.model}</strong>{assignedPickup(v.id) && <small>Lanham, MD</small>}
         </span>
       </label>)}
     </div>
@@ -210,7 +212,7 @@ function ApplicationRentalPlanPanel({application,selectedVehicleId,depositCents}
   useEffect(()=>{if(saved){setVehicleId(saved.vehicleId);setStartDate(saved.startDate);setDays(saved.days);setPlanId(saved.planId);setEditing(false);}else{setEditing(true);if(application?.requestedStartDate)setStartDate(application.requestedStartDate);}},[application?.rentalPlanSnapshot,application?.requestedStartDate]);
   const locked=application?.agreementStatus==="signed"&&!!saved;
   const existingVehicle=confirmedInventory.find(v=>v.id===(application?.pickupDepositVehicle||selectedVehicleId))?.id;
-  const vehicles=existingVehicle?confirmedInventory.filter(v=>v.id===existingVehicle):confirmedInventory;
+  const vehicles=confirmedInventory.filter(v=>(!existingVehicle||v.id===existingVehicle)&&matchesPickup(v.id,application?.pickupLocation));
   const vehicle=confirmedInventory.find(v=>v.id===vehicleId);
   const estimate=vehicle&&planId?applicationRentalPlanEstimate({vehicleId,vehicleName:vehicle.year+" "+vehicle.make+" "+vehicle.model,planId,startDate,days,insuranceDailyCents:application?.insuranceChoice==="needs_insurance"?RENT_TO_OWN_INSURANCE_DAILY_CENTS:0,depositCents}):null;
   const showSaved=!!saved&&(!editing||locked);
@@ -392,7 +394,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
         ? JSON.parse(application.preferredVehicleClasses)
         : [],
       rentalPurpose: application.rentalPurpose || "",
-      pickupLocation: application.pickupLocation || preferences.rentalPickup || blankForm.pickupLocation,
+      pickupLocation: assignedPickup(depositVehicle) ? blankForm.pickupLocation : application.pickupLocation || preferences.rentalPickup || blankForm.pickupLocation,
       requestedStartDate: application.requestedStartDate || preferences.start,
       requestedEndDate: application.requestedEndDate || (rentToOwn ? "" : preferences.end || ""),
     });
@@ -970,7 +972,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
                     </div>
                     <div className="grid sm:grid-cols-2 gap-4">
                       <div><label className={labelClass}>Primary vehicle use</label><select className={inputClass} value={form.rentalPurpose} onChange={event => updateForm("rentalPurpose", event.target.value)}><option value="">Select one</option><option>Weekend / lifestyle</option><option>Business travel</option><option>Special occasion</option><option>Daily transportation</option>{rentToOwn && <option>Rideshare</option>}<option>Extended rental</option></select></div>
-                      <div><label className={labelClass}>Preferred pickup location</label><div className="relative"><MapPin size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" /><select className={`${inputClass} pl-10`} value={form.pickupLocation} onChange={event => updateForm("pickupLocation", event.target.value)}><option>DreamCarz Maryland · 4500 Forbes Blvd, Lanham, MD 20706</option><option>DreamCarz Houston · Houston, TX</option><option>Delivery request · DMV area</option><option>Discuss with concierge</option></select></div></div>
+                      <div><label className={labelClass}>Preferred pickup location</label><div className="relative"><MapPin size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" /><select className={`${inputClass} pl-10`} value={form.pickupLocation} onChange={event => updateForm("pickupLocation", event.target.value)}><option>DreamCarz Maryland · 4500 Forbes Blvd, Lanham, MD 20706</option>{!assignedPickup(depositVehicle) && <option>DreamCarz Houston · Houston, TX</option>}<option>Delivery request · DMV area</option><option>Discuss with concierge</option></select></div></div>
                       <div><label className={labelClass}>Ideal start date</label><div className="relative"><CalendarDays size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" /><input className={`${inputClass} pl-10`} value={form.requestedStartDate} onChange={event => updateForm("requestedStartDate", event.target.value)} type="date" min={new Date().toISOString().slice(0, 10)} /></div></div>
                       {!rentToOwn && <div><label className={labelClass}>Ideal return date <span className="font-normal text-gray-400">(optional)</span></label><input className={inputClass} value={form.requestedEndDate} onChange={event => updateForm("requestedEndDate", event.target.value)} type="date" min={form.requestedStartDate || new Date().toISOString().slice(0, 10)} /></div>}
                     </div>
@@ -1009,7 +1011,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
                         <p className="mt-2 text-xs text-gray-600">Pickup options apply to entry-level vehicles only.</p>
                       </fieldset>}
                       {usingPickup ? <div className="mt-3 space-y-3 rounded-xl bg-gray-50 p-2 sm:p-4 text-sm">
-                        <DepositVehicleGallery value={depositVehicle} locked={Boolean(savedRentalPlan?.vehicleId || selectedVehicleId || savedMethod)}
+                        <DepositVehicleGallery location={form.pickupLocation} value={depositVehicle} locked={Boolean(savedRentalPlan?.vehicleId || selectedVehicleId || savedMethod)}
                           disabled={saveDraft.isPending || submitApplication.isPending} onSelect={setVehicleChoice} />
                         {application.pickupDepositReceivedAt ? <strong>Deposit received via {methodLabel(depositMethod)}.</strong> : <>
                         <p className="font-semibold">{holdDisplay} due at pickup via {methodLabel(depositMethod)}</p>

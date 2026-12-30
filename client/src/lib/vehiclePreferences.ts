@@ -1,4 +1,4 @@
-const lanham = "4500 Forbes Blvd, Lanham, MD 20706";
+import { assignedPickup, lanhamPickup as lanham } from "@shared/vehiclePickup";
 const houston = "Houston, TX";
 const purchaseTimes = ["As soon as possible", "Within a month", "Later"];
 type SearchMode = "rent" | "buy" | "rent-to-own";
@@ -33,7 +33,7 @@ export function vehiclePreferences(
     program === "rent" || program === "buy" || program === "rent-to-own"
       ? program
       : "";
-  const pickup = query.get("location");
+  const pickup = assignedPickup(query.get("vehicle") || query.get("id")) || query.get("location");
   const location =
     pickup === "Lanham, MD" || pickup === lanham
       ? lanham
@@ -71,7 +71,9 @@ export function withVehiclePreferences(
 ) {
   const { location, start, end, timing } = vehiclePreferences(query);
   const preferences = new URLSearchParams();
-  if (location) preferences.set("location", location);
+  const vehicleId = new URLSearchParams(destination.split("?")[1]).get("vehicle");
+  const pickup = assignedPickup(vehicleId) || location;
+  if (pickup) preferences.set("location", pickup);
   const first = target === "buy" ? timing : start;
   if (first) preferences.set("start", first);
   if (target === "rent" && end) preferences.set("end", end);
