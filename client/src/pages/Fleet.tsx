@@ -1,3 +1,4 @@
+import { celebrateStart } from "@/lib/startFireworks";
 import { useState } from "react";
 import { Link, useSearchParams } from "wouter";
 import {
@@ -142,6 +143,7 @@ function VehicleCard({
           <div className="dc-fleet-paths">
             <Link
               aria-label="Request rent-to-own"
+              onClick={celebrateStart}
               href={withVehiclePreferences(
                 `/get-started?program=rent-to-own&vehicle=${encodeURIComponent(vehicle.id)}`,
                 query,

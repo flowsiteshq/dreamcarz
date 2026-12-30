@@ -1,3 +1,4 @@
+import { celebrateStart } from "@/lib/startFireworks";
 import { RTO_APPLICATION_POLICY } from "@shared/rentalOnboarding";
 import CreditBuilderCallout from "@/components/CreditBuilderCallout";
 import { RentalCreditCallout } from "@/components/RentalCreditCallout";
@@ -92,7 +93,7 @@ export default function RentToOwn() {
               </li>
             </ul>
             <div className="dc-plan-links">
-              <Link href="/get-started?program=rent-to-own" className="dc-btn">
+              <Link onClick={celebrateStart} href="/get-started?program=rent-to-own" className="dc-btn">
                 Apply for a vehicle <ArrowRight size={18} aria-hidden />
               </Link>
               <Link href="/fleet?mode=rent-to-own" className="dc-plan-link">
@@ -122,7 +123,7 @@ export default function RentToOwn() {
             <div>
               <h2>Before you apply</h2>
               <Link
-                href="/get-started?program=rent-to-own"
+                onClick={celebrateStart} href="/get-started?program=rent-to-own"
                 className="dc-btn dc-dark"
               >
                 Apply for a vehicle <ArrowRight aria-hidden size={18} />

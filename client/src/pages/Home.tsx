@@ -1,3 +1,4 @@
+import { celebrateStart } from "@/lib/startFireworks";
 import { InstallDreamCarz } from "@/components/InstallDreamCarz";
 import { RTO_APPLICATION_POLICY } from "@shared/rentalOnboarding";
 import Footer from "@/components/Footer";
@@ -46,7 +47,7 @@ function NewYearShowcase() {
           New year. <em>New keys.</em>
         </h1>
         <div className="dc-midnight-actions">
-          <Link className="drive-action" href="/fleet">
+          <Link onClick={celebrateStart} className="drive-action" href="/fleet">
             Explore vehicles <ArrowRight />
           </Link>
           <a className="drive-more" href="#why-choose">
@@ -429,7 +430,7 @@ export default function Home() {
 <p className="eyebrow">DreamCarz Rent to Own</p>
 <h2 id="program-purpose-title">Rent with <span>a purpose.</span></h2>
 <p className="program-message">Start 2027 behind the wheel in Houston or Lanham. With Rent to Own, up to 50% of eligible rental payments may count toward a future lease under your written agreement.</p>
-<div className="actions"><Link className="btn primary" href="/get-started?program=rent-to-own">Apply now</Link><Link className="btn ghost" href="/concierge">Ask our AI Concierge</Link></div>
+<div className="actions"><Link onClick={celebrateStart} className="btn primary" href="/get-started?program=rent-to-own">Apply now</Link><Link className="btn ghost" href="/concierge">Ask our AI Concierge</Link></div>
 <div className="pills"><span>No credit check to apply for Rent-to-Own</span><span>Build your TrustScore™</span><span>Earn toward ownership</span></div>
 </div></section>
           <div className="strip"><div className="wrap">
@@ -504,7 +505,7 @@ export default function Home() {
           <div><h2>See it in person.</h2><p>Schedule a visit or <Link href="/concierge">ask our concierge</Link> for help choosing a car.</p></div>
           <Link className="drive-action" href="/appointments">Book a visit <ArrowUpRight /></Link>
         </section>
-        <div className="dc-purpose dc-program-content"><section className="final"><div className="wrap"><h2>Don't just rent.<br/>Build your future.</h2><p>Dream Carz is about giving you a meaningful opportunity to move forward — one payment, one mile, one goal at a time.</p><div className="actions"><a className="btn primary" href="/get-started?program=rent-to-own">Start your journey</a><a className="btn light concierge-trigger"  data-topic="general" href="/concierge">Get personal guidance</a></div></div></section>
+        <div className="dc-purpose dc-program-content"><section className="final"><div className="wrap"><h2>Don't just rent.<br/>Build your future.</h2><p>Dream Carz is about giving you a meaningful opportunity to move forward — one payment, one mile, one goal at a time.</p><div className="actions"><Link onClick={celebrateStart} className="btn primary" href="/get-started?program=rent-to-own">Start your journey</Link><a className="btn light concierge-trigger"  data-topic="general" href="/concierge">Get personal guidance</a></div></div></section>
 </div>
       </main>
       <Footer />

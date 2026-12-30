@@ -1,3 +1,4 @@
+import { celebrateStart } from "@/lib/startFireworks";
 import "../pages/fleet.css";
 import { withVehiclePreferences } from "@/lib/vehiclePreferences";
 import { ComingSoonPhoto } from "@/components/ComingSoonPhoto";
@@ -96,6 +97,7 @@ export function VehicleExperienceDialog({
     : "Reserve your vehicle";
 
   const beginTransaction = (transactionType: "rental" | "purchase") => {
+    celebrateStart();
     const plan = membershipPlan?.name.toLowerCase();
     const destination = withVehiclePreferences(
       `/dashboard/transactions?intent=${transactionType}&vehicle=${encodeURIComponent(vehicle.id)}${plan ? `&plan=${encodeURIComponent(plan)}` : ""}`,

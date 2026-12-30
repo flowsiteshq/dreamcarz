@@ -1,3 +1,4 @@
+import { saveFireworksBeforeReload } from "@/lib/startFireworks";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Redirect, Route, Switch, useLocation } from "wouter";
@@ -83,7 +84,10 @@ function Router() {
   const enterPrivatePage = /^\/(?:dashboard|admin|login|credit-builder)(?:\/|$)/i.test(path) &&
     Boolean((window as Window & { __adroll_loaded?: boolean }).__adroll_loaded);
   useEffect(() => {
-    if (enterPrivatePage) window.location.reload();
+    if (enterPrivatePage) {
+      saveFireworksBeforeReload();
+      window.location.reload();
+    }
   }, [enterPrivatePage]);
   if (enterPrivatePage) return <PageLoading />;
   return (

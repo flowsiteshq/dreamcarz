@@ -1,3 +1,4 @@
+import { celebrateStart } from "@/lib/startFireworks";
 import { withVehiclePreferences } from "@/lib/vehiclePreferences";
 import { saveAdvertisingLeadHandoff } from "@/lib/advertisingLeadHandoff";
 import { trpc } from "@/lib/trpc";
@@ -46,6 +47,7 @@ export default function GetStarted() {
             reference: result.reference,
             firstName: name,
           });
+          celebrateStart();
           setCompleted({
             firstName: name.trim().split(/\s+/)[0] || "there",
             reference: result.reference,

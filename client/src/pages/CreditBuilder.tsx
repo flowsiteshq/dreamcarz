@@ -1,3 +1,4 @@
+import { celebrateStart } from "@/lib/startFireworks";
 import { useState, type FormEvent } from "react";
 import {
   ArrowRight,
@@ -84,10 +85,10 @@ export default function CreditBuilder() {
                 payments. A credit score increase is not guaranteed.
               </p>
               <div className="mt-5 flex flex-wrap gap-3">
-                <Link href="/dashboard/rental-setup" className="dc-btn dc-dark">
+                <Link onClick={celebrateStart} href="/dashboard/rental-setup" className="dc-btn dc-dark">
                   Apply for a rental <ArrowRight size={17} aria-hidden />
                 </Link>
-                <Link href="/dashboard/rent-to-own-application" className="dc-btn dc-outline">
+                <Link onClick={celebrateStart} href="/dashboard/rent-to-own-application" className="dc-btn dc-outline">
                   Apply for rent-to-own <ArrowRight size={17} aria-hidden />
                 </Link>
               </div>

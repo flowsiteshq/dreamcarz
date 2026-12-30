@@ -1,3 +1,4 @@
+import { celebrateStart } from "@/lib/startFireworks";
 import { useState } from "react";
 import {
   ArrowRight,
@@ -118,6 +119,7 @@ export default function VehicleDetail() {
               </div>
               <div className="dc-vehicle-actions">
                 <Link
+                  onClick={celebrateStart}
                   href={withVehiclePreferences(
                     `/get-started?program=rent-to-own&vehicle=${encodeURIComponent(vehicle.id)}`,
                     query,
