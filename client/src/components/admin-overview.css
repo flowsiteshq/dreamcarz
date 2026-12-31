@@ -24,7 +24,7 @@
 .op-total>span {font-size:14px;font-weight:650;line-height:1.3;width:100%}
 .op-total>span svg:first-child {color:var(--op-red)}
 .op-total>span svg:last-child {color:#708095;margin-left:auto}
-.op-total strong {font-size:clamp(25px,3.1cqw,42px);line-height:1.18;letter-spacing:-.05em;padding-top:10px;margin-top:auto}
+.op-total strong {max-width:100%;overflow-wrap:anywhere;font-size:clamp(25px,3.1cqw,42px);line-height:1.18;letter-spacing:-.05em;padding-top:10px;margin-top:auto}
 .op-total small,.op-caption,.op-pages,.op-record small {color:var(--op-sub);font-size:12px;line-height:1.45}
 .op-total[data-alert=true] {background:#fff7f7;border-color:#f5d1d5}
 .op-total[data-alert=true] strong {color:var(--op-red)}
@@ -49,8 +49,8 @@
 .op-record small,.op-record strong {display:block}
 .op-record strong {font-size:14px;line-height:1.35;font-weight:680}
 .op-record small {margin-top:3px}
-.op-who {flex:1;min-width:0}
-.op-fact {max-width:45%;text-align:right}
+.op-who {flex:1;min-width:0;overflow-wrap:anywhere}
+.op-fact {max-width:45%;text-align:right;overflow-wrap:anywhere}
 .op-fact small {font-size:11px}
 .op-avatar {flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;font-weight:700;font-size:12px;background:#eaf0fd;color:#335085}
 .op-list li:nth-child(3n+2) .op-avatar {background:#f8ecef;color:#992741}

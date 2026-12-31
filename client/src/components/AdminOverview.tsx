@@ -73,7 +73,7 @@ export default function AdminOverview({onOpen}:{onOpen:Open}) {
     {overview.isError ? <div role="alert" className="op-warning">Dashboard data unavailable. <button onClick={reload}>Retry</button></div> :
       <div role="status" className="op-empty"><RefreshCw className="animate-spin" size={18}/> Loading customer and rental activity…</div>}
   </div>;
-  const group=selected ?? (data.recent.length ? "Customers" : data.requests.length ? "Applications" : data.signups.length ? "Signups" : "Customers");
+  const group=selected ?? (data.recent.length ? "Customers" : data.signups.length ? "Signups" : data.requests.length ? "Applications" : "Customers");
   const now=+new Date(data.asOf);
   const reports=ledger.isError ? undefined : ledger.data?.rows;
   const reportsByUser=new Map(reports?.map(r=>[r.userId,r] as const));
@@ -132,15 +132,26 @@ export default function AdminOverview({onOpen}:{onOpen:Open}) {
   const filtered=activity.filter(r=>filter==="All" ? r.rank!==9 : filter==="Past due" ? r.category==="Payments"&&r.late :
     filter==="Late returns" ? r.category==="Returns"&&r.late : filter===r.category)
     .sort((a,b)=>(a.rank??0)-(b.rank??0) || (a.date??0)-(b.date??0));
+  // Submissions are already sorted newest first. Show progress on a new
+  // account even when it has no transaction or approved application yet.
+  const latestRequest=new Map<number,(typeof data.requests)[number]>();
+  for (const request of data.requests) {
+    if (!latestRequest.has(request.userId)) latestRequest.set(request.userId,request);
+  }
   const people:Row[]=group==="Applications" ? data.requests.map(item=>({
     key:"request"+item.id, name:item.name, detail:typeName(item.type)+(item.vehicle?" · "+item.vehicle:""), secondary:stamp(item.at),
     badge:human(item.status),tone:item.status==="approved"?"green":item.review?"amber":"gray",open:()=>application(item.id)
   })) : (group==="Signups"?data.signups:data.recent).map(item=>{
     const report=reportsByUser.get(item.userId);
+    const request=item.status==="registered" ? latestRequest.get(item.userId) : undefined;
     const overdue=report?.status==="overdue", late=lateIds.has(item.userId);
     const open=()=>overdue ? payment(item.userId) : late ? transaction(lateReturns.find(row=>row.userId===item.userId)!.reference) :
       item.directory ? onOpen("admin-customers",{customerId:item.userId}) : item.applicationId ? application(item.applicationId) :
-      item.reference ? transaction(item.reference) : onOpen("admin-leads",{signupId:item.userId});
+      item.reference ? transaction(item.reference) : request ? application(request.id) : onOpen("admin-leads",{signupId:item.userId});
+    if (request && !overdue && !late) return {
+      key:"user"+item.userId,name:item.name,open,detail:[typeName(request.type)+" application",request.vehicle].filter(Boolean).join(" · "),
+      badge:human(request.status),secondary:stamp(item.joined),tone:request.review?"amber":request.status==="declined"?"gray":"blue",
+    };
     return {key:"user"+item.userId,name:item.name,open,detail:[typeName(item.type),item.vehicle].filter(Boolean).join(" · ") || (item.customer?"Customer account":"Website account"),
       secondary:stamp(item.joined), badge:overdue?usd(report.overdueCents)+" overdue":late?"Return overdue":human(item.status),
       tone:overdue||late?"red":item.status==="active_rental"||item.status==="approved"?"green":item.status==="completed"?"gray":"blue"};
@@ -173,7 +184,7 @@ export default function AdminOverview({onOpen}:{onOpen:Open}) {
         <div className="op-heading"><h3>Recent customers</h3><button type="button" onClick={()=>onOpen(group==="Applications"?"admin-reviews":group==="Signups"?"admin-leads":"admin-customers")}>{group==="Applications"?"Review queue":group==="Signups"?"Leads":"Directory"} <ArrowUpRight size={15}/></button></div>
         <div className="op-pills">{(["Customers","Applications","Signups"] as const).map(name=><button type="button" key={name} aria-pressed={group===name} onClick={()=>setSelected(name)}>{name}</button>)}</div>
         <p className="op-caption">{group==="Customers"?"Latest customer accounts by join date":group==="Applications"?"Rental and rent-to-own submissions":"All new accounts in the last 7 days"}</p>
-        <RecordList key={group} rows={people} avatars empty={group==="Customers"?"No converted or approved customers yet.":group==="Signups"?"No new signups in the last 7 days.":"No submitted applications."}/>
+        <RecordList key={group} rows={people} avatars empty={group==="Customers"?"No customers have been approved or converted yet. New registrations appear under Signups.":group==="Signups"?"No new signups in the last 7 days.":"No submitted applications."}/>
       </section>
       <section className="op-panel" ref={queue} tabIndex={-1} aria-label="Items to follow up">
         <div className="op-heading"><h3>Needs attention</h3><span className="op-counter">{filtered.length}</span></div>
