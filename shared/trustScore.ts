@@ -71,7 +71,7 @@ export function validateTrustLedger(ledger: TrustLedger, now = new Date()) {
   return Array.from(new Set(errors));
 }
 
-export function calculateTrustScore(ledger: TrustLedger | null, now = new Date()) {
+export function calculateTrustScore(ledger: TrustLedger | null, now = new Date(), includePaymentDetail = false) {
   const empty = { version: TRUST_SCORE_VERSION, score: null as number | null, exact: null as { numerator: string; denominator: string } | null, band: "Building history", paidWeeks: 0, streak: 0, onTimePercent: null as number | null, overdueDays: 0, overdueCents: 0, components: { onTime: 0, consistency: 0, history: 0, standing: 0 }, dueCents: 0, onTimeCents: 0, recentWeeks: 0, history: [] as { weekStart: string; dueCents: number; paidCents: number; onTimeCents: number; completed: boolean }[], flags: [] as string[], asOf: now.toISOString(), reconciledThrough: ledger?.reconciledThrough ?? null, reviewMilestones: { eighty: false, ninety: false, twentySixPaidWeeks: false, ownershipReviewPreview: false } };
   if (!ledger) return { ...empty, flags: ["NO_RECONCILED_RENTAL_LEDGER"] };
   const flags = validateTrustLedger(ledger, now);
@@ -96,7 +96,7 @@ export function calculateTrustScore(ledger: TrustLedger | null, now = new Date()
     if (instant(p.receivedAt) <= row.due) row.onTime += net;
   }
   const weeks = new Map<number, { due: number; paid: number; onTime: number; futureDue: boolean }>();
-  let overdueCents = 0, overdueDays = 0;
+  let overdueCents = 0, overdueDays = 0, oldestDue = Infinity;
   for (const o of ledger.obligations) {
     const row = rows.get(o.id); if (!row) continue;
     const dueDay = localDay(row.due, ledger.timezone), week = Math.floor((dueDay - anchor) / 7);
@@ -106,6 +106,7 @@ export function calculateTrustScore(ledger: TrustLedger | null, now = new Date()
     const paid = Math.min(row.paid, o.amountCents), onTime = Math.min(row.onTime, o.amountCents, paid);
     w.due += o.amountCents; w.paid += paid; w.onTime += onTime;
     if (paid < o.amountCents && row.due < coverage) {
+      oldestDue = Math.min(oldestDue, row.due);
       overdueCents += o.amountCents - paid; overdueDays = Math.max(overdueDays, Math.max(1, today - dueDay));
     }
   }
@@ -124,7 +125,9 @@ export function calculateTrustScore(ledger: TrustLedger | null, now = new Date()
   const recent = active.slice(-26);
   const dueCents = recent.reduce((n, [, w]) => n + w.due, 0), onTimeCents = recent.reduce((n, [, w]) => n + w.onTime, 0);
   const history = [...active].reverse().slice(0, 52).map(entry => ({ weekStart: dateString(anchor + entry[0] * 7), dueCents: entry[1].due, paidCents: entry[1].paid, onTimeCents: entry[1].onTime, completed: completeWeek(entry) }));
-  const base = { ...empty, asOf: ledger.reconciledThrough, paidWeeks, streak, overdueCents, overdueDays, dueCents, onTimeCents, recentWeeks: recent.length, history, flags };
+  // Keep the default customer response and stored score snapshots unchanged.
+  const base = { ...empty, asOf: ledger.reconciledThrough, paidWeeks, streak, overdueCents, overdueDays, dueCents, onTimeCents, recentWeeks: recent.length, history, flags,
+    ...(includePaymentDetail && Number.isFinite(oldestDue) ? { oldestOverdueAt: new Date(oldestDue).toISOString() } : {}) };
   if (!dueCents) return { ...base, flags: [...flags, "NO_MATURED_OBLIGATIONS"] };
   const standing = overdueDays === 0 ? 10 : overdueDays <= 3 ? 7 : overdueDays <= 7 ? 3 : 0;
   // Common denominator 52 * due: exact thresholds and floor for presentation.

@@ -19,6 +19,7 @@ import { readRentalEstimate } from "../shared/rentalCheckout";
 import { applicationRentalPlanEstimate, readApplicationRentalPlan, formatApplicationRentalPlan } from "../shared/applicationRentalPlan";
 import { charlesRentalAgreementDraft, containsAgreementReviewMarkers } from "./charlesRentalAgreementDraft";
 import { formatRentalAgreementSchedule, substituteAgreementFields } from "./rentalAgreementSchedule";
+import { loadAdminOverview } from "./adminOverview";
 import { trustScoreRouter } from "./trustScoreRouter";
 import { creditReportingSimulationRouter } from "./creditReportingSimulationRouter";
 import { rentToOwnInsuranceReady } from "./rentToOwnInsuranceBilling";
@@ -441,12 +442,19 @@ export async function loadAdminAccountDirectory(db: NonNullable<Awaited<ReturnTy
     const owners = email ? emailOwners.get(email) : undefined;
     return owners?.size === 1 ? Array.from(owners)[0] : null;
   };
+  const transactionsByUser = new Map<number, typeof transactions>();
+  for (const transaction of transactions) {
+    const list = transactionsByUser.get(transaction.userId) ?? [];
+    list.push(transaction);
+    transactionsByUser.set(transaction.userId, list);
+  }
+  const convertedLeadIds = new Set(leads.filter(lead => lead.stage === "converted").map(accountForLead));
   const rows = accounts.map(account => {
-    const customerTransactions = transactions.filter(transaction => transaction.userId === account.id);
+    const customerTransactions = transactionsByUser.get(account.id) ?? [];
     const latestTransaction = customerTransactions[0];
     const staff = account.role === "admin" || staffIds.has(account.id);
     const converted = customerTransactions.some(transaction => ["active_rental", "return_pending", "settlement_pending", "completed"].includes(transaction.status))
-      || leads.some(lead => accountForLead(lead) === account.id && lead.stage === "converted");
+      || convertedLeadIds.has(account.id);
     return {
       id: account.id, name: account.profileName || account.name, email: account.email || account.profileEmail,
       profileEmail: account.profileEmail, phone: account.phone, role: account.role,
@@ -5504,6 +5512,14 @@ export const appRouter = router({
       return { applications, reservations, serviceReports: serviceReportsWithHistory };
     }),
 
+    dashboardOverview: adminProcedure.query(async ({ ctx }) => {
+      ctx.res.setHeader("Cache-Control", "private, no-store");
+      const db = await getDb();
+      if (!db) throw new TRPCError({code:"SERVICE_UNAVAILABLE",message:"Dashboard data is temporarily unavailable."});
+      const directory = await loadAdminAccountDirectory(db);
+      return loadAdminOverview(db, directory.rows);
+    }),
+
     commandCenter: protectedProcedure.query(async ({ ctx }) => {
       if (ctx.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN", message: "Administrator access is required." });
       const db = await getDb();
@@ -5861,7 +5877,7 @@ export const appRouter = router({
       }),
 
     customerDirectory: protectedProcedure
-      .input(z.object({ query: z.string().trim().max(120).optional(), page: z.number().int().min(1).default(1), pageSize: z.number().int().min(10).max(50).default(20) }).optional())
+      .input(z.object({ userId: z.number().int().positive().optional(), query: z.string().trim().max(120).optional(), page: z.number().int().min(1).default(1), pageSize: z.number().int().min(10).max(50).default(20) }).optional())
       .query(async ({ ctx, input }) => {
         if (ctx.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN", message: "Administrator access is required." });
         const db = await getDb();
@@ -5869,7 +5885,7 @@ export const appRouter = router({
         const pageSize = input?.pageSize ?? 20;
         if (!db) return { items: [], total: 0, page, pageSize, activeJourneyCount: 0 };
         const directory = await loadAdminAccountDirectory(db);
-        const rows = directory.rows.filter(account => !account.test && (account.staff || account.converted))
+        const rows = directory.rows.filter(account => !account.test && (account.staff || account.converted) && (input?.userId === undefined || account.id === input.userId))
           .map(({ transactions, profileEmail, phone, updatedAt, converted, test, ...account }) => account);
         const query = input?.query?.toLowerCase();
         const filtered = query ? rows.filter(row => [row.name, row.email, row.role, row.latestTransactionStatus].some(value => value?.toLowerCase().includes(query))) : rows;

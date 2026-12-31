@@ -38,9 +38,9 @@ export function CustomerTrustScorePanel() {
   return <TrustScoreDetails result={query.data.score} history={query.data.history}/>;
 }
 
-export function AdminTrustScorePanel() {
-  const [search, setSearch] = useState("");
-  const [customer, setCustomer] = useState<string | null>(null);
+export function AdminTrustScorePanel({ initialUserId }: { initialUserId?: number } = {}) {
+  const [search, setSearch] = useState(initialUserId?.toString() ?? "");
+  const [customer, setCustomer] = useState<string | null>(initialUserId?.toString() ?? null);
   const [source, setSource] = useState("");
   const [reason, setReason] = useState("");
   const [payload, setPayload] = useState("");

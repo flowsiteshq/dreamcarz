@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
-import { eq, and, desc, inArray, sql } from "drizzle-orm";
+import { eq, and, desc, inArray, isNull, max, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { rentalApplications, trustScoreImports, trustScoreSourceRefs, users } from "../drizzle/schema";
+import { customerProfiles, rentalApplications, trustScoreImports, trustScoreSourceRefs, userRoleAssignments, users } from "../drizzle/schema";
+import { isDashboardTestAccount, paymentAttention, type PaymentAttention } from "./dashboardBalances";
 import { calculateTrustScore, validateTrustLedger, TRUST_SCORE_TIMEZONES, type TrustLedger, type TrustScoreResult } from "../shared/trustScore";
 import { adminProcedure, protectedProcedure, router } from "./_core/trpc";
 import { getDb } from "./db";
@@ -39,6 +40,42 @@ async function getPreview(userId: number, admin = false) {
 
 export const trustScoreRouter = router({
   mine: protectedProcedure.query(({ ctx }) => getPreview(ctx.user.id)),
+  paymentAttention: adminProcedure.query(async ({ ctx }) => {
+    ctx.res.setHeader("Cache-Control", "private, no-store");
+    const db = await requireDb();
+    // Use the same latest-by-id rule as inspect. Join once per account so that
+    // prior imports and multiple role assignments cannot multiply balances.
+    const latest = db.select({ userId: trustScoreImports.userId, reportId: max(trustScoreImports.id).as("reportId") })
+      .from(trustScoreImports).groupBy(trustScoreImports.userId).as("latestReport");
+    const reports = await db.select({
+      userId: users.id, name: users.name, email: users.email, payload: trustScoreImports.payload,
+      profileName: customerProfiles.fullName, profileEmail: customerProfiles.email,
+    }).from(latest)
+      .innerJoin(trustScoreImports, eq(trustScoreImports.id, latest.reportId))
+      .innerJoin(users, eq(users.id, latest.userId))
+      .leftJoin(customerProfiles, eq(customerProfiles.userId, users.id))
+      .leftJoin(userRoleAssignments, and(eq(userRoleAssignments.userId, users.id),
+        isNull(userRoleAssignments.revokedAt), inArray(userRoleAssignments.role, ["administrator", "manager", "operations", "support"])))
+      .where(and(eq(users.role, "user"), isNull(userRoleAssignments.id)));
+    const asOf = new Date();
+    const rows: PaymentAttention[] = [];
+    for (const report of reports) {
+      if (isDashboardTestAccount(report.email, report.name) || isDashboardTestAccount(report.profileEmail, report.profileName)) continue;
+      const name = report.profileName?.trim() || report.name?.trim() || `Customer #${report.userId}`;
+      let ledger: TrustLedger | null = null;
+      try {
+        const parsed = ledgerSchema.safeParse(JSON.parse(report.payload));
+        if (parsed.success) ledger = parsed.data;
+      } catch {
+        // Keep a corrupt latest import visible for review without returning raw evidence.
+      }
+      rows.push(paymentAttention(report.userId, name, ledger, asOf));
+    }
+    const order = { overdue: 0, review: 1, current: 2 };
+    rows.sort((a, b) => order[a.status] - order[b.status] ||
+      (a.dueAt ?? "").localeCompare(b.dueAt ?? "") || a.userId - b.userId);
+    return { asOf, rows };
+  }),
   inspect: adminProcedure.input(z.object({ identifier: z.string().trim().min(1).max(320) })).query(async ({ input }) => {
     const db = await requireDb();
     const identifier = input.identifier;

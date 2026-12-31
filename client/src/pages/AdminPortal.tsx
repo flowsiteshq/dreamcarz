@@ -1,3 +1,4 @@
+import AdminOverview, { type DashboardFocus } from "@/components/AdminOverview";
 import AccountFrame, { AccountBrand } from "@/components/AccountFrame";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
@@ -94,92 +95,28 @@ function AdministratorLogin() {
           <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#a8832d]">Secure administrator access</p><h1 className="mt-2 text-3xl font-bold">{view === "signin" ? "Sign in to Admin" : view === "forgot" ? "Recover access" : "Request access"}</h1><p className="mt-3 text-sm leading-6 text-gray-500">{view === "signin" ? "Use your authorized DreamCarz administrator account." : view === "forgot" ? "Enter your administrator email to begin password recovery." : "Tell the super administrator who you are and why access is needed."}</p>{notice && <p role="status" className="mt-5 border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}{view === "signin" && <><button type="button" onClick={startGoogleSignIn} className="mt-7 flex h-12 w-full items-center justify-center gap-2 border border-gray-300 text-sm font-semibold hover:bg-gray-50"><span className="text-base font-bold">G</span> Continue with Google</button><div className="my-5 flex items-center gap-3 text-[10px] uppercase tracking-[0.14em] text-gray-400"><span className="h-px flex-1 bg-gray-200" />or use email<span className="h-px flex-1 bg-gray-200" /></div><form onSubmit={submit} noValidate><label className="block text-[11px] font-semibold uppercase tracking-wide text-gray-600">Email<input value={email} onChange={event => setEmail(event.target.value)} type="email" autoComplete="email" required placeholder="you@example.com" className={fieldClass} /></label><label className="mt-4 block text-[11px] font-semibold uppercase tracking-wide text-gray-600">Password<input value={password} onChange={event => setPassword(event.target.value)} type="password" autoComplete="current-password" required placeholder="Your password" className={fieldClass} /></label>{error && <p role="alert" className="mt-4 border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}<button type="submit" disabled={login.isPending} className="mt-6 flex h-12 w-full items-center justify-center gap-2 bg-black text-sm font-semibold text-white disabled:opacity-60">{login.isPending ? <Loader2 size={17} className="animate-spin" /> : "Sign in to Administrator portal"}<ChevronRight size={17} /></button></form><div className="mt-5 flex flex-wrap gap-3 justify-between text-sm"><button type="button" onClick={() => switchView("forgot")} className="font-semibold underline underline-offset-4">Forgot password?</button><button type="button" onClick={() => switchView("request")} className="font-semibold underline underline-offset-4">Request access</button></div></>}{view === "forgot" && <form onSubmit={submitForgot} className="mt-7" noValidate><label className="block text-[11px] font-semibold uppercase tracking-wide text-gray-600">Email<input value={email} onChange={event => setEmail(event.target.value)} type="email" required placeholder="you@example.com" className={fieldClass} /></label><button type="submit" disabled={requestPasswordReset.isPending} className="mt-6 h-12 w-full bg-black text-sm font-semibold text-white">{requestPasswordReset.isPending ? "Sending…" : "Send recovery instructions"}</button><button type="button" onClick={() => switchView("signin")} className="mt-5 w-full text-xs font-semibold underline underline-offset-4">Back to sign in</button></form>}{view === "request" && <form onSubmit={submitAccessRequest} className="mt-7" noValidate><label className="block text-[11px] font-semibold uppercase tracking-wide text-gray-600">Full name<input value={name} onChange={event => setName(event.target.value)} required placeholder="Your name" className={fieldClass} /></label><label className="mt-4 block text-[11px] font-semibold uppercase tracking-wide text-gray-600">Email<input value={email} onChange={event => setEmail(event.target.value)} type="email" required placeholder="you@example.com" className={fieldClass} /></label><label className="mt-4 block text-[11px] font-semibold uppercase tracking-wide text-gray-600">Reason<textarea value={reason} onChange={event => setReason(event.target.value)} rows={3} placeholder="What access do you need?" className="mt-2 w-full border border-gray-300 bg-white p-3 text-sm text-black outline-none focus:border-black" /></label><button type="submit" disabled={requestAdminAccess.isPending} className="mt-6 h-12 w-full bg-black text-sm font-semibold text-white">{requestAdminAccess.isPending ? "Submitting…" : "Submit access request"}</button><button type="button" onClick={() => switchView("signin")} className="mt-5 w-full text-xs font-semibold underline underline-offset-4">Back to sign in</button></form>}</div></section></div></main>;
 }
 
-function AdminPortalOverview({ onOpen }: { onOpen: (section: string) => void }) {
-  const fleet = trpc.operations.vehiclePassports.list.useQuery(undefined, { refetchOnWindowFocus: false });
-  const calendar = trpc.operations.fleetCalendar.useQuery(undefined, { refetchOnWindowFocus: false });
-  const queue = trpc.operations.getQueue.useQuery(undefined, { refetchOnWindowFocus: false });
-  const transactions = trpc.operations.transactionConsole.useQuery({ query: undefined }, { refetchOnWindowFocus: false });
-  const passports = fleet.data ?? [];
-  const calendarEntries = calendar.data ?? [];
-  const transactionRows = transactions.data ?? [];
-  const attention = passports.filter(item => ["inspection_due", "maintenance_due", "out_of_service"].includes(item.readinessStatus)).length;
-  const active = passports.filter(item => ["reserved", "active_rental"].includes(item.readinessStatus)).length;
-  const available = passports.filter(item => item.readinessStatus === "available").length;
-  const reviewCount = (queue.data?.applications ?? []).filter(item => ["submitted", "under_review", "needs_attention"].includes(item.status)).length + (queue.data?.reservations ?? []).filter(item => ["submitted", "under_review", "change_requested"].includes(item.status)).length + transactionRows.filter(item => ["manual_review", "verification_pending", "eligibility_review"].includes(item.status)).length;
-  const metrics = [
-    { label: "Tracked vehicles", value: passports.length, note: "Vehicle Passports", section: "admin-fleet", icon: Car, tone: "text-[#a87918]" },
-    { label: "Available", value: available, note: "Readiness status", section: "admin-fleet", icon: ShieldCheck, tone: "text-emerald-700" },
-    { label: "Reserved / active", value: active, note: "Current fleet movement", section: "admin-operations", icon: ClipboardCheck, tone: "text-blue-700" },
-    { label: "Needs attention", value: attention, note: "Inspection or service", section: "admin-maintenance", icon: AlertTriangle, tone: "text-amber-700" },
-    { label: "Manual reviews", value: reviewCount, note: "Human decision required", section: "admin-reviews", icon: Users, tone: "text-violet-700" },
-  ];
-
-  return <div className="dc-staff-overview">
-    <div className="dc-staff-metrics">
-      {metrics.map(metric => {
-        const Icon = metric.icon;
-        return (
-          <button type="button" key={metric.label} onClick={() => onOpen(metric.section)}>
-            <span><Icon size={19} className={metric.tone} />{metric.label}</span>
-            <strong>{metric.value}</strong>
-            <small>{metric.note}</small>
-          </button>
-        );
-      })}
-    </div>
-    <div className="dc-staff-columns">
-      <div>
-        <section className="dc-staff-activity">
-          <h3>Operations</h3>
-          <div>
-            <button type="button" onClick={() => onOpen("admin-operations")}><strong>{calendarEntries.length}</strong>Schedule windows</button>
-            <button type="button" onClick={() => onOpen("admin-rentals")}><strong>{transactionRows.length}</strong>Recorded journeys</button>
-            <button type="button" onClick={() => onOpen("admin-reviews")}><strong>{reviewCount}</strong>Review items</button>
-          </div>
-        </section>
-        <section className="dc-staff-quick">
-          <h3>Quick access</h3>
-          <div>
-            <button type="button" onClick={() => onOpen("admin-leads")}><UserPlus />Leads</button>
-            <button type="button" onClick={() => onOpen("admin-customers")}><Users />Customers</button>
-            <button type="button" onClick={() => onOpen("admin-fleet")}><Car />Fleet</button>
-            <button type="button" onClick={() => onOpen("admin-maintenance")}><Wrench />Maintenance</button>
-            <button type="button" onClick={() => onOpen("admin-dcp")}><FileText />DCP policies</button>
-            <button type="button" onClick={() => onOpen("admin-reviews")}><ClipboardCheck />Review queue</button>
-            <button type="button" onClick={() => onOpen("admin-roles")}><ShieldCheck />Users &amp; roles</button>
-            <button type="button" onClick={() => onOpen("admin-partners")}><Handshake />Partner directory</button>
-          </div>
-        </section>
-      </div>
-      <aside>
-        <h3>What needs attention?</h3>
-        <p>Review open items before approving payments, vehicle releases or provider actions.</p>
-        <button type="button" onClick={() => onOpen("admin-reviews")}>Review member queue<ChevronRight size={16}/></button>
-        <button type="button" onClick={() => onOpen("admin-fleet")}>Open fleet readiness<ChevronRight size={16}/></button>
-        <button type="button" onClick={() => onOpen("admin-dcp")}>Manage DCP policies<ChevronRight size={16}/></button>
-        <button type="button" onClick={() => onOpen("admin-partners")}>Partner directory<ChevronRight size={16}/></button>
-      </aside>
-    </div>
-  </div>;
-}
-
 export default function AdminPortal() {
   const { user, loading, isAuthenticated, logout } = useAuth();
   const [activeSection, setActiveSection] = useState(readAdminSection);
+  const [dashboardFocus, setDashboardFocus] = useState<DashboardFocus | undefined>();
   const activeLabel = adminLinks.find(item => item.id === activeSection)?.label;
 
-  const navigateTo = (id: string) => {
+  const navigateTo = (id: string, focus?: DashboardFocus) => {
     if (id === activeSection) return;
     const url = new URL(window.location.href);
     if (id === "admin-dashboard") url.searchParams.delete("section");
     else url.searchParams.set("section", id.slice(6));
-    window.history.pushState({}, "", url);
+    window.history.pushState({dashboardFocus:focus}, "", url);
+    setDashboardFocus(focus);
     setActiveSection(id);
     window.scrollTo(0, 0);
   };
 
   useEffect(() => {
-    const syncSection = () => setActiveSection(readAdminSection());
+    const syncSection = (event:PopStateEvent) => {
+      setDashboardFocus(event.state?.dashboardFocus);
+      setActiveSection(readAdminSection());
+    };
     window.addEventListener("popstate", syncSection);
     return () => window.removeEventListener("popstate", syncSection);
   }, []);
@@ -211,17 +148,17 @@ export default function AdminPortal() {
       <header className="dc-staff-heading">
         <div>
           <h2>{home ? <>Welcome back, <em>{user.name?.split(" ")[0] || "Administrator"}.</em></> : activeLabel}</h2>
-          {home && <p>Fleet readiness, customer activity and pending reviews.</p>}
+          {home && <p>Customer activity, payments and vehicle returns.</p>}
         </div>
         {!home && <button type="button" onClick={() => navigateTo("admin-dashboard")} className="dc-account-action">
           <ChevronRight size={16} className="rotate-180" />Back to overview
         </button>}
       </header>
-      {home ? <AdminPortalOverview onOpen={navigateTo} />
+      {home ? <AdminOverview onOpen={navigateTo} />
         : activeSection === "admin-fleet-pilot" ? <FleetPilot />
-        : activeSection === "admin-leads" ? <AdminLeads />
+        : activeSection === "admin-leads" ? <AdminLeads signupId={dashboardFocus?.signupId} />
         : activeSection === "admin-kai" ? <KaiSalesWorkspace />
-        : <AdminOperationsContent section={activeSection} onNavigate={navigateTo} />}
+        : <AdminOperationsContent section={activeSection} onNavigate={navigateTo} dashboardFocus={dashboardFocus} />}
     </main>
   </AccountFrame>;
 }
@@ -232,7 +169,8 @@ const stageName = (stage: LeadStage) => stage === "new_meta_lead" ? "New" : stag
 const leadSource = (source: string) => source === "meta_lead_ads" ? "Facebook / Instagram" : source === "facebook_landing_page" ? "Website" : source === "website_account" ? "Registered prospect" : "Manual";
 const leadDate = (value: Date | string | null | undefined) => value ? new Date(value).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }) : "—";
 
-function AdminLeads() {
+function AdminLeads({signupId}:{signupId?:number}) {
+  const [focusedId,setFocusedId]=useState(signupId);
   const utils = trpc.useUtils();
   const leads = trpc.metaLeadAds.adminLeadDirectory.useQuery(undefined, { refetchOnWindowFocus: true, refetchInterval: 30000 });
   const [search, setSearch] = useState("");
@@ -243,7 +181,8 @@ function AdminLeads() {
   const [page, setPage] = useState(1);
   const records = leads.data ?? [];
   const campaigns = Array.from(new Set(records.map(lead => lead.latestMetaAttribution?.campaignName || lead.latestMetaAttribution?.campaignId).filter((value): value is string => Boolean(value))));
-  const filtered = records.filter(lead => 
+  const filtered = records.filter(lead =>
+    (focusedId == null || lead.accountId===focusedId) &&
     (stage === "all" || (stage === "new" ? ["new", "new_meta_lead"].includes(lead.stage) : lead.stage === stage)) &&
     (source === "all" || lead.primarySource === source) &&
     (campaign === "all" || (lead.latestMetaAttribution?.campaignName || lead.latestMetaAttribution?.campaignId) === campaign) &&
@@ -266,6 +205,7 @@ function AdminLeads() {
   } });
   const field = "h-10 min-w-0 border border-gray-200 bg-white px-3 text-sm focus:border-black outline-none";
   return <div className="space-y-6">
+    {focusedId!=null && <p className="text-sm">Showing the selected signup. <button className="font-semibold underline" onClick={()=>setFocusedId(undefined)}>Show all leads</button></p>}
     <div className="flex flex-wrap items-center justify-between gap-3">
       <p className="text-sm text-gray-600">Manage advertising leads, registered prospects and application follow-ups.</p>
       <button type="button" onClick={() => void leads.refetch()} className="flex h-10 items-center gap-2 border border-gray-300 bg-white px-4 text-sm font-semibold"><RefreshCw size={15} className={leads.isFetching ? "animate-spin" : ""} /> Refresh</button>
