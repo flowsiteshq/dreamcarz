@@ -1,12 +1,14 @@
-import { creditBuilderDepositCents } from "../shared/creditBuilder";
 import { RTO_DEPOSIT_CENTS } from "../shared/rentalOnboarding";
 
 function field(xml: string, tag: string) {
   return xml.match(new RegExp(`<${tag}>([^<]*)</${tag}>`, "i"))?.[1]?.trim();
 }
 
+// Existing agreements and authorizations may already be locked at $200.
+// This validates a stored amount, never a customer-selected price.
+const LEGACY_RTO_DEPOSIT_CENTS = 20_000;
 export function validRentToOwnDepositCents(cents: number) {
-  return cents === RTO_DEPOSIT_CENTS || cents === creditBuilderDepositCents(RTO_DEPOSIT_CENTS, true);
+  return cents === RTO_DEPOSIT_CENTS || cents === LEGACY_RTO_DEPOSIT_CENTS;
 }
 
 /** The checkout product and the authorization must match the same consented amount. */

@@ -1,5 +1,5 @@
 import {eligiblePickupVehicle,pickupMethods,pickupLabels,type PickupMethod,pickupReference,methodLabel} from "@shared/pickupPayments";
-import { rentalQuoteSku, readRentalSaleQuote, readRentalEstimate } from "@shared/rentalCheckout";
+import { rentalDepositForPlan, rentalQuoteSku, readRentalSaleQuote, readRentalEstimate } from "@shared/rentalCheckout";
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 
@@ -34,6 +34,10 @@ export function TransactionQuoteManager({ detail }: { detail: any }) {
     </section>;
   }
   const estimate = t.transactionType === "rental" && readRentalEstimate(t.pricingSnapshot);
+  if (estimate && t.currentStep === "pricing" && t.paymentStatus === "pending" && !detail.quotes?.length &&
+      estimate.refundableDepositCents !== rentalDepositForPlan(estimate.planId)) {
+    return <p role="status" className="mt-4 text-sm font-medium text-amber-800">The saved deposit has changed. Ask the renter to save their mileage choice again, then refresh this transaction before issuing a quote or recording a payment.</p>;
+  }
   const canRecord = estimate && t.currentStep === "pricing" && t.paymentStatus === "pending" &&
     ["manual_review", "payment_pending"].includes(t.status) && t.agreementStatus === "draft" &&
     !detail.quotes?.length && !detail.agreements?.length && !t.cocardCheckoutAttemptToken && !t.paymentProviderTransactionId &&
@@ -52,7 +56,7 @@ const cashFields = [
   ["depositReceivedCents", "Deposit received"],
   ["totalPaidCents", "Total received"],
 ] as const;
-type DepositTreatment = "review" | "credit" | "adjusted";
+type DepositTreatment = "review" | "credit";
 
 function cashCents(value: string) {
   if (!/^\d{1,7}(?:\.\d{1,2})?$/.test(value)) return NaN;
@@ -114,7 +118,7 @@ function CashRental({ detail, estimate }: { detail: any; estimate: NonNullable<R
       <p>Rental contact {t.contactEmail} · Portal account {detail.customerEmail}</p>
       <p>{startAt} to {endAt} (UTC) · {s.pickupMethod} · {location}</p>
       <p>{estimate.planLabel} · {estimate.days} days · Estimated {formattedCurrency(estimate.dailyRateCents)}/day · Base {formattedCurrency(estimate.chartTotalCents)}</p>
-      <p>Estimated deposit {formattedCurrency(estimate.refundableDepositCents)} after a {formattedCurrency(estimate.depositReductionCents)} reduction</p>
+      <p>Estimated deposit {formattedCurrency(estimate.refundableDepositCents)}</p>
       <p>Insurer on file {insurer || "unspecified"} · Insurance {t.insuranceStatus} · Payment {t.paymentStatus} · Agreement {t.agreementStatus}</p>
     </div>
     <fieldset className="mt-4 space-y-3" disabled={record.isPending || record.isSuccess}>
@@ -140,7 +144,6 @@ function CashRental({ detail, estimate }: { detail: any; estimate: NonNullable<R
           <option value="">Select how to record the difference</option>
           <option value="review">Record the deposit received and flag the difference for staff review</option>
           <option value="credit">Use the estimated deposit and credit the excess to the customer</option>
-          {estimate.depositReductionCents > 0 && <option value="adjusted">Use the corrected standard deposit of {formattedCurrency(depositReceivedCents + estimate.depositReductionCents)} before the same reduction</option>}
         </select>
       </label>}
       <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={confirmed} disabled={!valid} onChange={event => setConfirmed(event.target.checked)}/>
@@ -164,7 +167,7 @@ function QuoteDraft({ detail }: { detail: any }) {
     const e = rental && readRentalEstimate(detail.transaction.pricingSnapshot);
     if (e) return [
       { lineType:"base_rental", label:"Rental · "+e.planLabel, amount:e.chartTotalCents == null ? "" : String(e.chartTotalCents/100), isConditional:false },
-      { lineType:"deposit_authorization", label:e.depositReductionCents ? "Refundable deposit ($100 reduction applied)" : "Refundable deposit (separate authorization)", amount:String(e.refundableDepositCents/100), isConditional:true },
+      { lineType:"deposit_authorization", label:"Refundable deposit (separate authorization)", amount:String(e.refundableDepositCents/100), isConditional:true },
     ];
     return [blankQuoteLine];
   });

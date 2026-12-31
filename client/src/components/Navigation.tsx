@@ -10,7 +10,7 @@ const links = [
   { href: "/concierge", label: "AI Concierge" },
   { href: "/fleet", label: "Vehicles" },
   { href: "/rent-to-own", label: "Rent to Own" },
-  { href: "/credit-builder", label: "Credit Builder" },
+  { href: "/credit-builder", label: "Credit Info" },
   { href: "/pricing", label: "Rental Rates" },
   { href: "/appointments", label: "Book a Visit" },
   { href: "/contact", label: "Contact" },

@@ -11,31 +11,29 @@ export default function CreditBuilderCallout() {
       <div className="dc-wrap dc-credit-promo-grid">
         <div>
           <p className="dc-eyebrow">
-            DreamCarz Credit Builder™
+            Rental payments
           </p>
           <h2 id="dc-credit-promo-title">
-            Lower your deposit
+            Where do your
             <br />
-            <em>by $100.</em>
+            <em>payments go?</em>
           </h2>
           <p>
-            Complete optional enrollment in your rental or rent-to-own
-            application before we issue your quote or you request a deposit
-            hold. Your rental rate stays the same.
+            Your written agreement explains which payments qualify for
+            ownership credits and how you can use them.
           </p>
           <Link href="/credit-builder" className="dc-btn dc-dark">
-            See how to enroll <ArrowUpRight size={19} />
+            Learn about credit reporting <ArrowUpRight size={19} />
           </Link>
         </div>
         <div className="dc-credit-promo-benefits">
           <article>
             <ChartNoAxesCombined aria-hidden />
             <div>
-              <h3>Choose whether to join</h3>
+              <h3>Build your DreamCarz TrustScore™</h3>
               <p>
-                To enroll, enter only the last four digits of your Social
-                Security number in the application. You can also skip enrollment
-                and continue with the standard deposit.
+                We use verified, on-time payments to track your payment
+                history with DreamCarz.
               </p>
             </div>
           </article>
@@ -44,16 +42,15 @@ export default function CreditBuilderCallout() {
             <div>
               <h3>Work toward ownership</h3>
               <p>
-                Eligible DreamCarz credits toward your future vehicle, subject
-                to your agreement.
+                Ask our team to review your progress and explain how much
+                credit you can apply toward a future vehicle.
               </p>
             </div>
           </article>
         </div>
         <p className="dc-credit-notice">
-          The $100 reduction applies to eligible deposits. Credit bureau
-          reporting is inactive and would require your separate consent.
-          A credit score increase is not guaranteed.
+          DreamCarz does not currently report rental payments to credit
+          bureaus. Reporting would require your separate consent.
         </p>
       </div>
     </section>

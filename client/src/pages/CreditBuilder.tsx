@@ -35,8 +35,7 @@ export default function CreditBuilder() {
         name,
         email,
         phone,
-        message:
-          "Please contact me about Credit Builder eligibility.",
+        message: "Please contact me about DreamCarz credit reporting updates.",
         topic: "credit_builder_priority",
         consentToContact: true,
       });
@@ -66,23 +65,21 @@ export default function CreditBuilder() {
                 DreamCarz Credit Builder™
               </p>
               <h1 className="dc-title">
-                Lower your deposit <em>by $100.</em>
+                Do rental payments <em>build credit?</em>
               </h1>
               <p>
-                Choose Credit Builder in your rental or rent-to-own application.
-                Complete enrollment before we issue your quote or you request
-                a deposit hold to reduce your eligible deposit by $100.
-                Your rental rate stays the same.
+                DreamCarz does not currently report rental payments to credit
+                bureaus. On-time payments can help build your DreamCarz
+                TrustScore™, which our team uses when reviewing your account.
               </p>
               <p>
-                Only drivers who join need to enter the last four digits of
-                their Social Security number. You can skip this step and
-                continue with the standard deposit.
+                You can apply for a rental or rent-to-own vehicle below.
+                Our team will confirm your deposit and payment terms before you sign.
               </p>
               <p className="dc-credit-disclosure">
-                <strong>Credit bureau reporting is inactive.</strong> DreamCarz
-                would ask for your separate consent before reporting any
-                payments. A credit score increase is not guaranteed.
+                <strong>Credit Builder enrollment is closed.</strong> If reporting
+                becomes available, we’ll ask for your separate consent before
+                reporting any payments.
               </p>
               <div className="mt-5 flex flex-wrap gap-3">
                 <Link onClick={celebrateStart} href="/dashboard/rental-setup" className="dc-btn dc-dark">
@@ -105,16 +102,15 @@ export default function CreditBuilder() {
             <div className="dc-credit-form" id="request-details">
               <h2>Request details</h2>
               <p>
-                Use this form to ask our team about the program. Please leave
-                out all Social Security number digits.
+                Ask our team about credit reporting updates. We only need your
+                name and email address.
               </p>
               {reference ? (
                 <div role="status">
                   <CheckCircle2 size={25} className="mb-2 text-green-700" />
                   <strong>We received your request.</strong>
                   <p>
-                    Our team can contact you with details. To enroll, choose
-                    Credit Builder in your application.
+                    Our team can contact you with credit reporting updates.
                   </p>
                   <p>Reference: {reference}</p>
                   <Link
@@ -184,8 +180,8 @@ export default function CreditBuilder() {
                     <ArrowRight size={18} />
                   </button>
                   <p className="text-xs text-gray-500">
-                    Requesting details does not enroll you, reduce your
-                    deposit or authorize credit reporting.
+                    Your request only gives us permission to contact you.
+                    It does not authorize a credit check or credit reporting.
                   </p>
                 </form>
               )}
@@ -194,15 +190,16 @@ export default function CreditBuilder() {
         </section>
         <section className="dc-wrap dc-credit-details">
           <h2>
-            What changes <em>when you join?</em>
+            How DreamCarz <em>uses your payment history</em>
           </h2>
           <div className="dc-credit-details-grid">
             <article>
               <ChartNoAxesCombined aria-hidden />
-              <h3>Your deposit</h3>
+              <h3>Your DreamCarz TrustScore™</h3>
               <p>
-                For example, an eligible $300 deposit drops to $200.
-                Existing quotes and previously requested holds stay unchanged.
+                We use your verified payment history to review your progress
+                toward ownership. Your TrustScore is separate from your
+                personal credit score.
               </p>
             </article>
             <article>

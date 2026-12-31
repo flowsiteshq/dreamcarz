@@ -13,14 +13,12 @@ const statusLabel: Record<string, string> = {
 export default function Payments() {
   const query = trpc.transactions.paymentDashboard.useQuery(undefined, { refetchOnWindowFocus: true });
   const data = query.data;
-  const membership = trpc.creditBuilder.status.useQuery(undefined, { retry:false, refetchOnWindowFocus:true });
   return <DashboardShell title="Payments">
     <div className="mx-auto max-w-5xl space-y-6">
       <section className="flex flex-wrap items-start justify-between gap-3">
-        <div><h2 className="text-2xl font-bold text-black">Payments & Credit Builder</h2><p className="mt-1 text-sm text-gray-500">Manage your payment authorizations and keep track of your DreamCarz records.</p></div>
+        <div><h2 className="text-2xl font-bold text-black">Payments</h2><p className="mt-1 text-sm text-gray-500">Manage your payment authorizations and keep track of your DreamCarz records.</p></div>
         <Link href="/dashboard/support" className="text-sm font-semibold underline underline-offset-4">Payment help</Link>
       </section>
-      {membership.data?.enrolled && <p className="rounded-xl border border-stone-200 bg-white p-4 text-sm"><strong>Credit Builder enrollment confirmed.</strong> Your eligible new deposits are $100 lower. Existing quotes and requested holds stay the same. Credit reporting requires separate consent.</p>}
       <section className="grid gap-3 sm:grid-cols-2">
         <article className="rounded-lg border border-gray-200 bg-white p-5"><CreditCard size={20} className="mb-3 text-[#a8832d]"/><p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Online checkout</p><h3 className="mt-2 font-bold">{data ? data.checkoutConfigured ? "Secure CoCard checkout configured" : "Payment setup pending" : "Checking availability"}</h3><p className="mt-2 text-sm leading-6 text-gray-600">When the team has approved your transaction for checkout, complete the secure payment step using CoCard. Card details stay with the gateway.</p></article>
         <article className="rounded-lg border border-[#ded8cf] bg-[#f8f7f1] p-5"><ShieldCheck size={20} className="mb-3 text-[#a8832d]"/><p className="text-xs font-semibold uppercase tracking-wide text-gray-500">External credit reporting</p><h3 className="mt-2 font-bold">Pending approval</h3><p className="mt-2 text-sm leading-6 text-gray-600">We are preparing the credit reporting service. Payments do not currently appear on credit bureau files through DreamCarz. Your regular transactions are separate.</p><Link href="/credit-builder" className="mt-3 inline-flex items-center gap-2 text-xs font-semibold underline">Request program details <ArrowRight size={13}/></Link></article>
@@ -37,7 +35,7 @@ export default function Payments() {
       </section>
       <section className="rounded-xl border border-gray-200 bg-white p-5">
         <h3 className="text-lg font-bold">Rent-to-own security deposit</h3>
-        {data?.deposit?.depositConsentAt && <p className="mt-2 text-sm font-semibold">Requested hold of {"$" + ((data.deposit.depositAmountCents ?? 30000) / 100)}{data.deposit.depositAmountCents === 20000 ? " with the $100 Credit Builder reduction" : ""}</p>}
+        {data?.deposit?.depositConsentAt && <p className="mt-2 text-sm font-semibold">Requested hold of {"$" + ((data.deposit.depositAmountCents ?? 30000) / 100)}</p>}
         <p className="mt-2 text-sm leading-6 text-gray-600">{data?.deposit?.pickupDepositMethod ? "$"+((data.deposit.depositAmountCents ?? 30000)/100)+" via "+methodLabel(data.deposit.pickupDepositMethod)+(data.deposit.pickupDepositReceivedAt?" · Received":" · Due at pickup. Wait for staff instructions.") : data?.deposit?.depositHoldVerifiedAt ? `Authorization previously recorded on ${new Date(data.deposit.depositHoldVerifiedAt).toLocaleDateString()}. This is not proof of an active hold or a settled payment.` : data?.deposit?.depositConsentAt ? "Your authorization request has been recorded. Complete the protected onboarding workflow or contact the team for the next step." : "Your deposit is handled separately within the rent-to-own application."}</p>
         <Link href="/dashboard/rent-to-own-application" className="mt-3 inline-flex items-center gap-2 text-sm font-semibold underline">Open rent-to-own application <ArrowRight size={14}/></Link>
       </section>

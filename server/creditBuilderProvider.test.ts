@@ -1,6 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { enrollmentConfig, openHostedEnrollment, verifyHostedEnrollment, CREDIT_BUILDER_TERMS } from "./creditBuilderProvider";
-import { creditBuilderDepositCents } from "../shared/creditBuilder";
 
 const config = {origin:"https://enroll.example.test",key:"fixture".repeat(6)};
 const reference = "a".repeat(64);
@@ -33,13 +32,13 @@ it("limits hosted enrollment to a single-use link on the configured origin", asy
   }
 });
 
-it("keeps the full deposit until secure live enrollment and identity are verified", async () => {
+it("checks live enrollment independently of deposit pricing", async () => {
   const post=vi.fn(async () => Response.json(good));
   vi.stubGlobal("fetch",post);
   for (const patch of [{status:"requested"},{status:"pending"},{mode:"test"},{fullSsnVerified:false},
     {reference:"other"},{consentVersion:"obsolete"},{identityMatched:false},{reportingConsent:false},{program:"other"}]) {
     post.mockResolvedValueOnce(Response.json({...good,...patch}));
-    expect(creditBuilderDepositCents(30000,await verifyHostedEnrollment(config,reference))).toBe(30000);
+    expect(await verifyHostedEnrollment(config,reference)).toBe(false);
   }
-  expect(creditBuilderDepositCents(30000,await verifyHostedEnrollment(config,reference))).toBe(20000);
+  expect(await verifyHostedEnrollment(config,reference)).toBe(true);
 });

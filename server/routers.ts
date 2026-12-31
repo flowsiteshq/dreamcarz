@@ -24,9 +24,9 @@ import { creditReportingSimulationRouter } from "./creditReportingSimulationRout
 import { rentToOwnInsuranceReady } from "./rentToOwnInsuranceBilling";
 import { BILLING_TIMEZONES, isValidBillingDate, localBillingDate } from "@shared/rentToOwnBilling";
 import { createRentToOwnDepositProduct, rentToOwnDepositReady, verifyRentToOwnHold } from "./rentToOwnDeposit";
-import { creditBuilderRouter, creditBuilderEnrolled } from "./creditBuilder";
-import { creditBuilderDepositCents } from "@shared/creditBuilder";
-import { RTO_DEPOSIT_CENTS, RTO_APPLICATION_POLICY, RENT_TO_OWN_INSURANCE_DAILY_CENTS, validateRentToOwnInsurance } from "@shared/rentalOnboarding";
+import { creditBuilderRouter } from "./creditBuilder";
+import { validRentToOwnDepositCents } from "./rentToOwnDepositVerification";
+import { RTO_DEPOSIT_CENTS, rentToOwnDepositCents, RTO_APPLICATION_POLICY, RENT_TO_OWN_INSURANCE_DAILY_CENTS, validateRentToOwnInsurance } from "@shared/rentalOnboarding";
 import {intake,inquiryStatus,gatedGuide} from "./intake";
 import { fleetTicketsRouter } from "./fleetTickets";
 import { COOKIE_NAME, DIRECT_SESSION_COOKIE, DIRECT_SESSION_MAX_AGE_MS } from "@shared/const";
@@ -988,7 +988,7 @@ export const appRouter = router({
         };
         if (/trust[ -]?score|credit builder|build (?:my )?personal credit|guarantee ownership|ownership credits|toward ownership/i.test(input.question) && !/rent.to.own/i.test(input.question)) {
           const answer=/credit builder|build (?:my )?personal credit/i.test(input.question)
-            ? "You can join Credit Builder in your rental or rent-to-own application for a $100 lower deposit before your quote is issued or your hold is requested. Only enter the last four digits of your SSN in the optional enrollment field. Never send them in chat. Credit bureau reporting is pending and requires separate consent."
+            ? "Credit Builder enrollment is closed. Standard deposits apply to new rentals and rent-to-own applications. Please keep Social Security numbers out of chat. Credit bureau reporting is inactive."
             : /toward ownership|ownership credits/i.test(input.question)
             ? "Up to 50% of eligible rental payments may count toward a future lease under your written agreement. Credits are separate from cash and do not guarantee approval."
             : "TrustScore reflects verified on-time payments, consistency, paid rental history and account standing with Dream Carz. It is separate from personal credit scores. Ownership requires individual review and is never guaranteed.";
@@ -2114,9 +2114,7 @@ export const appRouter = router({
         if(!app||app.currentStep!==5||!["in_progress","needs_attention"].includes(app.status)) throw new TRPCError({code:"PRECONDITION_FAILED",message:"Complete the application profile before saving your rental plan."});
         if(!matchesPickup(input.vehicleId,app.pickupLocation)) throw new TRPCError({code:"BAD_REQUEST",message:"Choose Lanham, Maryland for pickup of this vehicle."});
         if(app.pickupDepositVehicle&&app.pickupDepositVehicle!==input.vehicleId) throw new TRPCError({code:"CONFLICT",message:"Use the vehicle already selected for your deposit."});
-        const enrolled=await creditBuilderEnrolled(tx,ctx.user.id);
-        const depositCents=(app.depositConsentAt||app.pickupDepositMethod||app.depositHoldVerifiedAt||app.depositCheckoutSku)
-          ? app.depositAmountCents??RTO_DEPOSIT_CENTS : creditBuilderDepositCents(RTO_DEPOSIT_CENTS,enrolled);
+        const depositCents = rentToOwnDepositCents(app);
         const plan=applicationRentalPlanEstimate({...input,vehicleName:vehicle.year+" "+vehicle.make+" "+vehicle.model,insuranceDailyCents:app.insuranceChoice==="needs_insurance"?RENT_TO_OWN_INSURANCE_DAILY_CENTS:0,depositCents});
         if(!plan) throw new TRPCError({code:"BAD_REQUEST",message:"Choose valid dates, rental days and a mileage package."});
         const snapshot=JSON.stringify(plan);
@@ -2139,7 +2137,7 @@ export const appRouter = router({
         if (application.applicationType==="rent_to_own" && ["in_progress","needs_attention"].includes(application.status)) {
           const plan=readApplicationRentalPlan(application.rentalPlanSnapshot);
           if(!plan) throw new TRPCError({code:"PRECONDITION_FAILED",message:"Save the vehicle, rental days and mileage package before opening the agreement."});
-          const estimateDeposit=(application.depositConsentAt||application.pickupDepositMethod||application.depositHoldVerifiedAt||application.depositCheckoutSku) ? application.depositAmountCents??RTO_DEPOSIT_CENTS : creditBuilderDepositCents(RTO_DEPOSIT_CENTS,await creditBuilderEnrolled(db,ctx.user.id));
+          const estimateDeposit = rentToOwnDepositCents(application);
           if(plan.depositCents!==estimateDeposit)throw new TRPCError({code:"CONFLICT",message:"Your deposit estimate changed. Edit and save the rental details before signing."});
         }
         const template = (await db.select().from(agreementTemplates).where(and(eq(agreementTemplates.agreementType, "rental"), eq(agreementTemplates.isActive, true))).limit(1))[0];
@@ -2162,6 +2160,13 @@ export const appRouter = router({
           const [app]=await tx.select().from(rentalApplications).where(and(eq(rentalApplications.userId,ctx.user.id),eq(rentalApplications.applicationType,input.applicationType))).limit(1).for("update");
           if(!app||app.currentStep!==5||!["in_progress","submitted","under_review","needs_attention","approved"].includes(app.status)||(app.applicationType==="rent_to_own"&&!readApplicationRentalPlan(app.rentalPlanSnapshot)&&["in_progress","needs_attention"].includes(app.status))||app.agreementStatus!=="awaiting_signature"||!app.agreementContentSnapshot||!app.agreementVersion||agreementContentToken(app.agreementContentSnapshot)!==input.documentToken)
             throw new TRPCError({code:"CONFLICT",message:"Your agreement changed or is already signed. Refresh and review it."});
+          // An agreement may have been prepared before the deposit offer ended.
+          if (app.applicationType === "rent_to_own") {
+            const plan = readApplicationRentalPlan(app.rentalPlanSnapshot);
+            if (plan && plan.depositCents !== rentToOwnDepositCents(app)) {
+              throw new TRPCError({code:"CONFLICT",message:"Your deposit estimate changed. Edit and save the rental details before signing."});
+            }
+          }
           const signedAt=new Date(),reference=app.applicationType==="rent_to_own"?`DC-RTO${app.id}`:`DC-R${String(app.id).padStart(6,"0")}`;
           const signatureHash=drawnAgreementHash({scope:"application",id:app.id,userId:ctx.user.id,version:app.agreementVersion,name:input.signerName,signedAt,content:app.agreementContentSnapshot,signature:input.signature});
           const pdf=makeSignedAgreementPdf({reference,version:app.agreementVersion,content:app.agreementContentSnapshot,name:input.signerName,signedAt,hash:signatureHash,signature:input.signature});
@@ -2290,11 +2295,8 @@ export const appRouter = router({
 
       // Never reprice an existing request. Older consents and SKUs were all for $300.
       const pendingOrVerified = Boolean(application.depositHoldVerifiedAt || application.depositCheckoutSku);
-      const amountCents = application.depositConsentAt || pendingOrVerified
-        ? application.depositAmountCents ?? RTO_DEPOSIT_CENTS
-        : creditBuilderDepositCents(RTO_DEPOSIT_CENTS, await creditBuilderEnrolled(db, ctx.user.id));
-      if (input.expectedAmountCents !== amountCents ||
-          (amountCents !== RTO_DEPOSIT_CENTS && amountCents !== creditBuilderDepositCents(RTO_DEPOSIT_CENTS, true))) {
+      const amountCents = rentToOwnDepositCents(application);
+      if (input.expectedAmountCents !== amountCents || !validRentToOwnDepositCents(amountCents)) {
         throw new TRPCError({ code: "CONFLICT", message: "Your deposit amount changed. Refresh and review the authorization before continuing." });
       }
       const provider = getPaymentProviderStatus();
@@ -2530,9 +2532,8 @@ export const appRouter = router({
               (application.pickupDepositMethod && (application.pickupDepositMethod !== choice.method || application.pickupDepositVehicle !== choice.vehicle))) {
             throw new TRPCError({code:"CONFLICT",message:"Refresh your application and check the existing deposit before continuing."});
           }
-          const expected = application.pickupDepositMethod ? application.depositAmountCents :
-            creditBuilderDepositCents(RTO_DEPOSIT_CENTS,await creditBuilderEnrolled(db,ctx.user.id));
-          if (!expected || expected !== choice.amount) throw new TRPCError({code:"CONFLICT",message:"The deposit changed. Refresh to review the new amount."});
+          const expected = rentToOwnDepositCents(application);
+          if (!validRentToOwnDepositCents(expected) || expected !== choice.amount) throw new TRPCError({code:"CONFLICT",message:"The deposit changed. Refresh to review the new amount."});
         }
         if (input.applicationType === "rent_to_own") {
           const insuranceError = validateRentToOwnInsurance(application);
@@ -3326,8 +3327,7 @@ export const appRouter = router({
         const transaction = (await db.select().from(vehicleTransactions).where(and(eq(vehicleTransactions.reference,input.reference),eq(vehicleTransactions.userId,ctx.user.id))).limit(1))[0];
         if (!transaction || transaction.transactionType !== "rental" || transaction.currentStep !== "pricing" || transaction.cocardCheckoutAttemptToken || readRentalSaleQuote(transaction.pricingSnapshot)) throw new TRPCError({code:"PRECONDITION_FAILED",message:"Mileage can be selected before DreamCarz issues your final quote."});
         const schedule = (await db.select().from(transactionSchedules).where(eq(transactionSchedules.transactionId,transaction.id)).limit(1))[0];
-        const enrolled = await creditBuilderEnrolled(db, transaction.userId);
-        const estimate = schedule?.requestedStartAt && schedule?.requestedEndAt && publishedRentalEstimate(transaction.vehicleName,input.plan,schedule.requestedStartAt,schedule.requestedEndAt,enrolled);
+        const estimate = schedule?.requestedStartAt && schedule?.requestedEndAt && publishedRentalEstimate(transaction.vehicleName,input.plan,schedule.requestedStartAt,schedule.requestedEndAt);
         if (!estimate) throw new TRPCError({code:"BAD_REQUEST",message:"A valid rental schedule and published vehicle class are required."});
         if(input.pickupMethod && (!eligiblePickupVehicle(transaction.vehicleId) || schedule?.pickupMethod!=="pickup" || !/\bLanham\b/i.test(schedule.pickupLocation??"") || schedule.handoffStatus==="cancelled" || transaction.paymentStatus!=="pending" || transaction.cocardCheckoutAttemptedAt || transaction.cocardProductSku))
           throw new TRPCError({code:"CONFLICT",message:"This rental is unavailable for payment at pickup."});
@@ -6634,8 +6634,7 @@ export const appRouter = router({
               s.requestedStartAt.toISOString() !== input.startAt || s.requestedEndAt.toISOString() !== input.endAt) {
             throw new TRPCError({code:"CONFLICT",message:"Verify the saved Lanham pickup dates and mileage plan."});
           }
-          const enrolled = await creditBuilderEnrolled(lockedDb, t.userId);
-          const estimate = publishedRentalEstimate(t.vehicleName,saved.planId,s.requestedStartAt,s.requestedEndAt,enrolled);
+          const estimate = publishedRentalEstimate(t.vehicleName,saved.planId,s.requestedStartAt,s.requestedEndAt);
           if (!estimate || saved.days !== estimate.days || saved.refundableDepositCents !== estimate.refundableDepositCents ||
               estimate.dailyRateCents !== saved.dailyRateCents || estimate.depositReductionCents !== saved.depositReductionCents) {
             throw new TRPCError({code:"CONFLICT", message:"The saved estimate has changed. Refresh the mileage choice before recording payment."});
@@ -6733,9 +6732,8 @@ export const appRouter = router({
         if (transaction.transactionType === "rental") {
           const estimated = transaction.pricingSnapshot ? JSON.parse(transaction.pricingSnapshot) : null;
           if (estimated?.kind !== "published_rental_estimate") throw new TRPCError({code:"PRECONDITION_FAILED",message:"The customer must save a mileage preference before issuing a rental quote."});
-          // Only a completed enrollment for the renter can lower a new hold. Once issued, the quote stays locked.
-          const enrolled = await creditBuilderEnrolled(lockedDb, transaction.userId);
-          const expectedDeposit = rentalDepositForPlan(estimated.planId, enrolled);
+          // Always check new quotes against the current plan. Already-issued quotes stay locked.
+          const expectedDeposit = rentalDepositForPlan(estimated.planId);
           if (expectedDeposit === null || estimated.refundableDepositCents !== expectedDeposit) {
             throw new TRPCError({ code: "CONFLICT", message: "The deposit has changed. Ask the renter to save their mileage choice again, then refresh this quote." });
           }

@@ -56,7 +56,7 @@ export function cashRentalReceipt(
     ...(depositReductionCents ? ["Deposit after Credit Builder: " + usd(standardDeposit) + " less " +
       usd(depositReductionCents) + " = " + usd(standardDeposit - depositReductionCents)] : []),
     "Refundable "+pickupLabels[method]+" deposit received: " + usd(depositCents),
-    ...(reviewCents ? ["Of that deposit, " + usd(reviewCents) + " above the reduced amount is under review by Dream Carz LLC."] : []),
+    ...(reviewCents ? ["Of that deposit, " + usd(reviewCents) + " above the required amount is under review by Dream Carz LLC."] : []),
     ...(creditCents ? ["Additional "+pickupLabels[method]+" credit owed to renter: " + usd(creditCents)] : []),
     "Total "+pickupLabels[method]+" received: " + usd(totalPaidCents) + " USD",
     "Balance due for these items: $0.00. No further payment or deposit hold is required for these items.",

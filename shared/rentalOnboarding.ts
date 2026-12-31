@@ -1,3 +1,5 @@
+import { readApplicationRentalPlan } from "./applicationRentalPlan";
+
 export const RENTAL_ONBOARDING_STEPS = [
   {
     id: "welcome",
@@ -121,6 +123,31 @@ export function validateRentToOwnInsurance(input: {
 }
 
 export const RTO_DEPOSIT_CENTS = 30000;
+
+type RentToOwnDepositRecord = {
+  depositConsentAt?: Date | string | null;
+  depositHoldVerifiedAt?: Date | string | null;
+  depositCheckoutSku?: string | null;
+  depositAttemptPending?: boolean;
+  pickupDepositMethod?: string | null;
+  depositAmountCents?: number | null;
+  agreementStatus?: string | null;
+  rentalPlanSnapshot?: string | null;
+};
+
+// Use the persisted application on the server. Customers may only confirm this amount.
+// Quotes on unsigned, uncommitted drafts must be refreshed at today's standard deposit.
+export function rentToOwnDepositCents(app?: RentToOwnDepositRecord | null): number {
+  if (app?.depositConsentAt || app?.depositHoldVerifiedAt || app?.depositCheckoutSku ||
+      app?.depositAttemptPending || app?.pickupDepositMethod) {
+    return app.depositAmountCents ?? RTO_DEPOSIT_CENTS;
+  }
+  if (app?.agreementStatus === "signed") {
+    return readApplicationRentalPlan(app.rentalPlanSnapshot)?.depositCents ?? RTO_DEPOSIT_CENTS;
+  }
+  return RTO_DEPOSIT_CENTS;
+}
+
 export const RTO_APPLICATION_POLICY = "No credit check is required to apply for rent-to-own.";
 export function rtoDepositConsent(cents: number = RTO_DEPOSIT_CENTS) {
   return `I authorize a $${cents / 100} temporary card hold for the security deposit. This does not authorize a purchase or an immediate charge. My available card balance may be reduced until the authorization expires or is released. DreamCarz will confirm the deposit terms and any release conditions separately.`;

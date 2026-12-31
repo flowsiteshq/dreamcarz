@@ -3,8 +3,6 @@ import { DrawnSignaturePad, SignedAgreementDownload } from "@/components/DrawnSi
 import { validDrawnSignature, type DrawnSignature } from "@shared/drawnSignature";
 import { eligiblePickupVehicle, isPickupMethod, methodLabel, pickupMethods, pickupLabels, type PickupMethod } from "@shared/pickupPayments";
 import { vehiclePreferences as readVehiclePreferences, withVehiclePreferences } from "@/lib/vehiclePreferences";
-import { CreditBuilderChoice } from "@/components/CreditBuilderChoice";
-import { creditBuilderDepositCents } from "@shared/creditBuilder";
 import { rentalMileagePlans, mileageTermsText, readMileageTerms, type RentalMileagePlan } from "@shared/rentalCheckout";
 import { applicationRentalPlanEstimate, readApplicationRentalPlan, rentalPlanMoney, type ApplicationRentalPlan } from "@shared/applicationRentalPlan";
 import DashboardShell, { loadCoCardCheckout } from "@/components/DashboardShell";
@@ -46,7 +44,7 @@ import {
   RENTAL_ONBOARDING_REQUIREMENTS,
   RENTAL_ONBOARDING_STEPS,
   RENT_TO_OWN_INSURANCE_DAILY_CENTS,
-  RTO_DEPOSIT_CENTS,
+  rentToOwnDepositCents,
   rtoDailyInsuranceConsent,
   RTO_APPLICATION_POLICY,
   rtoDepositConsent,
@@ -215,11 +213,13 @@ function ApplicationRentalPlanPanel({application,selectedVehicleId,depositCents}
   const vehicles=confirmedInventory.filter(v=>(!existingVehicle||v.id===existingVehicle)&&matchesPickup(v.id,application?.pickupLocation));
   const vehicle=confirmedInventory.find(v=>v.id===vehicleId);
   const estimate=vehicle&&planId?applicationRentalPlanEstimate({vehicleId,vehicleName:vehicle.year+" "+vehicle.make+" "+vehicle.model,planId,startDate,days,insuranceDailyCents:application?.insuranceChoice==="needs_insurance"?RENT_TO_OWN_INSURANCE_DAILY_CENTS:0,depositCents}):null;
-  const showSaved=!!saved&&(!editing||locked);
+  const depositChanged = !locked && !!saved && saved.depositCents !== depositCents;
+  const showSaved = !!saved && !depositChanged && (!editing || locked);
   return <section className="rounded-2xl border border-gray-200 bg-white p-5">
     <div className="flex items-start justify-between gap-3"><div><h3 className="text-lg font-bold text-black">Your rental plan & estimated total</h3><p className="mt-1 text-xs leading-5 text-gray-600">Select your vehicle, rental period and mileage package before signing.</p></div>{showSaved&&!locked&&<button type="button" className="text-xs font-semibold underline" onClick={()=>{setMessage("");setEditing(true)}}>Edit</button>}</div>
     {application?.agreementStatus==="signed"&&!saved&&<p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">You may save these requested rental details for staff review. Your previously signed agreement remains unchanged.</p>}
-    {showSaved ? <><p className="mt-4 text-sm font-bold">{saved!.vehicleName}</p><p className="mt-1 text-xs text-gray-600">Pickup {saved!.startDate}</p><RentalPlanBreakdown plan={saved!}/>{!locked&&saved!.depositCents!==depositCents&&<p className="mt-3 text-xs font-medium text-amber-800">Your deposit estimate has changed. Edit and save the rental plan to refresh it.</p>}</> : <div className="mt-4 space-y-5">
+    {depositChanged && <p role="status" className="mt-3 text-sm font-medium text-amber-800">Your deposit has changed to {rentalPlanMoney(depositCents)}. Review and save your updated rental details before continuing.</p>}
+    {showSaved ? <><p className="mt-4 text-sm font-bold">{saved!.vehicleName}</p><p className="mt-1 text-xs text-gray-600">Pickup {saved!.startDate}</p><RentalPlanBreakdown plan={saved!}/></> : <div className="mt-4 space-y-5">
       <fieldset disabled={save.isPending} className="min-w-0"><legend className="text-sm font-semibold">Choose your vehicle</legend>
         <div className="mt-2 flex gap-3 overflow-x-auto pb-3 snap-x" role="list">
           {vehicles.map(v=><label key={v.id} className={"relative w-36 shrink-0 snap-start cursor-pointer overflow-hidden rounded-xl border bg-white "+(vehicleId===v.id?"border-[#ad102b] ring-1 ring-[#ad102b]":"border-gray-200")}>
@@ -296,7 +296,6 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
     refetchOnWindowFocus: false,
   });
   const saveDraft = trpc.rentalOnboarding.saveDraft.useMutation();
-  const builder = trpc.creditBuilder.status.useQuery(undefined, { enabled: Boolean(user), refetchOnWindowFocus: true, retry: false });
   const depositProvider = trpc.rentalOnboarding.depositProviderStatus.useQuery(undefined, { enabled: rentToOwn && Boolean(user) });
   const requestDeposit = trpc.rentalOnboarding.requestSecurityDeposit.useMutation();
   const verifyDeposit = trpc.rentalOnboarding.verifySecurityDeposit.useMutation();
@@ -339,10 +338,8 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
   const depositMethod = isPickupMethod(savedMethod) ? savedMethod : canChoosePickup ? choice : "card";
   const usingPickup = depositMethod !== "card";
   const depositReady = usingPickup ? eligiblePickupVehicle(depositVehicle) : !!application?.depositConsentAt;
-  const holdLocked = Boolean(savedMethod || application?.depositConsentAt || application?.depositAttemptPending || application?.depositHoldVerifiedAt);
-  const holdCents = holdLocked
-    ? application?.depositAmountCents ?? RTO_DEPOSIT_CENTS
-    : creditBuilderDepositCents(RTO_DEPOSIT_CENTS, builder.data?.enrolled === true);
+  const holdCents = rentToOwnDepositCents(application);
+  const planNeedsRefresh = rentToOwn && application?.agreementStatus !== "signed" && !!savedRentalPlan && savedRentalPlan.depositCents !== holdCents;
   const holdDisplay = "$" + holdCents / 100;
   // A different amount needs a new approval. Never carry a checked box into a repriced offer.
   useEffect(() => {
@@ -454,7 +451,6 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
       if (error instanceof Error && /amount changed|deposit changed|deposit amount|refresh/i.test(error.message)) {
         setDepositConsent(false);
         setDepositMessage("The deposit changed. Review the current amount and authorize it again.");
-        void builder.refetch();
       } else {
         setDepositMessage("Unable to confirm a hold. DreamCarz will review this request before another attempt.");
       }
@@ -776,9 +772,6 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
       <p className={step === 1 ? "text-sm leading-6 text-gray-500 mt-3 max-w-xl" : "hidden lg:block text-sm leading-6 text-gray-500 mt-3 max-w-xl"}>
         {rentToOwn ? <><strong>{RTO_APPLICATION_POLICY}</strong> Add your contact and driving information, then upload your license and complete the live camera check for DreamCarz review.</> : "Complete your rental profile to help DreamCarz review your application and prepare you for future reservations."}
       </p>
-      {step === 1 && !holdLocked && builder.data?.available && !builder.data.enrolled && (
-        <p className="mt-3 text-sm font-semibold text-[#93102b]">In Step 2, you can lower your deposit by $100 with optional Credit Builder enrollment.</p>
-      )}
       {selectedVehicle && <p className="mt-3 text-sm font-semibold text-black">Selected vehicle: {selectedVehicle.year} {selectedVehicle.make} {selectedVehicle.model} · {selectedVehicle.color}</p>}
     </>
   );
@@ -900,7 +893,6 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
                       </div>}
                       {form.insuranceChoice === "needs_insurance" && <div className="rounded-xl bg-gray-50 p-4"><p className="font-semibold text-black">DreamCarz-arranged insurance: ${(RENT_TO_OWN_INSURANCE_DAILY_CENTS / 100).toFixed(2)} per day</p><p className="mt-1 text-xs leading-5 text-gray-600">Coverage will be confirmed for your vehicle and driving use before pickup. The daily insurance fee applies with the rental; no insurance charge is taken in this application.</p></div>}
                     </section>}
-                    {!holdLocked && <CreditBuilderChoice applicationType={applicationType} />}
                   </div>
                 )}
 
@@ -996,9 +988,8 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
                         <div><p className="text-gray-400">Preferred dates</p><p className="mt-1 font-medium text-black">{form.requestedStartDate}{form.requestedEndDate ? ` → ${form.requestedEndDate}` : ""}</p></div>
                       </div>
                     </div>
-                    {!holdLocked && (builder.data?.available || builder.data?.enrolled) && <CreditBuilderChoice applicationType={applicationType} />}
                     {rentToOwn && application && <ApplicationRentalPlanPanel application={application} selectedVehicleId={selectedVehicleId} depositCents={holdCents}/>}
-                    {rentToOwn && application && <section className="rounded-2xl border border-gray-200 p-5">
+                    {rentToOwn && application && !planNeedsRefresh && <section className="rounded-2xl border border-gray-200 p-5">
                       <div className="flex items-start justify-between gap-4"><div><h4 className="font-bold text-black">Security deposit</h4><p className="mt-1 text-xs leading-5 text-gray-600">{usingPickup ? "Pay at pickup" : "Temporary hold if you choose card"}</p></div><p className="text-2xl font-bold tabular-nums text-black">${(holdCents / 100).toFixed(2)}</p></div>
                       {canChoosePickup && !savedMethod && <fieldset disabled={loadingCheckout || requestDeposit.isPending || saveDraft.isPending || submitApplication.isPending} className="mt-4">
                         <legend className="text-sm font-semibold">How would you like to pay the deposit?</legend>
@@ -1026,7 +1017,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
                       {form.insuranceChoice === "needs_insurance" && <div className="mt-4 rounded-xl border border-gray-200 p-4"><p className="font-bold text-black">$25/day DreamCarz-arranged insurance</p><p className="mt-2 text-xs leading-5 text-gray-700">Insurance is paid directly to DreamCarz in cash. Staff will confirm coverage and collect the daily insurance payment before pickup. No insurance card charge or stored-card billing is required in this application.</p></div>}
                       {depositMessage && <p role="status" className="mt-4 text-xs text-gray-700">{depositMessage}</p>}
                     </section>}
-                    {(!rentToOwn || savedRentalPlan || agreementReady) ? <ApplicationAgreementPanel applicationType={applicationType} application={application} onSigned={() => setAgreementSigned(true)} /> : <p className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm text-gray-700">Save your rental details above to open the agreement for signing.</p>}
+                    {(!rentToOwn || (savedRentalPlan && !planNeedsRefresh) || agreementReady) ? <ApplicationAgreementPanel applicationType={applicationType} application={application} onSigned={() => setAgreementSigned(true)} /> : <p className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm text-gray-700">Save your rental details above to open the agreement for signing.</p>}
                     <div className="rounded-2xl border border-gray-100 overflow-hidden divide-y divide-gray-100">
                       <div className="p-4 flex items-start gap-3"><CheckCircle2 size={18} className="text-green-600 shrink-0 mt-0.5" /><div><p className="text-[13px] font-semibold text-black">Identity documents ready</p><p className="mt-1 text-[11px] text-gray-400">License front is attached and Amazon Face Liveness is complete for review.</p></div></div>
                       <label className="p-4 flex gap-3 cursor-pointer hover:bg-gray-50 transition-colors"><input type="checkbox" checked={consents.identity} onChange={event => setConsents(current => ({ ...current, identity: event.target.checked }))} className="mt-0.5 h-4 w-4 accent-black" /><span className="text-[12px] leading-5 text-gray-600">{rentToOwn ? "I authorize DreamCarz to process my driver’s license and Amazon Face Liveness result for the identity review of my rent-to-own application." : RENTAL_CONSENT_COPY.identity}</span></label>
@@ -1040,7 +1031,7 @@ export default function RentalOnboarding({ rentToOwn = false }: { rentToOwn?: bo
 
                 <div className="mt-8 pt-5 border-t border-gray-100 flex flex-col-reverse sm:flex-row gap-3 sm:items-center sm:justify-between">
                   <button type="button" onClick={goBack} disabled={step === 1 || saveDraft.isPending || submitApplication.isPending} className={`rounded-full px-4 py-3 text-sm font-semibold flex items-center justify-center gap-1.5 ${step === 1 ? "text-gray-300 cursor-not-allowed" : "text-gray-600 hover:text-black"}`}><ArrowLeft size={15} /> Back</button>
-                  {step < 5 ? <button type="button" onClick={goForward} disabled={saveDraft.isPending || uploadDocument.isPending} className="rounded-full bg-black text-white px-5 py-3 text-sm font-semibold flex items-center justify-center gap-2 hover:bg-gray-800 transition-colors disabled:bg-gray-300"><span>{saveDraft.isPending ? "Saving" : step === 2 && !builder.data?.enrolled ? (rentToOwn ? "Continue application" : "Continue with regular rental") : "Continue"}</span>{saveDraft.isPending ? <Loader2 size={15} className="animate-spin" /> : <ArrowRight size={15} />}</button> : <button type="button" onClick={submitForReview} disabled={saveDraft.isPending || submitApplication.isPending || !consents.identity || !consents.rentalTerms || !agreementReady || (rentToOwn && !depositReady)} className="rounded-full bg-black text-white px-5 py-3 text-sm font-semibold flex items-center justify-center gap-2 hover:bg-gray-800 transition-colors disabled:bg-gray-300"><span>{submitApplication.isPending ? "Submitting" : "Submit for review"}</span>{submitApplication.isPending ? <Loader2 size={15} className="animate-spin" /> : <ShieldCheck size={15} />}</button>}
+                  {step < 5 ? <button type="button" onClick={goForward} disabled={saveDraft.isPending || uploadDocument.isPending} className="rounded-full bg-black text-white px-5 py-3 text-sm font-semibold flex items-center justify-center gap-2 hover:bg-gray-800 transition-colors disabled:bg-gray-300"><span>{saveDraft.isPending ? "Saving" : "Continue"}</span>{saveDraft.isPending ? <Loader2 size={15} className="animate-spin" /> : <ArrowRight size={15} />}</button> : <button type="button" onClick={submitForReview} disabled={saveDraft.isPending || submitApplication.isPending || !consents.identity || !consents.rentalTerms || !agreementReady || (rentToOwn && !depositReady)} className="rounded-full bg-black text-white px-5 py-3 text-sm font-semibold flex items-center justify-center gap-2 hover:bg-gray-800 transition-colors disabled:bg-gray-300"><span>{submitApplication.isPending ? "Submitting" : "Submit for review"}</span>{submitApplication.isPending ? <Loader2 size={15} className="animate-spin" /> : <ShieldCheck size={15} />}</button>}
                 </div>
               </div>
             </div>

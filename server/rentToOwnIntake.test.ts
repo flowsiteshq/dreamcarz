@@ -3,10 +3,6 @@ import { afterEach, expect, it, vi } from "vitest";
 import { getDb } from "./db";
 import { appRouter } from "./routers";
 
-vi.mock("./creditBuilder", async original => ({
-  ...await original<typeof import("./creditBuilder")>(),
-  creditBuilderEnrolled: vi.fn(async () => false),
-}));
 vi.mock("./db", () => ({ getDb: vi.fn() }));
 vi.mock("./rentToOwnDeposit", async original => ({
   ...await original<typeof import("./rentToOwnDeposit")>(),
@@ -48,9 +44,13 @@ it("accepts a rent-to-own application without a credit inquiry while enforcing i
     await caller.saveDraft({ ...draft, currentStep });
   }
   const submit = () => caller.submitApplication({ applicationType, identityConsent: true, rentalTermsConsent: true });
+  await expect(submit()).rejects.toThrow(/sign/);
+  Object.assign(app, { agreementStatus:"signed", agreementSignedAt:new Date(), agreementSignedDocumentKey:"fixture.pdf" });
   await expect(submit()).rejects.toThrow(/deposit/);
-  await expect(caller.requestSecurityDeposit({ authorizeHold: true })).rejects.toThrow(/daily insurance/);
-  await caller.requestSecurityDeposit({ authorizeHold: true, authorizeDailyInsurance: true });
+  await expect(caller.requestSecurityDeposit({ authorizeHold: true, expectedAmountCents: 20000 })).rejects.toMatchObject({code:"CONFLICT"});
+  expect(app).not.toHaveProperty("depositConsentAt");
+  await caller.requestSecurityDeposit({ authorizeHold: true, expectedAmountCents: 30000 });
+  expect(app).toMatchObject({ depositAmountCents: 30000, depositConsentAt: expect.any(Date) });
   await expect(submit()).resolves.toEqual({ success: true, status: "under_review" });
   for (const [patch] of set.mock.calls) expect(patch).not.toHaveProperty("softCreditConsentAt");
 });

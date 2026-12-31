@@ -16,8 +16,6 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { SettlementStatementPanel } from "@/components/SettlementStatementPanel";
 import { HandoffAcknowledgementPanel } from "@/components/HandoffAcknowledgementPanel";
-import { CreditBuilderChoice } from "./CreditBuilderChoice";
-import { creditBuilderDepositCents } from "@shared/creditBuilder";
 import { publishedRentalEstimate, rentalDepositForPlan, readRentalEstimate, rentalMileagePlans, readRentalSaleQuote, rentalQuoteIsPayable, type RentalMileagePlan } from "@shared/rentalCheckout";
 import { saveHomepageConciergePrompt } from "@/lib/conciergePromptHandoff";
 
@@ -97,13 +95,9 @@ function RentalPricingPanel({ reference }: { reference: string }) {
   const query = trpc.transactions.get.useQuery({ reference }, { refetchOnWindowFocus: true });
   const r = query.data?.transaction, schedule = query.data?.schedule;
   const quote = readRentalSaleQuote(r?.pricingSnapshot);
-  const enrollment = trpc.creditBuilder.status.useQuery(undefined, {
-    enabled: r?.transactionType === "rental" && r.currentStep === "pricing" && !quote,
-    refetchOnWindowFocus: true,
-  });
   const save = trpc.transactions.saveRentalPricingPreference.useMutation({
     onSuccess: async result => {
-      await Promise.all([query.refetch(), enrollment.refetch()]);
+      await query.refetch();
       setMessage(result.pickupMethod ? "Saved. Pay the rental and deposit via "+pickupLabels[result.pickupMethod]+" at pickup once staff confirms the total. No payment has been collected." : "Mileage choice saved. Your separate refundable deposit is " + money(result.refundableDepositCents) + ". DreamCarz will review the final quote.");
     },
     onError: e => setMessage(e.message),
@@ -115,16 +109,14 @@ function RentalPricingPanel({ reference }: { reference: string }) {
   const eligible=eligiblePickupVehicle(r.vehicleId) && schedule?.pickupMethod==="pickup" && /\bLanham\b/i.test(schedule.pickupLocation??"") && schedule.handoffStatus!=="cancelled" && r.paymentStatus==="pending";
   const method=eligible ? payment??saved?.pickupMethod??"card" : "card";
   const plan = selection ?? saved?.planId ?? "hundred";
-  const enrolled = enrollment.data?.enrolled === true;
-  const depositChanged = saved && enrollment.data && saved.refundableDepositCents !== rentalDepositForPlan(saved.planId, enrolled);
+  const depositChanged = saved && saved.refundableDepositCents !== rentalDepositForPlan(saved.planId);
   const estimate = schedule?.requestedStartAt && schedule?.requestedEndAt
-    ? publishedRentalEstimate(r.vehicleName, plan, new Date(schedule.requestedStartAt), new Date(schedule.requestedEndAt), enrolled)
+    ? publishedRentalEstimate(r.vehicleName, plan, new Date(schedule.requestedStartAt), new Date(schedule.requestedEndAt))
     : null;
   return <section className="mx-auto mt-8 max-w-6xl rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
     <p className="text-xs font-bold uppercase tracking-wider text-[#a8832d]">Rental pricing</p>
     <h2 className="mt-2 text-2xl font-bold">{quote ? "Your itemized rental quote" : "Choose your mileage plan"}</h2>
     {quote ? <><div className="mt-4 divide-y divide-gray-100">{query.data?.quoteLines.map(line => <div key={line.id} className="flex justify-between gap-4 py-3 text-sm"><span>{line.label}{line.isConditional ? " (separate / conditional)" : ""}</span><strong>{money(line.amountCents)}</strong></div>)}</div><p className="mt-4 text-2xl font-bold">Rental due now: {money(quote.totalDueNowCents)}</p><p className="mt-1 text-sm text-gray-600">Separate conditional items: {money(quote.conditionalTotalCents)}. Vehicle release requires staff confirmation.</p><p className="mt-2 text-xs text-gray-500">Quote valid until {new Date(quote.validUntil).toLocaleString()}</p>{r.currentStep === "pricing" && <button disabled={!payable || advance.isPending} onClick={() => advance.mutate({reference,currentStep:"payment"})} className="mt-4 rounded-lg bg-black px-5 py-3 text-sm font-semibold text-white disabled:opacity-40">Accept quote & continue</button>}{!payable && <p className="mt-3 text-sm text-red-700">This quote has expired. Contact DreamCarz for an updated quote.</p>}</> : <>
-      {r.currentStep === "pricing" && <CreditBuilderChoice applicationType="rental" />}
       {depositChanged && <p role="status" className="mt-3 text-sm font-semibold text-[#890a2a]">Your deposit has changed. Save your mileage choice again for an updated quote.</p>}
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
         {rentalMileagePlans.map(p => (
@@ -133,8 +125,7 @@ function RentalPricingPanel({ reference }: { reference: string }) {
             <strong>{p.label}</strong>
             <p className="mt-2 text-sm text-gray-600">+{money(p.supplementCents)}/day</p>
             <p className="mt-1 text-sm text-gray-700">
-              {enrolled && <del className="mr-1 text-gray-500">{money(p.depositCents)}</del>}
-              <strong>{money(creditBuilderDepositCents(p.depositCents, enrolled))}</strong> refundable deposit
+              <strong>{money(p.depositCents)}</strong> refundable deposit
             </p>
           </label>
         ))}
@@ -143,9 +134,7 @@ function RentalPricingPanel({ reference }: { reference: string }) {
         <p>Published daily rate: <strong>{money(estimate.dailyRateCents)}</strong></p>
         <p>Requested duration: {estimate.days} day(s)</p>
         <p>Published estimate: <strong>{estimate.chartTotalCents === null ? "Staff quote required for this duration" : money(estimate.chartTotalCents)}</strong></p>
-        <p>Separate refundable deposit: <strong>{money(estimate.refundableDepositCents)}</strong>
-          {estimate.depositReductionCents > 0 && <span className="ml-1 text-sm text-[#890a2a]">({money(estimate.depositReductionCents)} reduction applied)</span>}
-        </p>
+        <p>Separate refundable deposit: <strong>{money(estimate.refundableDepositCents)}</strong></p>
         <p className="mt-1 text-xs text-gray-600">Taxes, fees and availability are confirmed in your final quote. The deposit is held separately from the rental payment.</p>
       </div>}
       {eligible && <label className="mt-4 block font-semibold">Rental and refundable deposit

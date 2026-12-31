@@ -16,14 +16,12 @@ describe("Rental estimates and verified payment",()=>{
  });
  it.each([
   ["zero", 40000, 30000], ["hundred", 30000, 20000], ["unlimited", 20000, 10000],
- ] as const)("applies the verified member reduction once to the %s deposit only", (plan, standard, reduced) => {
-  const base = publishedRentalEstimate("2024 Chevrolet Malibu", plan, start, end(7))!;
-  const member = publishedRentalEstimate("2024 Chevrolet Malibu", plan, start, end(7), true)!;
-  expect(base.refundableDepositCents).toBe(standard);
-  expect(member).toEqual({ ...base, depositReductionCents: 10000, refundableDepositCents: reduced });
-  const saved = readRentalEstimate(JSON.stringify(member))!;
-  expect(rentalDepositForPlan(saved.planId, true)).toBe(reduced);
-  expect(rentalDepositForPlan(saved.planId, false)).not.toBe(saved.refundableDepositCents);
+ ] as const)("uses the standard %s deposit on new estimates and preserves historical amounts", (plan, standard, previous) => {
+  const current = publishedRentalEstimate("2024 Chevrolet Malibu", plan, start, end(7))!;
+  expect(current).toMatchObject({refundableDepositCents: standard, depositReductionCents: 0});
+  const saved = readRentalEstimate(JSON.stringify({...current, refundableDepositCents: previous, depositReductionCents: 10000}))!;
+  expect(saved.refundableDepositCents).toBe(previous);
+  expect(rentalDepositForPlan(saved.planId)).toBe(standard);
   expect(readRentalEstimate(JSON.stringify(quote))).toBeNull();
  });
  it("requires the exact active quote and separate deposit authorization",()=>{

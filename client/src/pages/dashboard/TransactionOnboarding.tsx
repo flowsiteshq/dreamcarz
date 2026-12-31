@@ -1,5 +1,5 @@
 import { assignedPickup } from "@shared/vehiclePickup";
-import { publishedRentalEstimate, rentalMileagePlans, readRentalEstimate, readRentalSaleQuote, mileageTermsText, readMileageTerms, type RentalMileagePlan } from "@shared/rentalCheckout";
+import { publishedRentalEstimate, rentalDepositForPlan, rentalMileagePlans, readRentalEstimate, readRentalSaleQuote, mileageTermsText, readMileageTerms, type RentalMileagePlan } from "@shared/rentalCheckout";
 import { rentalPlanMoney } from "@shared/applicationRentalPlan";
 import { vehiclePreferences, withVehiclePreferences } from "@/lib/vehiclePreferences";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -8,7 +8,6 @@ import CustomerRecordsBackoffice from "@/components/CustomerRecordsBackoffice";
 import { ConditionInspection } from "@/components/ConditionInspection";
 import InsuranceProofUpload from "@/components/InsuranceProofUpload";
 import { AwsFaceLivenessCheck } from "@/components/AwsFaceLivenessCheck";
-import { CreditBuilderChoice } from "@/components/CreditBuilderChoice";
 import { TRANSACTION_MEMBERSHIP_PLANS } from "@shared/transactionLifecycle";
 import { trpc } from "@/lib/trpc";
 import type { AwsCredentials } from "@aws-amplify/ui-react-liveness";
@@ -49,7 +48,6 @@ function RentalTransactionCost({transaction,schedule,quoteLines}:{transaction:an
   const utils=trpc.useUtils();
   const saved=readRentalEstimate(transaction.pricingSnapshot);
   const approved=readRentalSaleQuote(transaction.pricingSnapshot);
-  const builder=trpc.creditBuilder.status.useQuery(undefined,{retry:false,refetchOnWindowFocus:true});
   const [plan,setPlan]=useState<RentalMileagePlan|"">(saved?.planId||"");
   const [message,setMessage]=useState("");
   const save=trpc.transactions.saveRentalPricingPreference.useMutation({
@@ -57,9 +55,10 @@ function RentalTransactionCost({transaction,schedule,quoteLines}:{transaction:an
     onError:error=>setMessage(error.message),
   });
   const start=schedule?.requestedStartAt?new Date(schedule.requestedStartAt):null,end=schedule?.requestedEndAt?new Date(schedule.requestedEndAt):null;
-  const estimate=plan&&start&&end?publishedRentalEstimate(transaction.vehicleName,plan,start,end,builder.data?.enrolled===true):null;
-  const displayed=transaction.currentStep==="pricing"?estimate||saved:saved;
+  const estimate=plan&&start&&end?publishedRentalEstimate(transaction.vehicleName,plan,start,end):null;
   const canEdit=transaction.currentStep==="pricing"&&!approved&&!["completed","canceled","declined"].includes(transaction.status);
+  const displayed = canEdit ? estimate : saved;
+  const depositChanged = canEdit && saved && saved.refundableDepositCents !== rentalDepositForPlan(saved.planId);
   const days=start&&end&&Number.isFinite(+start)&&Number.isFinite(+end)&&+end>+start?Math.ceil((+end-+start)/86400000):null;
   return <section className="mt-6 max-w-2xl rounded-2xl border border-gray-200 bg-white p-5 sm:p-7">
     <h2 className="text-xl font-bold">Rental dates &amp; charges</h2>
@@ -72,6 +71,7 @@ function RentalTransactionCost({transaction,schedule,quoteLines}:{transaction:an
       {transaction.paymentStatus==="paid"&&<p className="rounded-xl bg-green-50 p-3 font-semibold text-green-800">Rental payment verified.</p>}
     </div>: <>
       {canEdit&&<fieldset className="mt-5"><legend className="mb-2 text-sm font-semibold">Choose your mileage package</legend><div className="grid gap-2">{rentalMileagePlans.map(m=><label key={m.id} className={"flex items-center gap-3 rounded-xl border p-3 text-sm font-semibold "+(plan===m.id?"border-[#ad102b] bg-rose-50":"border-gray-200")}><input type="radio" name="transactionMileage" className="accent-[#ad102b]" checked={plan===m.id} onChange={()=>{setPlan(m.id);setMessage("")}}/><span>{m.label}<span className="block text-xs font-normal text-gray-600">{m.description}</span></span></label>)}</div></fieldset>}
+      {depositChanged && <p role="status" className="mt-3 text-sm font-semibold text-[#890a2a]">Your deposit has changed. Review and save the updated rental estimate.</p>}
       {displayed&&<div className="mt-4 space-y-3 rounded-xl bg-gray-50 p-4 text-sm">
         <div className="flex justify-between gap-3"><span>Mileage</span><strong>{displayed.planLabel}</strong></div>
         {readMileageTerms(displayed.mileageTerms)&&<p className="text-xs text-gray-600">{mileageTermsText(displayed.mileageTerms!)} Usage charges are separate from the upfront estimate.</p>}
@@ -483,10 +483,6 @@ export default function TransactionOnboarding() {
               </>
             )}
           </section>
-
-          {transaction.transactionType === "rental" && !transaction.pricingSnapshot &&
-            !["completed", "canceled", "declined"].includes(transaction.status) &&
-            <CreditBuilderChoice applicationType="rental" />}
 
           <div className="border-t border-gray-200 pt-5">
             {documentError && <p role="alert" className="mb-3 text-sm text-red-700">{documentError}</p>}

@@ -5,7 +5,7 @@ import { RTO_APPLICATION_POLICY } from "@shared/rentalOnboarding";
 import Footer from "@/components/Footer";
 import Navigation from "@/components/Navigation";
 import { confirmedInventory } from "@/lib/confirmedFleet";
-import { dollars, getVehicleRentalRate } from "@/lib/rentalRates";
+import { dollars, getVehicleRentalRate, mileagePlans } from "@/lib/rentalRates";
 import {
   ArrowDown,
   ArrowLeft,
@@ -513,8 +513,8 @@ export default function Home() {
 <div className="benefit-strip payment-benefits">
 <div><strong><span className="benefit-num">1.</span> Build your Dream Carz TrustScore™ with verified, on-time payments.</strong></div>
 <div><strong><span className="benefit-num">2.</span> Earn eligible credits toward ownership.</strong></div>
-<div><strong><span className="benefit-num">3.</span> Lower an eligible deposit by $100 with optional Credit Builder™ enrollment.</strong></div>
-</div><p className="payment-note">Complete enrollment in your application before we issue a quote or you request a deposit hold. Credit bureau reporting is inactive and would require separate consent.</p>
+<div><strong><span className="benefit-num">3.</span> Choose a mileage plan that fits how much you drive.</strong></div>
+</div><p className="payment-note">A security deposit is required. We’ll confirm the amount and payment terms before you sign.</p>
 </div></div>
 
         </div>
@@ -526,11 +526,11 @@ export default function Home() {
 <div className="question-panel"><h3>What can we help you with?</h3><div className="question-grid">
 <a  className="question concierge-trigger" data-topic="rent" href="/concierge?ask=How does Rent-to-Own work?">How does Rent-to-Own work?</a>
 <a  className="question concierge-trigger" data-topic="trust" href="/concierge?ask=How do I build my TrustScore?">How do I build my TrustScore?</a>
-<Link className="question" href="/credit-builder">How can I lower my deposit by $100?</Link>
+<a className="question concierge-trigger" data-topic="rent" href="/concierge?ask=How much is the security deposit?">How much is the security deposit?</a>
 <a  className="question concierge-trigger" data-topic="down" href="/concierge?ask=What goes toward ownership?">What goes toward ownership?</a>
 <a  className="question concierge-trigger" data-topic="rates" href="/concierge?ask=What are the rental rates?">What are the rental rates?</a>
 <a  className="question concierge-trigger" data-topic="vehicle" href="/concierge?ask=Which vehicle is right for me?">Which vehicle is right for me?</a>
-</div><p className="question-caption">Get help with vehicles, payments, deposits, mileage, Credit Builder and ownership.</p></div>
+</div><p className="question-caption">Get help with vehicles, payments, deposits, mileage and ownership.</p></div>
 </div></section>
 
           <section id="trustscore" className="trust"><div className="wrap trust-wrap">
@@ -557,13 +557,25 @@ export default function Home() {
 </div>
 </div></section>
 
-          <section id="credit-builder" className="credit"><div className="wrap"><div className="credit-card">
-<div><p className="eyebrow">DreamCarz Credit Builder™</p><h2>Lower your deposit<br/>by $100.</h2><p>Join during your rental or rent-to-own application before we issue your quote or you request a deposit hold. Only drivers who join enter the last four digits of their Social Security number. You can skip enrollment and continue with the standard deposit.</p><Link className="btn light" href="/credit-builder">See how to enroll</Link><p className="fine">The reduction applies to eligible deposits. Credit bureau reporting is inactive and would require your separate consent. A credit score increase is not guaranteed.</p></div>
-<div className="credit-list"><div>Dream Carz TrustScore™ tracks your payment history with us.</div><div>Ownership credits can count toward a future vehicle under your agreement.</div><div>Credit Builder™ reduces your eligible deposit by $100. Your rental rate stays the same.</div></div>
-</div></div></section>
+          <section id="mileage-plans" className="credit">
+            <div className="wrap"><div className="credit-card">
+              <div>
+                <p className="eyebrow">Rental mileage plans</p>
+                <h2>How far will<br/>you drive?</h2>
+                <p>Estimate your daily miles, then compare the cost of paying by the mile with a daily mileage plan.</p>
+                <Link className="btn light" href="/pricing">Compare rental rates</Link>
+                <p className="fine">Mileage charges are in addition to the base rental rate.</p>
+              </div>
+              <div className="credit-list">
+                {mileagePlans.map(plan => (
+                  <div key={plan.name}><strong>{plan.name}</strong><br/>{plan.description}</div>
+                ))}
+              </div>
+            </div></div>
+          </section>
 
           <section className="compare"><div className="wrap"><div className="section-heading"><div><p className="eyebrow">A different way to drive</p><h2>Not just a better rental.<br/>A better opportunity.</h2></div></div>
-<div className="table-wrap"><table><thead><tr><th>What you're working toward</th><th>Typical short-term rental</th><th>Dream Carz Rent-to-Own</th></tr></thead><tbody><tr><td>Use of a rental vehicle</td><td>Yes</td><td>Yes</td></tr><tr><td>Eligible rental payments toward future ownership</td><td>Not typically included</td><td>Up to 50%, subject to agreement</td></tr><tr><td>Internal payment-performance tracking toward ownership</td><td>Not typically included</td><td>Build your Dream Carz TrustScore™</td></tr><tr><td>Credit Builder™ deposit reduction</td><td>Not typically included</td><td>$100 on eligible deposits with optional enrollment</td></tr></tbody></table></div>
+<div className="table-wrap"><table><thead><tr><th>What you're working toward</th><th>Typical short-term rental</th><th>Dream Carz Rent-to-Own</th></tr></thead><tbody><tr><td>Use of a rental vehicle</td><td>Yes</td><td>Yes</td></tr><tr><td>Eligible rental payments toward future ownership</td><td>Not typically included</td><td>Up to 50%, subject to agreement</td></tr><tr><td>Internal payment-performance tracking toward ownership</td><td>Not typically included</td><td>Build your Dream Carz TrustScore™</td></tr></tbody></table></div>
 </div></section>
 
           <section><div className="wrap faq"><div><p className="eyebrow">Your questions, answered</p><h2>Ready to make your next move?</h2><p className="note">Ask our personal Concierge about any question, and discover how Dream Carz can help you move forward.</p><a className="btn primary concierge-trigger"  data-topic="general" style={{marginTop:"20px"}} href="/concierge">Ask our Concierge</a></div><div>

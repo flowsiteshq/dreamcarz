@@ -1,5 +1,3 @@
-import { creditBuilderDepositCents } from "./creditBuilder";
-
 /** December 2026 published rental rate chart. All values are cents; estimates
  * exclude location-specific taxes/fees, vehicle availability and coverage. */
 export const rentalMileagePlans = [
@@ -59,12 +57,12 @@ export function savedMileagePlan(snapshot?:string|null):{terms:RentalMileageTerm
 }
 
 /** Recompute from the rate card even when a previous estimate already contains a discount. */
-export function rentalDepositForPlan(planId: RentalMileagePlan, enrolled: boolean) {
+export function rentalDepositForPlan(planId: RentalMileagePlan) {
   const plan = rentalMileagePlans.find(p => p.id === planId);
-  return plan ? creditBuilderDepositCents(plan.depositCents, enrolled) : null;
+  return plan?.depositCents ?? null;
 }
 
-export function publishedRentalEstimate(vehicleName: string, planId: RentalMileagePlan, start: Date, end: Date, enrolled = false) {
+export function publishedRentalEstimate(vehicleName: string, planId: RentalMileagePlan, start: Date, end: Date) {
   const plan = rentalMileagePlans.find(p => p.id === planId);
   const base = modelRates[vehicleName.replace(/^\d{4}\s+/, "")];
   const duration = end.getTime() - start.getTime();
@@ -73,10 +71,10 @@ export function publishedRentalEstimate(vehicleName: string, planId: RentalMilea
   // Chart gives exact 1-day, 3-day and weekly amounts; do not invent short-period prices.
   const rate = base + plan.supplementCents;
   const chartTotalCents = days === 1 ? rate : days === 3 ? 3 * (rate + 3000) : days === 7 ? 7 * rate : null;
-  const refundableDepositCents = creditBuilderDepositCents(plan.depositCents, enrolled);
+  const refundableDepositCents: number = plan.depositCents;
   return { kind: "published_rental_estimate" as const, planId, planLabel: plan.label, days,
     dailyRateCents: rate, chartTotalCents, refundableDepositCents, mileageTerms: mileageTermsForPlan(planId),
-    depositReductionCents: plan.depositCents - refundableDepositCents };
+    depositReductionCents: 0 };
 }
 
 export function readRentalEstimate(snapshot?: string | null) {

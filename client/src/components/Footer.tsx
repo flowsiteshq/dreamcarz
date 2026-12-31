@@ -7,7 +7,7 @@ const groups = [
     links: [
       ["/fleet", "Explore vehicles"],
       ["/rent-to-own", "Rent to Own"],
-      ["/credit-builder", "Credit Builder"],
+      ["/credit-builder", "Credit reporting info"],
       ["/pricing", "Rental rates"],
       ["/concierge", "Ask the concierge"],
       ["/faq", "FAQs"],
